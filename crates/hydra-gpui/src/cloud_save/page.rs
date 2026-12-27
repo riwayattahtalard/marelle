@@ -672,6 +672,7 @@ pub fn on_event(event: Event) {
             render();
             crate::ui_thread::invoke(crate::shell::reload_library);
         }
+        Event::SavesWaiting => crate::services::server_away::compare_waiting(), // Dev-OS fork
         Event::LibraryChanged => crate::ui_thread::invoke(crate::shell::reload_library),
     }
 }

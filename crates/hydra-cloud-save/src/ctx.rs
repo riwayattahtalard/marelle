@@ -20,6 +20,8 @@ pub enum Event {
     AutomaticSyncModeChanged { game_id: GameId, mode: &'static str },
     /// The library changed (an executable path was cleared).
     LibraryChanged,
+    /// Dev-OS fork: a game played without the server has a save to compare.
+    SavesWaiting,
 }
 
 pub struct Ctx {

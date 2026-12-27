@@ -797,7 +797,7 @@ impl GamePage {
             }
         })
         .detach();
-        let api = Arc::new(HydraApi::new(shared.db.clone(), hydra_store::http_client()));
+        let api = Arc::new(HydraApi::new(shared.db.clone(), hydra_store::api_client()));
         let title: SharedString = entry
             .as_ref()
             .map(|e| e.game.title().to_string())

@@ -116,6 +116,7 @@ fn report(online: bool) {
         manager.on_network_status_changed(online);
     }
     if online {
+        hydra_core::server_reach::nudge(); // Dev-OS fork
         hydra_core::souvenir_worker::trigger();
     }
 }
@@ -131,6 +132,7 @@ fn on_resume() {
     log::info!("[network] system resumed");
     super::epic_launch::resume_playtime();
     super::realtime::reconnect_now();
+    hydra_core::server_reach::nudge(); // Dev-OS fork
     if let Some(manager) = super::downloads::manager() {
         manager.on_network_status_changed(true);
     }

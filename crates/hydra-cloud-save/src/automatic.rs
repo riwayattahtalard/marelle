@@ -650,6 +650,7 @@ pub fn run_detailed(
         ) {
             Ok(result) => {
                 finish_observation(game, trigger, observation, false);
+                crate::waiting::after_sync(ctx, game, &result); // Dev-OS fork
                 log::info!(
                     "[Cloud Save] Automatic sync finished ({} {} {} -> {})",
                     trigger.as_str(),
@@ -678,6 +679,7 @@ pub fn run_detailed(
             }
             Err(error) => {
                 finish_observation(game, trigger, observation, true);
+                crate::waiting::after_failure(ctx, game, trigger, &error); // Dev-OS fork
                 if sync::is_cancellation(&error) {
                     log::warn!(
                         "[Cloud Save] Automatic sync cancelled ({}: {error})",
@@ -721,6 +723,7 @@ pub fn run_post_exit(ctx: &Ctx, game: &GameId) -> Option<SyncResult> {
     }
     let Some(guard) = guard.filter(|g| g.upload_allowed) else {
         log::warn!("[Cloud Save] Post-exit upload blocked by launch guard");
+        crate::waiting::after_session(ctx, game); // Dev-OS fork
         return None;
     };
     let context = match context::game_context(ctx, game, None) {

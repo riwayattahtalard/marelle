@@ -86,6 +86,7 @@ pub mod steam;
 pub mod sync;
 pub mod upload;
 pub mod util;
+pub mod waiting; // Dev-OS fork
 
 pub use ctx::{init, Ctx, Event};
 pub use error::{Error, Result};

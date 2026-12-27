@@ -326,7 +326,7 @@ fn main() {
     };
     let api = Arc::new(hydra_core::api::HydraApi::new(
         db.clone(),
-        hydra_store::http_client(),
+        hydra_store::api_client(),
     ));
     let language = app::startup_language(&db, args.locale.as_deref());
     app::install(app::Core {
@@ -427,6 +427,7 @@ fn main() {
             services::steam_sessions::init();
             services::achievements::init(cx);
             services::cloud_saves::init();
+            services::server_away::init(); // Dev-OS fork
             services::achievement_export::init();
             services::save_stats::init();
             services::classics::install(cx);

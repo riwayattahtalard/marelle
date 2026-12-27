@@ -216,6 +216,8 @@ pub struct HydraApi {
     /// Callers that find the token expired at the same time share one
     /// POST /auth/refresh instead of sending one each.
     refreshing: Mutex<()>,
+    /// Dev-OS fork: whether the server answers
+    reach: Arc<crate::server_reach::Reach>,
 }
 
 fn now_ms() -> i64 {
@@ -236,9 +238,11 @@ pub fn me_query() -> [(&'static str, String); 1] {
 impl HydraApi {
     /// The base URL, `User-Agent`, and the stored session.
     pub fn new(db: Arc<Db>, client: Client) -> Self {
+        let base = config::api_url().trim_end_matches('/').to_string();
         let api = HydraApi {
+            reach: crate::server_reach::of(&base, &client),
             client,
-            base: config::api_url().trim_end_matches('/').to_string(),
+            base,
             db,
             auth: Mutex::new(UserAuth::default()),
             on_sign_out: Mutex::new(None),
@@ -247,6 +251,16 @@ impl HydraApi {
         };
         api.reload_auth();
         api
+    }
+
+    /// Dev-OS fork: the server doesn't answer, so requests fail at once.
+    pub fn is_away(&self) -> bool {
+        self.reach.is_down()
+    }
+
+    fn lost(&self, call: &Call<'_>, error: &reqwest::Error) -> ApiError {
+        self.reach.failed(error);
+        call.network_error(error)
     }
 
     pub fn user_agent() -> String {
@@ -359,7 +373,8 @@ impl HydraApi {
             .json(&request_body)
             .timeout(AUTH_REFRESH_TIMEOUT)
             .send()
-            .map_err(|e| call.network_error(&e))?;
+            .map_err(|e| self.lost(&call, &e))?;
+        self.reach.answered();
         let status = response.status().as_u16();
         if !(200..300).contains(&status) {
             let body: Option<Value> = response.json().ok();
@@ -424,8 +439,11 @@ impl HydraApi {
         if !expired() {
             return Ok(());
         }
+        self.reach.check()?; // Dev-OS fork
         // One refresh at a time; whoever waited finds the new token.
         let _refreshing = self.refreshing.lock().unwrap_or_else(|e| e.into_inner());
+        // Dev-OS fork: the refresh this caller waited for got no answer
+        self.reach.check()?;
         // the refresh this caller waited for failed and signed out
         if !self.is_logged_in() {
             return Err(ApiError::NotLoggedIn);
@@ -465,8 +483,10 @@ impl HydraApi {
         options: Options,
     ) -> Result<Value, ApiError> {
         let _slot = crate::api_gate::acquire();
+        self.reach.check()?; // Dev-OS fork
         call.log_request();
-        let response = builder.send().map_err(|e| call.network_error(&e))?;
+        let response = builder.send().map_err(|e| self.lost(&call, &e))?;
+        self.reach.answered();
         let status = response.status().as_u16();
         let text = response.text().map_err(|e| call.network_error(&e))?;
         let body: Option<Value> = serde_json::from_str(&text).ok();
@@ -595,8 +615,10 @@ impl HydraApi {
         let builder = self.request(Method::GET, &path, options);
         let call = Call::new("get", &path, None);
         let _slot = crate::api_gate::acquire();
+        self.reach.check()?; // Dev-OS fork
         call.log_request();
-        let response = builder.send().map_err(|e| call.network_error(&e))?;
+        let response = builder.send().map_err(|e| self.lost(&call, &e))?;
+        self.reach.answered();
         let status = response.status().as_u16();
         let value = response
             .headers()
@@ -633,8 +655,10 @@ impl HydraApi {
         }
         let call = Call::new("get", &path, None);
         let _slot = crate::api_gate::acquire();
+        self.reach.check()?; // Dev-OS fork
         call.log_request();
-        let response = builder.send().map_err(|e| call.network_error(&e))?;
+        let response = builder.send().map_err(|e| self.lost(&call, &e))?;
+        self.reach.answered();
         let status = response.status().as_u16();
         if status == 304 {
             call.log_response(status, None);
@@ -678,8 +702,10 @@ impl HydraApi {
         }
         let call = Call::new("get", path, None);
         let _slot = crate::api_gate::acquire();
+        self.reach.check()?; // Dev-OS fork
         call.log_request();
-        let response = builder.send().map_err(|e| call.network_error(&e))?;
+        let response = builder.send().map_err(|e| self.lost(&call, &e))?;
+        self.reach.answered();
         let status = response.status().as_u16();
         call.log_response(status, None);
         if status == 304 {
@@ -734,8 +760,10 @@ impl HydraApi {
         let builder = with_body(self.request(Method::POST, path, options), body);
         let call = Call::new("post", path, Some(body));
         let _slot = crate::api_gate::acquire();
+        self.reach.check().map_err(|e| (e, None))?; // Dev-OS fork
         call.log_request();
-        let response = builder.send().map_err(|e| (call.network_error(&e), None))?;
+        let response = builder.send().map_err(|e| (self.lost(&call, &e), None))?;
+        self.reach.answered();
         let status = response.status().as_u16();
         let retry_after = response
             .headers()

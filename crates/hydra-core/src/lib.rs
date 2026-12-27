@@ -69,6 +69,7 @@ pub mod save_gate;
 pub mod scan;
 pub mod screenshots;
 pub mod server_finder; // Dev-OS fork
+pub mod server_reach; // Dev-OS fork
 pub mod smart_shelves;
 pub mod social;
 pub mod souvenir_sync;

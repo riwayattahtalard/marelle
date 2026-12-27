@@ -15,6 +15,22 @@ pub fn init_tls() {
     let _ = rustls::crypto::ring::default_provider().install_default();
 }
 
+/// Dev-OS fork: `http_client` for the server's API. One that is switched off
+/// is noticed in a few seconds (`hydra_core::server_reach`).
+pub fn api_client() -> reqwest::blocking::Client {
+    static CLIENT: std::sync::OnceLock<reqwest::blocking::Client> = std::sync::OnceLock::new();
+    CLIENT
+        .get_or_init(|| {
+            reqwest::blocking::Client::builder()
+                .user_agent(concat!("Hydra/", env!("CARGO_PKG_VERSION")))
+                .connect_timeout(std::time::Duration::from_secs(5))
+                .timeout(std::time::Duration::from_secs(20))
+                .build()
+                .expect("HTTP client")
+        })
+        .clone()
+}
+
 /// Shared blocking HTTP client. Use it from worker threads only.
 ///
 /// One client for the whole app: a `reqwest::blocking::Client` owns a runtime
