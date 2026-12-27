@@ -523,7 +523,7 @@ Chaque test demande un compte ou un second appareil. Ne notez jamais un mot de p
   - Attendu : depuis la 5.0.17, l'installateur prévient que Marelle est en mode administrateur, puis Windows demande l'autorisation. Depuis la 5.0.18, Marelle se ferme seule, sans question. L'installation va au bout, et la bibliothèque est là à la réouverture.
   - Note : sans le mode administrateur, essayé le 27 décembre sur une copie, les deux cas passent.
 
-- [ ] **15.15 · Jouer pendant que le Pi est éteint (P1)** — nouveau après la 5.0.18
+- [ ] **15.15 · Jouer pendant que le Pi est éteint (P1)** — nouveau dans la 5.0.19
   - Avant : un jeu dont la sauvegarde automatique est activée, déjà synchronisé avec le Pi.
   - Faire : éteindre le Pi et lancer le jeu. Sauvegarder, quitter, puis rallumer le Pi sans fermer Marelle.
   - Attendu : le jeu se lance en quelques secondes. Un message dit que le serveur ne répond pas et que les sauvegardes restent sur ce PC. Environ une minute après le retour du Pi, « Vos sauvegardes sont à jour » s'affiche.
