@@ -517,6 +517,12 @@ Chaque test demande un compte ou un second appareil. Ne notez jamais un mot de p
   - Attendu : la carte affiche « Construction, x % », sans fenêtre noire, et **Jouer** attend la fin. « Arrêter » arrête vraiment, et la carte propose alors « Reconstruire ». À la fin, la carte disparaît et le jeu se lance avec ses sauvegardes.
   - Note :
 
+- [ ] **15.14 · Installer par-dessus Marelle ouverte en administrateur (P1)** — nouveau dans la 5.0.18
+  - Avant : activer « Exécuter en tant qu'administrateur » dans les réglages, puis rouvrir Marelle.
+  - Faire : sans fermer Marelle, lancer l'installateur. Le faire une fois depuis la 5.0.17, puis une fois depuis la 5.0.18 ou plus récente.
+  - Attendu : depuis la 5.0.17, l'installateur prévient que Marelle est en mode administrateur, puis Windows demande l'autorisation. Depuis la 5.0.18, Marelle se ferme seule, sans question. L'installation va au bout, et la bibliothèque est là à la réouverture.
+  - Note : sans le mode administrateur, essayé le 27 décembre sur une copie, les deux cas passent.
+
 ---
 
 ## Quand publier

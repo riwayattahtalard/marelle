@@ -275,6 +275,7 @@ fn main() {
         eprintln!("hydra: already running; handed the launch over");
         return;
     }
+    services::installer_signal::listen(); // Dev-OS fork
     // Dev-OS fork: which server this run uses, before the first read of it
     hydra_core::own_server::prepare(&user_data, hydra_db::paths::electron_user_data().as_deref());
     startup::set_logs(user_data.join(hydra_core::logger::logs_dir_name()));

@@ -13,7 +13,7 @@ On Windows, load the build environment first in each PowerShell session: `. tool
 - `cargo test -p <crate>`: tests (for example `cargo test -p hydra-recomp`).
 - `cargo fmt --all --check` and `cargo clippy --locked --workspace --all-targets`: what CI runs.
 - `cargo build --workspace` once, so the overlay DLLs sit beside the binary.
-- Packaging: `tools/package/package-windows.ps1` (release zip, and `marelle-windows.yml` through `update-info.ps1`). A release is the tag `neo-v<VERSION>` with the zip, the installer and `marelle-windows.yml`: installed copies read that file from the latest release (`hydra-update/src/ours.rs`), so without it nobody is updated.
+- Packaging: `tools/package/package-windows.ps1` (release zip, and `marelle-windows.yml` through `update-info.ps1`). A release is the tag `neo-v<VERSION>` with the zip, the installer and `marelle-windows.yml`: installed copies read that file from the latest release (`hydra-update/src/ours.rs`), so without it nobody is updated. The installer closes the open app itself (`[Code]` in `packaging/windows/hydra-neo.iss`): it sets the event of `services/installer_signal.rs`, which an elevated app hears too, and falls back on `taskkill` for 5.0.17 and older. Try it with a copy that has another AppId, folder and no shortcuts, never the real one.
 - `.github/workflows/marelle.yml` checks the server, the format and the tests of the light crates on each push.
 
 `.env` (gitignored, from `.env.example`) holds the API URLs read at compile time; after changing it, `cargo clean -p hydra-core -p hydra-gpui -p hydra-update`.

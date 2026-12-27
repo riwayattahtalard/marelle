@@ -145,6 +145,12 @@ pub fn quit(cx: &mut App) {
     super::quit::request(cx, false);
 }
 
+/// Dev-OS fork: the installer is waiting, and ends the app if it stays.
+pub fn quit_for_installer(cx: &mut App) {
+    save_bounds(cx);
+    super::quit::request(cx, true);
+}
+
 pub fn quit_or(cx: &mut App, refused: super::quit::Refused) -> bool {
     save_bounds(cx);
     super::quit::request_or(cx, refused)

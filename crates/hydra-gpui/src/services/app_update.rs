@@ -836,6 +836,11 @@ pub fn on_exit() {
     if hydra_core::test_mode::block("update install on quit") {
         return;
     }
+    // Dev-OS fork: the installer is about to write the same files
+    if super::installer_signal::asked() {
+        log::logger().flush();
+        return;
+    }
     let current = hydra_core::config::app_version();
     // staged by this run, else one an earlier run left (this run's check
     // failed, or never got that far)

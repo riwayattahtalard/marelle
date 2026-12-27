@@ -58,6 +58,7 @@ pub mod help;
 pub mod hoster_browser;
 pub mod installed_version;
 pub mod installer;
+pub mod installer_signal; // Dev-OS fork
 pub mod instance;
 pub mod leaderboard_notifications;
 pub mod leaderboards;
