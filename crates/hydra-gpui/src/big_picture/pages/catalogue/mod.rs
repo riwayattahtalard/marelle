@@ -5,7 +5,7 @@
 //! filters modal.
 //!
 //! The page is mounted while `/catalogue` is the route: leaving it drops
-//! its data.
+//! its data, except what going back to the same history entry restores.
 
 #[allow(dead_code)]
 mod card;
@@ -13,11 +13,13 @@ mod data;
 mod filters_modal;
 #[allow(dead_code)]
 mod geometry;
+mod grid;
 mod header;
 #[allow(dead_code)]
 mod side_panel; // Dev-OS fork
 
-use std::collections::HashMap;
+use std::collections::HashSet;
+use std::rc::Rc;
 
 use gpui::{
     AnyElement, Context, InteractiveElement, IntoElement, ParentElement, ScrollHandle,
@@ -25,16 +27,17 @@ use gpui::{
     px,
 };
 use hydra_bp_nav::screen_actions::ScreenActionDefinition;
-use hydra_bp_nav::{FocusDirection, FocusOverrideTarget, FocusOverrides};
 
 use self::data::{Edge, FilterType, Metadata, Mode, SearchKey, Update, Values};
+use self::grid::{Columns, GridRows, RowPlan};
 use self::header::{HeaderEvent, HeaderState};
 use crate::big_picture::app::BigPicture;
 use crate::big_picture::components::catalogue_tile;
 use crate::big_picture::components::input::{Input, InputState};
 use crate::big_picture::components::vertical_game_card::cover_art;
 use crate::big_picture::nav::{self, Handler, elements::FocusItem, elements::Group, layout as ids};
-use crate::big_picture::pages::library::art::Art;
+use crate::big_picture::pages::library::art;
+use crate::big_picture::router::{Location, Route};
 use crate::big_picture::theme;
 
 /// The page's scroll box (the test script's `scroll page`).
@@ -46,6 +49,7 @@ const ERROR_STATE_ID: &str = "catalogue-error-state";
 const SENTINEL_KEY: &str = "catalogue-load-more-sentinel";
 /// How long a pointer scroll keeps the focus auto-scroll off.
 const POINTER_SUPPRESSION_MS: u64 = 500;
+const RESTORE_SCROLL_SUPPRESSION_FRAMES: u8 = 2;
 /// The grid's row gap, then its column gap.
 const ROW_GAP: f32 = 20.;
 const COLUMN_GAP: f32 = catalogue_tile::GAP;
@@ -53,6 +57,28 @@ const COLUMN_GAP: f32 = catalogue_tile::GAP;
 /// The focus id of a game's card.
 fn card_focus_id(id: &str) -> String {
     format!("catalogue-card:{id}")
+}
+
+fn open_game(edge: &Edge) -> Handler {
+    let path = hydra_bp_data::helpers::game::game_details_path(
+        &edge.shop,
+        &edge.object_id,
+        Some(&edge.title),
+    );
+    Handler::new(move |_, cx| {
+        crate::big_picture::navigate(&path, cx);
+    })
+}
+
+/// Dev-OS fork: Steam's own portrait first, the catalogue's (often wide)
+/// picture when the game has none.
+fn edge_picture(edge: &Edge, width: f32, scale: f32) -> Option<art::Art> {
+    let picture = |url: &str| cover_art(url, width, (width * 4. / 3.).round(), scale);
+    let portrait = crate::marelle::steam_cover(&edge.shop, &edge.object_id);
+    match portrait.as_deref().map(picture) {
+        Some(art::Art::Failed) | None => edge.library_image_url.as_deref().map(picture),
+        found => found,
+    }
 }
 
 /// The search's results and its flags.
@@ -80,6 +106,22 @@ impl Search {
     }
 }
 
+struct SavedPage {
+    location_key: String,
+    search: Search,
+    meta: Metadata,
+    scroll_top: gpui::Pixels,
+    focus: Option<String>,
+    rows: GridRows,
+}
+
+#[derive(PartialEq)]
+struct ItemsOf {
+    count: usize,
+    columns: usize,
+    above: Vec<Option<String>>,
+}
+
 pub struct CataloguePage {
     this: WeakEntity<BigPicture>,
     mounted: bool,
@@ -87,6 +129,7 @@ pub struct CataloguePage {
     emulation_games: bool,
     /// Bumped on every mount: answers for an older mount are dropped.
     generation: u64,
+    location_key: String,
     location_search: String,
     values: Values,
     meta: Metadata,
@@ -96,7 +139,8 @@ pub struct CataloguePage {
     header: HeaderState,
     search_open: bool,
     inline_search: Option<std::rc::Rc<InputState>>,
-    grid_overrides: HashMap<String, FocusOverrides>,
+    rows: GridRows,
+    grid_items: Option<(ItemsOf, Rc<nav::Block>)>,
     filters_open: bool,
     filters: filters_modal::FiltersModal,
     /// A pointer scroll holds off the focus auto-scroll, and its release
@@ -105,6 +149,9 @@ pub struct CataloguePage {
     suppression_generation: u64,
     /// The scroll offset and card count the sentinel was last checked at.
     sentinel_seen: Option<(f32, usize)>,
+    saved: Option<SavedPage>,
+    restored_focus: Option<String>,
+    restoring_frames: u8,
 }
 
 impl CataloguePage {
@@ -114,6 +161,7 @@ impl CataloguePage {
             mounted: false,
             emulation_games: false,
             generation: 0,
+            location_key: String::new(),
             location_search: String::new(),
             values: data::values(""),
             meta: Metadata::default(),
@@ -123,12 +171,16 @@ impl CataloguePage {
             header: HeaderState::default(),
             search_open: false,
             inline_search: None,
-            grid_overrides: HashMap::new(),
+            rows: GridRows::default(),
+            grid_items: None,
             filters_open: false,
             filters: Default::default(),
             pointer_suppressed: false,
             suppression_generation: 0,
             sentinel_seen: None,
+            saved: None,
+            restored_focus: None,
+            restoring_frames: 0,
         }
     }
 
@@ -140,15 +192,18 @@ impl CataloguePage {
         }
     }
 
-    /// The location changed: the route is (or isn't) `/catalogue` or `/emulation-games`
-    /// and its search params are `search`.
-    pub fn location_changed(&mut self, active: bool, emulation_games: bool, search: &str) {
-        if !active {
+    /// The location changed: the route is (or isn't) `/catalogue` or
+    /// `/emulation-games` (Dev-OS fork), with its search params.
+    pub fn location_changed(&mut self, location: &Location) {
+        let route = location.route();
+        let emulation_games = route == Route::EmulationGames;
+        if route != Route::Catalogue && !emulation_games {
             if self.mounted {
                 let this = self.this.clone();
                 let generation = self.generation;
-                *self = CataloguePage::new(this);
+                let mut left = std::mem::replace(self, CataloguePage::new(this));
                 self.generation = generation;
+                self.saved = left.save(&route);
             }
             return;
         }
@@ -159,14 +214,74 @@ impl CataloguePage {
             self.search_open = false;
         }
         self.emulation_games = emulation_games;
-        self.location_search = search.to_string();
-        let mut parsed = data::values(search);
-        parsed.mode = if emulation_games {
+        self.restored_focus = None;
+        self.location_key = location.key.clone();
+        self.location_search = location.search.clone();
+        self.values = data::values(&location.search);
+        self.values.mode = if emulation_games {
             Mode::Classics
         } else {
             Mode::Modern
         };
-        self.values = parsed;
+        if !self.mounted
+            && let Some(saved) = self
+                .saved
+                .take_if(|saved| saved.location_key == location.key)
+        {
+            self.restore(saved);
+        }
+    }
+
+    fn save(&mut self, next: &Route) -> Option<SavedPage> {
+        if !self.search.has_data {
+            return None;
+        }
+        let opened = match next {
+            Route::Game { shop, object_id } => self
+                .search
+                .edges
+                .iter()
+                .find(|edge| edge.shop == *shop && edge.object_id == *object_id)
+                .map(|edge| card_focus_id(&edge.id)),
+            _ => None,
+        };
+        let focus = opened.or_else(|| {
+            nav::current_focus_id().filter(|id| {
+                self.search
+                    .edges
+                    .iter()
+                    .any(|edge| card_focus_id(&edge.id) == *id)
+            })
+        });
+        Some(SavedPage {
+            location_key: std::mem::take(&mut self.location_key),
+            search: std::mem::take(&mut self.search),
+            meta: std::mem::take(&mut self.meta),
+            scroll_top: self.scroll.offset().y,
+            focus,
+            rows: std::mem::take(&mut self.rows),
+        })
+    }
+
+    fn restore(&mut self, saved: SavedPage) {
+        self.search = Search {
+            request_id: saved.search.request_id + 1,
+            fetching: false,
+            loading: false,
+            loading_more: false,
+            error: None,
+            ..saved.search
+        };
+        self.meta = saved.meta;
+        self.rows = saved.rows;
+        nav::scroll::cancel(SCROLL_ID);
+        self.scroll.set_offset(point(px(0.), saved.scroll_top));
+        self.restored_focus = saved.focus;
+        self.restoring_frames = RESTORE_SCROLL_SUPPRESSION_FRAMES;
+    }
+
+    pub fn restored_focus(&self) -> Option<&str> {
+        self.restored_focus.as_deref()
     }
 
     /// Loads the filter metadata when the page mounts.
@@ -206,8 +321,12 @@ impl CataloguePage {
             loading: true,
             ..Default::default()
         };
+        self.rows = GridRows::default();
+        self.grid_items = None;
         // the page back at the top, the suppression released
         self.pointer_suppressed = false;
+        self.restored_focus = None;
+        self.restoring_frames = 0;
         nav::scroll::cancel(SCROLL_ID);
         self.scroll.set_offset(point(px(0.), px(0.)));
         let this = self.this.clone();
@@ -256,9 +375,11 @@ impl CataloguePage {
                     match result {
                         Ok((edges, count)) => {
                             if more {
+                                let known: HashSet<&str> =
+                                    search.edges.iter().map(|e| e.id.as_str()).collect();
                                 let next: Vec<Edge> = edges
                                     .into_iter()
-                                    .filter(|e| !search.edges.iter().any(|c| c.id == e.id))
+                                    .filter(|e| !known.contains(e.id.as_str()))
                                     .collect();
                                 search.edges.extend(next);
                             } else {
@@ -537,6 +658,7 @@ impl CataloguePage {
         let (vw, vh) = (f32::from(viewport.width), f32::from(viewport.height));
         self.page_size = data::page_size(vw);
         self.sync_key(cx);
+        let suppressed = self.pointer_suppressed || self.restoring_frames > 0;
 
         // the sentinel: in view inside the scroll box. Its probe measures during
         // the frame, so a frame whose scroll offset or list moved asks for one
@@ -589,46 +711,17 @@ impl CataloguePage {
         let columns = catalogue_tile::columns(vw);
         let (column_w, _) = catalogue_tile::cover_size(inner_w, columns, window.scale_factor());
 
-        let grid_ids: Vec<String> = self.grid_item_ids();
-        let mut overrides = HashMap::new();
-        let top_pill_target = FocusOverrideTarget::item(header::CLEAR_FILTERS_ID);
-        let len = grid_ids.len();
-        for (i, id) in grid_ids.iter().enumerate() {
-            let mut o = FocusOverrides::new();
-            if i < columns {
-                o = o.with(FocusDirection::Up, top_pill_target.clone());
-            } else {
-                o = o.with(
-                    FocusDirection::Up,
-                    FocusOverrideTarget::item(&grid_ids[i - columns]),
-                );
-            }
-            if i + columns < len {
-                o = o.with(
-                    FocusDirection::Down,
-                    FocusOverrideTarget::item(&grid_ids[i + columns]),
-                );
-            }
-            if i > 0 {
-                o = o.with(
-                    FocusDirection::Left,
-                    FocusOverrideTarget::item(&grid_ids[i - 1]),
-                );
-            }
-            if i + 1 < len {
-                o = o.with(
-                    FocusDirection::Right,
-                    FocusOverrideTarget::item(&grid_ids[i + 1]),
-                );
-            }
-            overrides.insert(id.clone(), o);
-        }
-        self.grid_overrides = overrides;
+        let first_row = self.first_row_ids(columns);
+        // Dev-OS fork: up from the first row is the line of choices
+        let above = vec![Some(header::CLEAR_FILTERS_ID.to_string()); columns];
+        let columns = Columns {
+            count: columns,
+            width: column_w,
+        };
 
         let inline_search_state = self.search_open.then(|| self.ensure_inline_search(cx));
         let fr = crate::app::i18n().language().starts_with("fr");
         let this = self.this.clone();
-        let suppressed = self.pointer_suppressed;
         let search_open = self.search_open;
         let filters_open = self.filters_open;
         let content = nav::elements::in_scroll(SCROLL_ID, || {
@@ -650,7 +743,7 @@ impl CataloguePage {
                         count: self.search.count,
                         search_open,
                         filters_open,
-                        grid_ids: &grid_ids,
+                        grid_ids: &first_row,
                         suppress_auto_scroll: suppressed,
                         on_event,
                     },
@@ -683,7 +776,7 @@ impl CataloguePage {
                         .max_w(px(inner_w.min(540.)))
                         .child(input_el)
                 });
-                let grid = self.render_grid(columns, column_w, window);
+                let grid = self.render_grid(columns, above, suppressed, window);
                 div()
                     .pt(px(theme::HEADER_HEIGHT + 16.))
                     .pb(px(44.))
@@ -705,6 +798,10 @@ impl CataloguePage {
             })
         });
         let drawer = self.render_filters_modal(window, cx);
+        if self.restoring_frames > 0 {
+            self.restoring_frames -= 1;
+            window.request_animation_frame();
+        }
         crate::big_picture::pages::library::art::end_frame(window);
 
         let wheel_this = self.this.clone();
@@ -749,8 +846,8 @@ impl CataloguePage {
             .into_any_element()
     }
 
-    /// The grid's item ids (cards, or the empty / error state).
-    fn grid_item_ids(&self) -> Vec<String> {
+    /// The first row's item ids (cards, or the empty / error state).
+    fn first_row_ids(&self, columns: usize) -> Vec<String> {
         let s = &self.search;
         let has_items = !s.edges.is_empty();
         if s.loading && !has_items {
@@ -760,56 +857,112 @@ impl CataloguePage {
         } else if s.is_empty() {
             vec![EMPTY_STATE_ID.into()]
         } else {
-            s.edges.iter().map(|e| card_focus_id(&e.id)).collect()
+            s.edges
+                .iter()
+                .take(columns)
+                .map(|e| card_focus_id(&e.id))
+                .collect()
         }
     }
 
     /// The results grid.
-    fn render_grid(&mut self, columns: usize, column_w: f32, window: &mut Window) -> AnyElement {
+    fn render_grid(
+        &mut self,
+        columns: Columns,
+        above: Vec<Option<String>>,
+        suppressed: bool,
+        window: &mut Window,
+    ) -> AnyElement {
         // the cards are declared inside the grid's group
-        Group::grid(GRID_REGION_ID).scope(|| self.render_grid_cells(columns, column_w, window))
+        Group::grid(GRID_REGION_ID)
+            .scope(|| self.render_grid_cells(columns, above, suppressed, window))
+    }
+
+    fn grid_items(
+        &mut self,
+        ids: &[String],
+        columns: usize,
+        above: &[Option<String>],
+    ) -> Rc<nav::Block> {
+        let of = ItemsOf {
+            count: ids.len(),
+            columns,
+            above: above.to_vec(),
+        };
+        if let Some((made_of, items)) = &self.grid_items
+            && *made_of == of
+        {
+            return items.clone();
+        }
+        let items = nav::elements::block(GRID_REGION_ID, || {
+            for (index, edge) in self.search.edges.iter().enumerate() {
+                FocusItem::new(ids[index].clone())
+                    .label(edge.title.clone())
+                    .primary(open_game(edge))
+                    .navigation_overrides(grid::card_overrides(ids, index, columns, above))
+                    .mount();
+            }
+        });
+        self.grid_items = Some((of, items.clone()));
+        items
     }
 
     fn render_grid_cells(
         &mut self,
-        columns: usize,
-        column_w: f32,
+        columns: Columns,
+        above: Vec<Option<String>>,
+        suppressed: bool,
         window: &mut Window,
     ) -> AnyElement {
+        let Columns {
+            count,
+            width: column_w,
+        } = columns;
+        let ids: Vec<String> = self
+            .search
+            .edges
+            .iter()
+            .map(|edge| card_focus_id(&edge.id))
+            .collect();
+        let full_rows = ids.len() / count;
+        let items = self.grid_items(&ids, count, &above);
+        let focused: Vec<usize> = [nav::current_focus_id(), self.restored_focus.clone()]
+            .into_iter()
+            .flatten()
+            .filter_map(|id| items.position(&id))
+            .map(|index| index / count)
+            .collect();
+        let plan = self.rows.plan(
+            columns,
+            full_rows,
+            self.scroll.offset().y,
+            f32::from(window.viewport_size().height),
+            &focused,
+            std::time::Instant::now(),
+        );
+        if !ids.is_empty() {
+            nav::elements::declare_block(&items, self.rows.card_rects(&plan));
+        }
+        let scale = window.scale_factor();
         let s = &self.search;
         let has_items = !s.edges.is_empty();
-        let suppressed = self.pointer_suppressed;
         let mut cells: Vec<AnyElement> = Vec::new();
         if s.loading && !has_items {
             for _ in 0..self.page_size {
                 cells.push(card::skeleton_card(column_w, window));
             }
         }
-        let scale = window.scale_factor();
-        let cover_h = (column_w * 4. / 3.).round();
         let fr = crate::app::i18n().language().starts_with("fr");
-        for edge in &s.edges {
-            let item_id = card_focus_id(&edge.id);
-            let open = {
-                let path = hydra_bp_data::helpers::game::game_details_path(
-                    &edge.shop,
-                    &edge.object_id,
-                    Some(&edge.title),
-                );
-                Handler::new(move |_, cx| {
-                    crate::big_picture::navigate(&path, cx);
-                })
-            };
-
-            let picture = |url: &str| cover_art(url, column_w, cover_h, scale);
-            // Dev-OS fork: Steam's own portrait first, the catalogue's
-            // (often wide) picture when the game has none
-            let portrait = crate::marelle::steam_cover(&edge.shop, &edge.object_id);
-            let art = match portrait.as_deref().map(picture) {
-                Some(Art::Failed) | None => edge.library_image_url.as_deref().map(picture),
-                found => found,
-            };
-            let cover_img = art.and_then(|art| art.image());
+        let cover_h = (column_w * 4. / 3.).round();
+        let mut rows: Vec<AnyElement> = Vec::new();
+        let mut skipped: Option<f32> = None;
+        let spacer = |height: f32| div().flex_none().w_full().h(px(height)).into_any_element();
+        let build = |index: usize| {
+            let edge = &s.edges[index];
+            let item_id = &ids[index];
+            let open = open_game(edge);
+            let cover_img = art::in_list(false, || edge_picture(edge, column_w, scale))
+                .and_then(|art| art.image());
             let classics = edge.shop == "launchbox";
             let mut unique_sources = Vec::new();
             for src in &edge.download_sources {
@@ -836,7 +989,7 @@ impl CataloguePage {
                 line = format!("{line}, {sources_count} source{s}");
             }
             let card = catalogue_tile::cover(
-                &item_id,
+                item_id,
                 (column_w, cover_h),
                 cover_img,
                 None,
@@ -844,24 +997,55 @@ impl CataloguePage {
                 line,
             );
 
-            let mut item = FocusItem::new(item_id.clone())
+            FocusItem::new(item_id.clone())
                 .label(edge.title.clone())
                 .primary(open.clone())
                 .on_click(open)
                 .accept_mouse_in_gamepad_mode()
-                .suppress_auto_scroll(suppressed);
-            if let Some(o) = self.grid_overrides.get(&item_id) {
-                item = item.navigation_overrides(o.clone());
+                .suppress_auto_scroll(suppressed)
+                .navigation_overrides(grid::card_overrides(&ids, index, count, &above))
+                .wrap(card)
+                .into_any_element()
+        };
+        for (row, row_plan) in plan.rows.iter().enumerate() {
+            let cards = row * count..(row + 1) * count;
+            if *row_plan == RowPlan::Build {
+                rows.extend(skipped.take().map(spacer));
+                rows.push(
+                    div()
+                        .relative()
+                        .flex()
+                        .flex_row()
+                        .items_start()
+                        .gap(px(COLUMN_GAP))
+                        .children(self.rows.row_probe(row))
+                        .children(cards.map(|index| build(index)))
+                        .into_any_element(),
+                );
+                continue;
             }
-            cells.push(item.wrap(card).into_any_element());
+            if *row_plan == RowPlan::LoadAhead {
+                art::in_list(true, || {
+                    for edge in &s.edges[cards] {
+                        let _ = edge_picture(edge, column_w, scale);
+                    }
+                });
+            }
+            let height = plan.height(row);
+            skipped = Some(skipped.map_or(height, |above| above + ROW_GAP + height));
+        }
+        rows.extend(skipped.take().map(spacer));
+        for index in full_rows * count..ids.len() {
+            cells.push(build(index));
         }
         if s.loading_more {
             for _ in 0..self.page_size {
                 cells.push(card::skeleton_card(column_w, window));
             }
         }
-        let status = |id: &'static str, text: SharedString, overrides: Option<FocusOverrides>| {
-            let mut item = FocusItem::new(id);
+        let status = |id: &'static str, text: SharedString| {
+            let overrides = grid::card_overrides(&[id.to_string()], 0, 1, &above);
+            let mut item = FocusItem::new(id).navigation_overrides(overrides);
             // Dev-OS fork: A tries again after an error
             if id == ERROR_STATE_ID {
                 let this = self.this.clone();
@@ -879,9 +1063,6 @@ impl CataloguePage {
                     .primary(retry.clone())
                     .on_click(retry)
                     .accept_mouse_in_gamepad_mode();
-            }
-            if let Some(o) = overrides {
-                item = item.navigation_overrides(o);
             }
             item.wrap(
                 div()
@@ -911,7 +1092,6 @@ impl CataloguePage {
             cells.push(status(
                 EMPTY_STATE_ID,
                 crate::marelle::say("No results found", "Aucun jeu trouvé").into(),
-                self.grid_overrides.get(EMPTY_STATE_ID).cloned(),
             ));
         }
         if !s.loading && s.error.is_some() && !has_items {
@@ -923,7 +1103,6 @@ impl CataloguePage {
                     "Le catalogue ne répond pas. Appuyez sur A pour réessayer.",
                 )
                 .into(),
-                self.grid_overrides.get(ERROR_STATE_ID).cloned(),
             ));
         }
         // full-width rows after the cells
@@ -957,10 +1136,9 @@ impl CataloguePage {
         }
 
         // rows of n equal columns; gap 32px 16px
-        let mut rows: Vec<AnyElement> = Vec::new();
         let mut iter = cells.into_iter().peekable();
         while iter.peek().is_some() {
-            let row: Vec<AnyElement> = iter.by_ref().take(columns).collect();
+            let row: Vec<AnyElement> = iter.by_ref().take(count).collect();
             rows.push(
                 div()
                     .flex()
@@ -979,6 +1157,7 @@ impl CataloguePage {
             .gap(px(ROW_GAP))
             .w_full()
             .child(nav::elements::region_probe(GRID_REGION_ID))
+            .child(self.rows.origin_probe(&self.scroll))
             .children(rows)
             .into_any_element()
     }

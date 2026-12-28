@@ -139,10 +139,6 @@ pub fn success_secondary() -> Rgba {
 pub fn alert_secondary() -> Rgba {
     rgba8(243, 198, 17, 0.5)
 }
-/// `--error-secondary`
-pub fn error_secondary() -> Rgba {
-    rgba8(225, 29, 72, 0.5)
-}
 /// `--sucess-background`
 pub fn success_background() -> Rgba {
     rgba8(34, 197, 94, 0.08)
@@ -191,6 +187,15 @@ pub fn accent_coral() -> Rgba {
 /// The focus ring: citron.
 pub fn ring() -> Rgba {
     accent_teal()
+}
+/// Dev-OS fork: whether Big Picture has Marelle's look (a theme of the
+/// player's own turns it off).
+pub fn marelle() -> bool {
+    crate::custom_theme::current().is_none()
+}
+/// Dev-OS fork: what upstream fills with white under the focus, citron here.
+pub fn focus_fill() -> Rgba {
+    if marelle() { ring() } else { white(1.) }
 }
 /// `--text`
 pub fn text() -> Rgba {

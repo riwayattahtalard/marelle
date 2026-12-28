@@ -146,6 +146,26 @@ fn close_handler(on_close: Handler, restore_focus_id: Option<String>, restore: b
 impl ContextMenu {
     /// The portal (build it where the owner has it in the tree).
     pub fn render(self, window: &mut Window) -> AnyElement {
+        self.render_sized(WIDTH, ROW_HEIGHT, 14., window)
+    }
+
+    /// [`ContextMenu::render`] with text to read from a sofa.
+    pub fn render_large(self, window: &mut Window) -> AnyElement {
+        // Dev-OS fork: Marelle has one menu
+        if crate::big_picture::theme::marelle() {
+            return self.render(window);
+        }
+        let sizes = super::tv_dialog::Sizes::of(window);
+        self.render_sized(sizes.small * 14., sizes.button, sizes.small, window)
+    }
+
+    fn render_sized(
+        self,
+        width: f32,
+        row_height: f32,
+        text: f32,
+        window: &mut Window,
+    ) -> AnyElement {
         let region = region_id(&self.key);
         let close = close_handler(self.on_close.clone(), self.restore_focus_id.clone(), true);
 
@@ -155,8 +175,8 @@ impl ContextMenu {
         // citron
         let marelle = crate::custom_theme::current().is_none();
         let inset = if marelle { 7. } else { 1. };
-        let height = self.items.len() as f32 * ROW_HEIGHT + 2. * inset;
-        let max_x = f32::from(viewport.width) - WIDTH - VIEWPORT_PADDING;
+        let height = self.items.len() as f32 * row_height + 2. * inset;
+        let max_x = f32::from(viewport.width) - width - VIEWPORT_PADDING;
         let max_y = f32::from(viewport.height) - height - VIEWPORT_PADDING;
         let x = VIEWPORT_PADDING.max(self.position.0.min(max_x));
         let y = VIEWPORT_PADDING.max(self.position.1.min(max_y));
@@ -238,12 +258,12 @@ impl ContextMenu {
                                 .justify_between()
                                 .gap(px(12.))
                                 .w_full()
-                                .min_h(px(ROW_HEIGHT))
+                                .min_h(px(row_height))
                                 .px(px(16.))
                                 .text_color(color)
-                                .text_size(px(14.))
+                                .text_size(px(text))
                                 .font_weight(gpui::FontWeight::NORMAL)
-                                .line_height(px(14.))
+                                .line_height(px(if text > 14. { text * 1.3 } else { text }))
                                 // focus-visible
                                 .when(focus_visible, |d| d.bg(white(0.08)))
                                 .when(marelle, |d| {
@@ -326,7 +346,7 @@ impl ContextMenu {
                         .id(SharedString::from(format!("{region}-menu")))
                         .grayscale_text()
                         .relative()
-                        .w(px(WIDTH))
+                        .w(px(width))
                         .overflow_hidden()
                         .map(|d| {
                             if marelle {
@@ -350,7 +370,7 @@ impl ContextMenu {
         });
         // a press inside reaches nothing under the menu
         let menu = div()
-            .w(px(WIDTH))
+            .w(px(width))
             .map(crate::overlay::block_presses)
             .on_mouse_move(|event, window, _| {
                 nav::input::pointer_activity(event.position, window);

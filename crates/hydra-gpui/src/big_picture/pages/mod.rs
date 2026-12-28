@@ -26,11 +26,20 @@ mod recomp_detail;
 pub(in crate::big_picture) mod screenshots;
 pub(in crate::big_picture) mod settings;
 pub(in crate::big_picture) use game::assets_record as game_assets_record;
+pub(crate) use game::dev_open as game_dev_open;
+pub(in crate::big_picture) use game::ids::HERO_PRIMARY_ACTION_ID as GAME_PRIMARY_ACTION_ID;
+pub(in crate::big_picture) use game::play_classics;
+pub(in crate::big_picture) use game::running_games;
+pub(in crate::big_picture) use profile::souvenir_lightbox as profile_souvenir_lightbox;
 
 use super::app::BigPicture;
+use super::modals::blocked_launch;
 use super::nav::{self, elements::FocusItem, elements::Group, layout as ids};
 use super::router::{Location, Route};
 use super::theme;
+
+/// `?comments=` with a profile's `?screenshot=`: it opens at its comments.
+pub(in crate::big_picture) const COMMENTS_PARAM: &str = "comments";
 
 pub struct Pages {
     #[allow(dead_code)]
@@ -52,6 +61,12 @@ pub struct Pages {
 }
 
 impl Pages {
+    pub fn home_download_modal(
+        &mut self,
+    ) -> &mut crate::big_picture::modals::download_game::DownloadGameModal {
+        self.home.download_modal()
+    }
+
     pub fn achievements_updated(
         &mut self,
         shop: &str,
@@ -89,8 +104,29 @@ impl Pages {
         }
     }
 
+    /// The account's collections answered a load.
+    pub fn library_collections(
+        &mut self,
+        result: Result<serde_json::Value, ()>,
+        cx: &mut Context<BigPicture>,
+    ) {
+        self.library.collections_loaded(result, cx);
+        cx.notify();
+    }
+
+    /// What the library's collections draw under the shell.
+    pub fn take_backdrop(&mut self) -> Option<AnyElement> {
+        self.library.take_backdrop()
+    }
+
+    /// How far (0..=1) the sidebar and the header make room for the page.
+    pub fn chrome_level(&self) -> f32 {
+        self.library.chrome_level()
+    }
+
     /// The location changed (a page is created, kept or dropped).
     pub fn location_changed(&mut self, location: &Location, cx: &mut Context<BigPicture>) {
+        self.game.recheck_cloud_game();
         // the profile's `?screenshot=` (a screenshot notification): the
         // screenshot opens by id, then the parameter (and `tab`) leaves the
         // location (a replace)
@@ -101,9 +137,11 @@ impl Pages {
             let me = crate::app::user_details()
                 .and_then(|u| u.get("id").and_then(|v| v.as_str()).map(str::to_string));
             if let Some(target) = user_id.or(me) {
-                let path = without_search_params(location, &["screenshot", "tab"]);
+                let path = without_search_params(location, &["screenshot", "tab", COMMENTS_PARAM]);
+                let at_comments =
+                    super::router::search_param(&location.search, COMMENTS_PARAM).is_some();
                 cx.defer(move |cx| {
-                    screenshots::lightbox::open_by_id(target, screenshot, cx);
+                    screenshots::lightbox::open_by_id(target, screenshot, at_comments, cx);
                     if let Some(root) = crate::big_picture::root() {
                         root.update(cx, |root, cx| root.navigate(&path, true, cx));
                     }
@@ -123,15 +161,27 @@ impl Pages {
                 }
             });
         }
-        // the game page's `?openCloudSaveConflict=1` (where a launch blocked
-        // by a cloud save conflict sends it): the cloud modal opens once the
-        // game is eligible, the parameter leaves the location (a replace)
+        // a launch the cloud saves stopped sends the game page its question;
+        // the parameter leaves the location (a replace)
         if let Route::Game { .. } = location.route()
-            && super::router::search_param(&location.search, "openCloudSaveConflict").as_deref()
-                == Some("1")
+            && let Some(link) = blocked_launch::Link::from_search(&location.search)
         {
-            self.game.cloud_conflict_link = true;
-            let path = without_search_params(location, &["openCloudSaveConflict"]);
+            self.game.blocked_launch = Some(link);
+            let path = without_search_params(location, &blocked_launch::PARAMS);
+            cx.defer(move |cx| {
+                if let Some(root) = crate::big_picture::root() {
+                    root.update(cx, |root, cx| root.navigate(&path, true, cx));
+                }
+            });
+        }
+        // a review's notification: the page goes to its reviews, and the
+        // parameters leave the location (a replace)
+        if let Route::Game { .. } = location.route()
+            && super::router::search_param(&location.search, "reviews").is_some()
+        {
+            self.game
+                .show_reviews(super::router::search_param(&location.search, "reviewId"));
+            let path = without_search_params(location, &["reviews", "reviewId"]);
             cx.defer(move |cx| {
                 if let Some(root) = crate::big_picture::root() {
                     root.update(cx, |root, cx| root.navigate(&path, true, cx));
@@ -141,6 +191,12 @@ impl Pages {
         // a page that isn't routed any more unmounts
         if location.route() != Route::Home {
             self.home.unmount();
+        }
+        if !matches!(location.route(), Route::Profile { .. }) {
+            self.profile.left();
+        }
+        if location.route() != Route::Library {
+            self.library.leave();
         }
         self.settings
             .location_changed(location.route() == Route::Settings, &location.search);
@@ -162,11 +218,14 @@ impl Pages {
         }
         self.cleanup.left(); // Dev-OS fork
         self.mods.left();
-        self.catalogue.location_changed(
-            matches!(location.route(), Route::Catalogue | Route::EmulationGames),
-            location.route() == Route::EmulationGames,
-            &location.search,
-        );
+        self.catalogue.location_changed(location);
+    }
+
+    pub fn restored_focus(&self, route: &Route) -> Option<&str> {
+        match route {
+            Route::Catalogue | Route::EmulationGames => self.catalogue.restored_focus(),
+            _ => None,
+        }
     }
 
     /// The routed page.

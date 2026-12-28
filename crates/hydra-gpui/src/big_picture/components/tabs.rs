@@ -19,7 +19,7 @@ use gpui::{
 use hydra_bp_nav::{FocusAutoScrollMode, FocusOverrideTarget, FocusOverrides, NavigationNodeState};
 
 use super::{css, fx};
-use crate::big_picture::motion::Spring;
+use crate::big_picture::motion::{Spring, Tween};
 use crate::big_picture::nav::{
     self, Handler,
     elements::{FocusItem, Group},
@@ -131,10 +131,14 @@ pub struct Tabs {
     /// Dev-OS fork: LT / RT step the tabs instead of LB / RB, on a page
     /// where the bumpers change section.
     pub triggers: bool,
+    /// The text of the default and the segmented look (14 by default).
+    pub text_size: f32,
 }
 
 #[derive(Default)]
 struct State {
+    /// How far the row is moved so the open tab shows (the default look).
+    follow: Option<Tween>,
     x: Option<Spring>,
     width: Option<Spring>,
     /// The tabs focused last frame.
@@ -145,6 +149,9 @@ struct State {
 thread_local! {
     static STATES: RefCell<HashMap<String, State>> = RefCell::new(HashMap::new());
 }
+
+/// The row follows the open tab this fast.
+const FOLLOW_MS: f32 = 360.;
 
 fn spring() -> Spring {
     Spring::new(420., 34., 0.8)
@@ -179,6 +186,7 @@ impl Tabs {
             content_width: false,
             fill: false,
             triggers: false,
+            text_size: 14.,
         }
     }
 
@@ -190,6 +198,11 @@ impl Tabs {
 
     pub fn variant(mut self, variant: Variant) -> Self {
         self.variant = variant;
+        self
+    }
+
+    pub fn text_size(mut self, size: f32) -> Self {
+        self.text_size = size;
         self
     }
 
@@ -376,6 +389,39 @@ impl Tabs {
             })
         });
 
+        // a row wider than its place keeps the open tab in the middle
+        let view_key = format!("tabs-{}-view", self.key);
+        let follow = if self.variant == Variant::Default && !self.fill {
+            let place = || {
+                let list = fx::bounds(&list_key)?.size.width;
+                let view = fx::bounds(&view_key)?.size.width;
+                let (x, w) = geometry?;
+                let end = f32::from(list - view).max(0.);
+                Some((x + w / 2. - f32::from(view) / 2.).clamp(0., end))
+            };
+            place().map_or(0., |to| {
+                STATES.with(|states| {
+                    let mut states = states.borrow_mut();
+                    let state = states.entry(self.key.clone()).or_default();
+                    let ms = if crate::theme::reduced_motion() {
+                        0.
+                    } else {
+                        FOLLOW_MS
+                    };
+                    let follow = state
+                        .follow
+                        .get_or_insert_with(|| Tween::new(to, ms, super::modal::out_quint));
+                    follow.set(to, now);
+                    if follow.running(now) {
+                        window.request_animation_frame();
+                    }
+                    follow.value(now)
+                })
+            })
+        } else {
+            0.
+        };
+
         let tabs: Vec<AnyElement> = self
             .items
             .iter()
@@ -400,6 +446,7 @@ impl Tabs {
             .flex()
             .flex_none()
             .when(!content_width, |d| d.min_w_full())
+            .when(follow != 0., |d| d.left(px(-follow)))
             .child(fx::probe(list_key))
             .map(|d| match variant {
                 Variant::Default if fill => d.items_start(),
@@ -471,10 +518,12 @@ impl Tabs {
                     .map(|el| div().flex().flex_none().items_center().child(el)),
             );
 
-        let list = |content: gpui::Div| {
+        let list = move |content: gpui::Div| {
             div()
+                .relative()
                 .min_w_0()
                 .overflow_hidden()
+                .child(fx::probe(view_key))
                 .map(|d| match variant {
                     Variant::Default => d.flex_1(),
                     Variant::Segmented if content_width => d.flex_none(),
@@ -600,8 +649,8 @@ impl Tabs {
                     })
                     .items_center()
                     .pb(px(theme::spacing(3.) + 3.))
-                    .text_size(px(14.))
-                    .line_height(theme::normal_line_height(14.))
+                    .text_size(px(self.text_size))
+                    .line_height(theme::normal_line_height(self.text_size))
                     .whitespace_nowrap()
                     .text_color(color)
                     .when(item.disabled, |d| d.opacity(0.3))
@@ -637,8 +686,8 @@ impl Tabs {
                     .py(px(theme::spacing(2.)))
                     .px(px(theme::spacing(4.)))
                     .rounded(px(theme::SPACING_UNIT))
-                    .text_size(px(14.))
-                    .line_height(theme::normal_line_height(14.))
+                    .text_size(px(self.text_size))
+                    .line_height(theme::normal_line_height(self.text_size))
                     // the segmented tabs' 0.14px letter spacing
                     .letter_spacing(px(0.14))
                     .whitespace_nowrap()
@@ -682,6 +731,7 @@ impl Tabs {
                 } else {
                     theme::primary()
                 };
+                let size = super::copy_size::tab(16., 0.).0;
                 div()
                     .id(SharedString::from(id.to_string()))
                     .relative()
@@ -690,9 +740,9 @@ impl Tabs {
                     .items_end()
                     .justify_center()
                     .pb(px(theme::spacing(2.)))
-                    .text_size(px(16.))
-                    // Dev-OS fork: 16px cut the accents of capitals
-                    .line_height(px(22.))
+                    .text_size(px(size))
+                    // Dev-OS fork: `size` cut the accents of capitals
+                    .line_height(px((size * 1.375).round()))
                     .whitespace_nowrap()
                     .font_weight(if active {
                         FontWeight::BOLD

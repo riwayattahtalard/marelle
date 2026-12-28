@@ -5,7 +5,7 @@
 //! upstream offers with a subscription comes with the user's own server.
 
 pub const NAME: &str = "Marelle";
-const UPSTREAM: &str = "Hydra";
+pub const UPSTREAM: &str = "Hydra";
 
 /// What follows "Hydra" when it names the service.
 const SERVICES: &[&str] = &[

@@ -3,6 +3,8 @@
 //! catalogues have. A opens a game, X plays it, Y opens its menu, LT and RT
 //! step the choices. Upstream's page (mod.rs) stands in with a CSS theme.
 
+use std::rc::Rc;
+
 use gpui::{
     AnyElement, Context, InteractiveElement, IntoElement, MouseButton, ParentElement, ScrollHandle,
     StatefulInteractiveElement, Styled, Window, div, px,
@@ -133,7 +135,7 @@ pub fn under_cover(row: &Presentation) -> String {
 impl LibraryPage {
     /// The linked accounts that have games here.
     fn stores(&self) -> Vec<Store> {
-        library_stores::filled(self.data.grouped.iter())
+        library_stores::filled(self.data.grouped.iter().map(|row| &**row))
             .into_iter()
             .map(|(store, _)| store)
             .collect()
@@ -155,8 +157,8 @@ impl LibraryPage {
     }
 
     fn show_picker(&mut self, next: Option<Picker>) {
-        let before = std::mem::replace(&mut self.shelf.picker, next);
-        self.shelf
+        let before = std::mem::replace(&mut self.marelle.picker, next);
+        self.marelle
             .panel_scroll
             .set_offset(gpui::point(px(0.), px(0.)));
         filter_panel::focus_when_drawn(match next {
@@ -166,8 +168,8 @@ impl LibraryPage {
     }
 
     fn close_panel(&mut self) {
-        self.shelf.panel_open = false;
-        self.shelf.picker = None;
+        self.marelle.panel_open = false;
+        self.marelle.picker = None;
     }
 
     fn back_to_top(&self) {
@@ -198,17 +200,17 @@ impl LibraryPage {
         cx: &mut Context<BigPicture>,
     ) -> AnyElement {
         super::art::begin_frame();
-        self.request_collections();
+        self.follow_account(cx);
         if self.tab == "classics" {
             // upstream's tab for both the ROMs and the ports
             self.tab = "all".into();
         }
         self.refresh_data(cx);
-        let rows: Vec<Presentation> = self.data.filtered_rows().cloned().collect();
+        let rows: Vec<Rc<Presentation>> = self.data.filtered_rows().cloned().collect();
         let page = Group::vertical(ids::PAGE_REGION_ID)
             .scope(|| nav::elements::in_scroll(SCROLL_ID, || self.shelf_page(&rows, window, cx)));
         let panel = self
-            .shelf
+            .marelle
             .panel_open
             .then(|| self.shelf_panel(rows.len(), window));
 
@@ -241,7 +243,7 @@ impl LibraryPage {
 
     fn shelf_page(
         &mut self,
-        rows: &[Presentation],
+        rows: &[Rc<Presentation>],
         window: &mut Window,
         cx: &mut Context<BigPicture>,
     ) -> AnyElement {
@@ -258,7 +260,7 @@ impl LibraryPage {
         let choices = self.shelf_choices(first);
         self.step_with_triggers();
 
-        let search = self.shelf.search_open.then(|| {
+        let search = self.marelle.search_open.then(|| {
             div().max_w(px(grid_w.min(540.))).child(
                 Input {
                     state: &self.search,
@@ -378,10 +380,10 @@ impl LibraryPage {
             (
                 SEARCH_ID.into(),
                 Face::Icon("magnifying-glass", say("Search", "Rechercher").into()),
-                self.shelf.search_open,
+                self.marelle.search_open,
                 page_handler(this, |page, _, cx| {
-                    page.shelf.search_open = !page.shelf.search_open;
-                    if page.shelf.search_open {
+                    page.marelle.search_open = !page.marelle.search_open;
+                    if page.marelle.search_open {
                         filter_panel::focus_when_drawn(ids::FILTERS_SEARCH_INPUT_ID);
                     } else {
                         page.search.set_value("", cx);
@@ -391,13 +393,13 @@ impl LibraryPage {
             (
                 PANEL_ID.into(),
                 Face::Icon("funnel", say("Sort and filter", "Trier et filtrer").into()),
-                self.shelf.panel_open
+                self.marelle.panel_open
                     || !self.is_choice(&self.tab)
                     || matches!(
                         self.filter_by,
                         SecondaryFilter::NotInstalled | SecondaryFilter::NeverPlayed
                     ),
-                page_handler(this, |page, _, _| page.shelf.panel_open = true),
+                page_handler(this, |page, _, _| page.marelle.panel_open = true),
             ),
         ];
         for tab in self.tabs() {
@@ -441,7 +443,7 @@ impl LibraryPage {
             .enumerate()
             .map(|(i, (id, face, active, handler))| {
                 let mut overrides = FocusOverrides::new().with(FocusDirection::Up, up.clone());
-                if let Some(first) = first.clone().filter(|_| !self.shelf.search_open) {
+                if let Some(first) = first.clone().filter(|_| !self.marelle.search_open) {
                     overrides = overrides.with(FocusDirection::Down, first);
                 }
                 if i > 0 {
@@ -494,7 +496,7 @@ impl LibraryPage {
 
     fn shelf_grid(
         &mut self,
-        rows: &[Presentation],
+        rows: &[Rc<Presentation>],
         columns: usize,
         size: (f32, f32),
         window: &mut Window,
@@ -618,7 +620,7 @@ impl LibraryPage {
 
     fn shelf_panel(&mut self, count: usize, window: &mut Window) -> AnyElement {
         let this = self.this.clone();
-        let in_list = self.shelf.picker.is_some();
+        let in_list = self.marelle.picker.is_some();
         let mut actions = nav::ScreenActionSet::default();
         actions.press.b = Some(
             hydra_bp_nav::screen_actions::ScreenActionDefinition::Handler(page_handler(
@@ -633,7 +635,7 @@ impl LibraryPage {
             )),
         );
         nav::screen_actions("library-panel-actions", actions);
-        let scroll = self.shelf.panel_scroll.clone();
+        let scroll = self.marelle.panel_scroll.clone();
         Layer::new("library-panel-layer")
             .root_region(PANEL_REGION_ID)
             .initial_focus(SORT_ROW_ID)
@@ -684,6 +686,7 @@ impl LibraryPage {
             .data
             .grouped
             .iter()
+            .map(|row| &**row)
             .filter(|row| library_stores::shown(row, &hidden, None));
         collections.extend(hydra_core::smart_shelves::filled(kept).into_iter().map(
             |(shelf, count)| {
@@ -692,7 +695,7 @@ impl LibraryPage {
             },
         ));
         collections.extend(self.collection_names());
-        match self.shelf.picker {
+        match self.marelle.picker {
             Some(Picker::Sort) => {
                 let mut rows =
                     vec![filter_panel::title(say("Sort by", "Trier")).into_any_element()];

@@ -16,6 +16,7 @@ pub mod achievement_watcher;
 pub mod achievements;
 pub mod api;
 pub mod api_gate;
+pub mod api_rows;
 pub mod artwork;
 pub mod big_picture;
 pub mod changelog;
@@ -24,6 +25,7 @@ pub mod chat_unread;
 pub mod checkout;
 pub mod cloud_save_visibility;
 pub mod collection_order;
+pub mod collections_dev;
 pub mod config;
 pub mod counted_playtime; // Dev-OS fork
 pub mod debrid;
@@ -38,6 +40,11 @@ pub mod epic_artwork;
 pub mod executables;
 pub mod external_url;
 pub mod file_explorer;
+mod file_notes;
+#[cfg(windows)]
+mod file_watch;
+#[cfg(target_os = "linux")]
+mod folder_watch;
 pub mod game_requests;
 pub mod game_visibility_migration;
 pub mod gamification;
@@ -46,6 +53,7 @@ pub mod integrations;
 pub mod leaderboards;
 pub mod library;
 pub mod library_actions;
+pub mod library_row;
 pub mod library_stores; // Dev-OS fork
 pub mod library_sync;
 pub mod linux_compat;
@@ -54,6 +62,7 @@ pub mod log_payload;
 pub mod logger;
 // Dev-OS fork: the user's own server instead of Hydra's
 pub mod local_server;
+pub mod name_list;
 pub mod own_server;
 pub mod play_status;
 pub mod port_looks;
@@ -87,3 +96,4 @@ pub mod system_power;
 pub mod test_mode;
 pub mod uplay_setup;
 pub mod wine;
+mod work_pace;

@@ -66,6 +66,11 @@ pub fn is_rog_ally() -> bool {
     hydra_capture::screenshot_input::is_rog_ally()
 }
 
+/// Our setting has the Xbox button: nothing else answers it.
+pub fn takes_the_button() -> bool {
+    is_rog_ally() && XboxButtonConfig::from_prefs(&crate::services::prefs::get()).enabled
+}
+
 /// Runs the configured action when the Xbox button is clicked.
 pub fn run(action: XboxAction, cx: &mut gpui::App) {
     log::info!("[ally-xbox] Xbox button -> {action:?}");

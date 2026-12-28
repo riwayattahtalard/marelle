@@ -15,10 +15,13 @@ use icu_decimal::DecimalFormatter;
 use icu_locale_core::Locale;
 use icu_plurals::{PluralCategory, PluralRules};
 
+use file::{Node, Strings, Text};
+
 pub mod big_picture;
 // Dev-OS fork: the app's own name
 pub mod brand;
 pub mod date;
+mod file;
 pub mod intl;
 pub mod names;
 
@@ -65,9 +68,21 @@ pub fn language_name(code: &str) -> Option<String> {
     language_names().get(index).cloned().flatten()
 }
 
-/// Flattened `namespace.key` -> string for one language, parsed on first use.
+/// The strings of one language, parsed on first use.
+#[derive(Default)]
 struct Table {
-    strings: HashMap<String, String>,
+    root: Strings,
+    namespaces: HashMap<Text, Strings>,
+}
+
+impl Table {
+    fn get(&self, key: &str) -> Option<&str> {
+        let text = match key.split_once('.') {
+            Some((namespace, key)) => self.namespaces.get(namespace)?.get(key),
+            None => self.root.get(key),
+        };
+        text.map(|text| &**text)
+    }
 }
 
 fn table(code: &str) -> Option<&'static Table> {
@@ -78,39 +93,46 @@ fn table(code: &str) -> Option<&'static Table> {
         let mut table = parse(SOURCES[index].1);
         // The `big_picture` namespace, for the languages Big Picture has a
         // locale file for
-        big_picture::add_format_resources(code, &mut table.strings);
+        table
+            .namespaces
+            .entry("big_picture".into())
+            .or_default()
+            .extend(big_picture::format_resources(code));
         // Dev-OS fork: Marelle in place of Hydra
-        for (key, text) in &mut table.strings {
-            *text = brand::rename(key, std::mem::take(text));
-            if let Some(ours) = brand::own_words(code, key) {
-                *text = ours.to_string();
+        for (key, text) in &mut table.root {
+            own_text(code, key, text);
+        }
+        for (namespace, strings) in &mut table.namespaces {
+            for (key, text) in strings {
+                own_text(code, &format!("{namespace}.{key}"), text);
             }
         }
         table
     }))
 }
 
-fn parse(json: &str) -> Table {
-    let mut strings = HashMap::new();
-    let value: serde_json::Value = serde_json::from_str(json).unwrap_or_default();
-    if let Some(namespaces) = value.as_object() {
-        for (ns, keys) in namespaces {
-            // Top-level strings such as "language_name"
-            if let Some(text) = keys.as_str() {
-                strings.insert(ns.clone(), text.to_string());
-                continue;
+/// Dev-OS fork: the string `key` in Marelle's words.
+fn own_text(code: &str, key: &str, text: &mut Text) {
+    if let Some(ours) = brand::own_words(code, key) {
+        *text = Text::Borrowed(ours);
+    } else if text.contains(brand::UPSTREAM) {
+        *text = Text::Owned(brand::rename(key, std::mem::take(text).into_owned()));
+    }
+}
+
+fn parse(json: &'static str) -> Table {
+    let mut table = Table::default();
+    for (key, node) in Node::parse(json).fields() {
+        match node {
+            Node::Text(text) => {
+                table.root.insert(key, text);
             }
-            let Some(keys) = keys.as_object() else {
-                continue;
-            };
-            for (key, text) in keys {
-                if let Some(text) = text.as_str() {
-                    strings.insert(format!("{ns}.{key}"), text.to_string());
-                }
+            node => {
+                table.namespaces.insert(key, node.texts().collect());
             }
         }
     }
-    Table { strings }
+    table
 }
 
 /// i18next's `formatLanguageCode`: `pt-br` -> `pt-BR`, `EN` -> `en`.
@@ -307,10 +329,10 @@ impl I18n {
                 }
             }
             while let Some(candidate) = candidates.pop() {
-                if let Some(text) = table.strings.get(&candidate)
+                if let Some(text) = table.get(&candidate)
                     && !text.is_empty()
                 {
-                    return Some(text.clone());
+                    return Some(text.to_string());
                 }
             }
         }
@@ -537,4 +559,44 @@ pub fn spans_to_markdown(spans: &[Span]) -> String {
         }
     }
     out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_table_has_every_string_of_its_file() {
+        for (code, json) in SOURCES {
+            let table = table(code).unwrap();
+            let file: serde_json::Value = serde_json::from_str(json).unwrap();
+            let mut count = 0;
+            for (namespace, keys) in file.as_object().unwrap() {
+                assert!(!namespace.contains('.'));
+                if let Some(text) = keys.as_str() {
+                    assert_eq!(table.get(namespace), Some(text));
+                    continue;
+                }
+                for (key, text) in keys.as_object().unwrap() {
+                    let Some(text) = text.as_str() else {
+                        continue;
+                    };
+                    count += 1;
+                    if namespace != "big_picture" {
+                        // Dev-OS fork: the table says Marelle where the file says Hydra.
+                        let key = format!("{namespace}.{key}");
+                        let text = match brand::own_words(code, &key) {
+                            Some(ours) => ours.to_owned(),
+                            None => brand::rename(&key, text.to_owned()),
+                        };
+                        assert_eq!(table.get(&key), Some(text.as_str()));
+                    }
+                }
+            }
+            let parsed: usize = parse(json).namespaces.values().map(HashMap::len).sum();
+            assert_eq!(parsed, count, "{code}");
+        }
+        assert_eq!(table("en").unwrap().get("no_such_namespace.key"), None);
+        assert_eq!(table("en").unwrap().get("no_such_key"), None);
+    }
 }

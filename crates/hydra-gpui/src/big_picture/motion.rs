@@ -53,6 +53,18 @@ pub fn sync_battery_saver() {
     set_battery_saver(on);
 }
 
+thread_local! {
+    static DRAWS: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
+}
+
+pub fn begin_draw() {
+    DRAWS.set(DRAWS.get() + 1);
+}
+
+pub fn draws() -> u64 {
+    DRAWS.get()
+}
+
 /// One animated number.
 #[derive(Clone, Copy, Debug)]
 pub struct Tween {

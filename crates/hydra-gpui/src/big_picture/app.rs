@@ -20,6 +20,7 @@ use super::nav::{self, elements::Group, elements::Layer, layout as ids};
 use super::pages;
 use super::router::{NavigationType, Route, Router};
 use super::theme;
+use crate::services::mem_stats;
 
 pub struct BigPicture {
     pub(super) router: Router,
@@ -30,6 +31,13 @@ pub struct BigPicture {
     /// What this render put in portals: built in tree order, drawn over the
     /// app.
     pub(super) portals: Vec<AnyElement>,
+    /// The executable's file list over a question (`prompts`).
+    pub(super) prompt_explorer: super::modals::file_explorer::FileExplorerModal,
+    /// The folder list of the open download dialog.
+    pub(super) explorer: super::modals::file_explorer::FileExplorerModal,
+    /// Why a compatibility switch can't change.
+    pub(super) tool_dialog: super::modals::compat_tool::ToolDialog,
+    prompts_dev: bool,
     /// The on-screen keyboard.
     pub(super) keyboard: super::components::virtual_keyboard::VirtualKeyboardState,
     /// The toast host and its store.
@@ -53,6 +61,10 @@ impl Drop for BigPicture {
         nav::cursor::release();
     }
 }
+
+/// The sidebar leaves the window for the collections' screens.
+#[allow(dead_code)] // Dev-OS fork: a header stands in for the sidebar
+const SIDEBAR_TRAVEL: f32 = layout::sidebar::COLLAPSED_WIDTH;
 
 impl BigPicture {
     pub fn new(path: &str, window: &mut Window, cx: &mut Context<Self>) -> Self {
@@ -78,6 +90,7 @@ impl BigPicture {
         let mut subs = vec![
             cx.observe_window_activation(window, |_, window, cx| {
                 nav::input::window_activation_changed(window);
+                mem_stats::rest_while_away(mem_stats::REST_AFTER_LEAVING, cx);
                 cx.notify();
             }),
             // the session (avatar, name, notification count) and the
@@ -123,6 +136,10 @@ impl BigPicture {
             portals: Vec::new(),
             keyboard: Default::default(),
             toast: Default::default(),
+            prompt_explorer: super::prompts::new_explorer(),
+            explorer: super::modals::file_explorer::new_window_explorer(),
+            tool_dialog: Default::default(),
+            prompts_dev: false,
             router,
             root_focus,
             pending_route_focus: Some(pathname),
@@ -174,10 +191,25 @@ impl BigPicture {
         self.location_changed(cx);
     }
 
+    pub fn push(&mut self, path: &str, cx: &mut Context<Self>) {
+        self.navigate(path, false, cx);
+    }
+
+    /// Opens `path`, in place of the current entry when it is the same page.
+    pub fn open_page(&mut self, path: &str, cx: &mut Context<Self>) {
+        let replace = self.router.shows(path);
+        self.navigate(path, replace, cx);
+    }
+
     /// Moves `delta` entries back or forward in the history.
     pub fn go(&mut self, delta: isize, cx: &mut Context<Self>) {
+        let from = self.router.index();
         if self.router.go(delta) {
             self.location_changed(cx);
+            if self.notifications_went_back(from, cx) {
+                // the list has the focus, not the page under it
+                self.pending_route_focus = None;
+            }
         }
     }
 
@@ -210,7 +242,9 @@ impl BigPicture {
             crate::analytics_names::big_picture_route(&location.route()),
             &location.pathname,
         );
-        if pathname_changed {
+        let from_notifications =
+            navigation_type == HistoryNavigationType::Push && self.notifications_page_opened();
+        if pathname_changed || from_notifications {
             self.pending_route_focus = Some(location.pathname.clone());
         }
         self.pages.location_changed(&location, cx);
@@ -227,8 +261,8 @@ impl BigPicture {
         self.pending_route_focus.as_deref() == Some(self.pathname())
     }
 
-    /// Once the page's entry region exists, the focus enters it (from the
-    /// right, not at the remembered item).
+    /// Once the page's entry region exists, the focus enters it: at the item
+    /// the page restores, else from the right (not at the remembered item).
     fn focus_route_entry(&mut self, window: &mut Window) {
         let pathname = self.pathname().to_string();
         if self.pending_route_focus.as_deref() != Some(pathname.as_str()) {
@@ -241,9 +275,13 @@ impl BigPicture {
         if !nav::has_region(region) {
             return;
         }
+        let restored = self
+            .pages
+            .restored_focus(&self.route())
+            .and_then(|id| nav::set_focus(id, window));
         // Dev-OS fork: the library opens on its first game
         const LIBRARY_GRID: &str = "library-focus-grid";
-        if region == ids::LIBRARY_PAGE_REGION_ID {
+        if restored.is_none() && region == ids::LIBRARY_PAGE_REGION_ID {
             if nav::has_region(LIBRARY_GRID)
                 && nav::set_focus_region(LIBRARY_GRID, FocusDirection::Right, Some(false), window)
                     .is_some()
@@ -260,7 +298,9 @@ impl BigPicture {
             }
             self.library_entry_frames = 0;
         }
-        if nav::set_focus_region(region, FocusDirection::Right, Some(false), window).is_some() {
+        if restored.is_some()
+            || nav::set_focus_region(region, FocusDirection::Right, Some(false), window).is_some()
+        {
             self.pending_route_focus = None;
         }
     }
@@ -279,6 +319,7 @@ impl BigPicture {
             "libraryGames": super::library::games().len(),
             "pathname": self.pathname(),
             "search": self.search(),
+            "notifications": self.notifications_dump(),
         });
         serde_json::to_string_pretty(&json).unwrap_or_default()
     }
@@ -286,12 +327,27 @@ impl BigPicture {
 
 impl Render for BigPicture {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        super::motion::begin_draw();
+        super::drift::begin_draw();
         let navigation_revision = nav::revision();
         if window.focused(cx).is_none() {
             window.focus(&self.root_focus, cx);
         }
         self.focus_route_entry(window);
-        self.notifications_effects(window);
+        if !self.route_focus_pending()
+            && let Route::Game { shop, object_id } = self.route()
+        {
+            self.pages.game.go_to_reviews(&shop, &object_id, window);
+        }
+        // test samples, once the library is there
+        if !self.prompts_dev && !super::library::games().is_empty() {
+            self.prompts_dev = true;
+            super::prompts::dev_samples(cx);
+            super::modals::download_game::dev_samples(self, cx);
+            super::modals::file_explorer::dev_samples(self);
+            self.notifications_dev_open(cx);
+        }
+        self.notifications_effects(window, cx);
         self.keyboard_effects(window, cx);
         self.header_effects(window, cx);
         self.sidebar_search_effects(window, cx);
@@ -339,6 +395,10 @@ impl Render for BigPicture {
                             .scope(|| {
                                 let header = self.render_header(window, cx);
                                 let page = self.pages.render(&route, window, cx);
+                                // over the dialogs of the page
+                                self.explorer.render(window);
+                                self.tool_dialog.render(window, cx);
+                                self.render_prompts(window, cx);
                                 // the on-screen keyboard after the
                                 // content; its dock is drawn over the shell
                                 let (dock, keyboard_spacer) =
@@ -365,6 +425,13 @@ impl Render for BigPicture {
                                     } else {
                                         (layer, None)
                                     };
+                                // out of the way of the collections' screens
+                                let level = self.pages.chrome_level();
+                                let header = if level > 0. {
+                                    div().opacity(1. - level).child(header).into_any_element()
+                                } else {
+                                    header
+                                };
                                 // the content column
                                 div()
                                     .relative()
@@ -407,6 +474,7 @@ impl Render for BigPicture {
                             .child(nav::elements::region_probe(
                                 ids::BIG_PICTURE_SHELL_REGION_ID,
                             ))
+                            .children(self.pages.take_backdrop())
                             .child(content)
                             // the drawer's overlay, then the sidebar over
                             // it
@@ -460,9 +528,11 @@ impl Render for BigPicture {
             })
             .on_mouse_move(|event, window, _| nav::input::pointer_activity(event.position, window))
             .capture_any_mouse_down(|event, window, _| {
+                nav::input::pointer_used();
                 nav::input::pointer_activity(event.position, window)
             })
             .on_scroll_wheel(|event, window, _| {
+                nav::input::pointer_used();
                 nav::input::pointer_activity(event.position, window)
             })
             .size_full()

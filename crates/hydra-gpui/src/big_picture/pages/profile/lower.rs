@@ -149,7 +149,7 @@ pub fn activity_item(
 /// The library's cards: the covers of the library page.
 pub fn library_options(
     rows: Rc<Vec<Presentation>>,
-    ids: Vec<String>,
+    ids: Rc<Vec<String>>,
     width: f32,
     count: SharedString,
 ) -> CarouselOptions {
@@ -178,8 +178,6 @@ pub fn library_options(
             )
             .into_any_element()
         })),
-        // the cover, 8, the name's 20 and the line's 18
-        virtual_card_height: Some(height + 46.),
         ..Default::default()
     }
 }

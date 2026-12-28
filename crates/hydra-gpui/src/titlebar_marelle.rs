@@ -258,6 +258,15 @@ impl TitleBar {
                     .px(px(14.))
                     .child(glyph("bp-game-controller", 18.))
                     .child(self.shared.tr("sidebar.big_picture"))
+                    // where the controller's offer opens from
+                    .child(
+                        canvas(
+                            |b, _, _| crate::controllers::offer::set_anchor(b),
+                            |_, _, _, _| {},
+                        )
+                        .absolute()
+                        .inset_0(),
+                    )
                     .on_click(|_, _, cx| crate::big_picture::open(cx)),
             )
             .child(profile)

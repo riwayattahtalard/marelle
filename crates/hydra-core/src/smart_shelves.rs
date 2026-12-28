@@ -112,7 +112,7 @@ mod tests {
     use serde_json::{Value, json};
 
     fn game(value: Value) -> LibraryGame {
-        LibraryGame(std::sync::Arc::new(value.as_object().unwrap().clone()))
+        LibraryGame(value.as_object().unwrap().clone().into())
     }
 
     #[test]

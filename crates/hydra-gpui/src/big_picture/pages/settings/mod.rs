@@ -23,6 +23,8 @@ mod section;
 // Dev-OS fork: Marelle's column of sections
 pub(in crate::big_picture) mod side;
 
+pub(in crate::big_picture) use section::update_preference;
+
 use std::time::Instant;
 
 use gpui::{
@@ -32,6 +34,7 @@ use gpui::{
 
 use crate::big_picture::app::BigPicture;
 use crate::big_picture::components::bumper_badge;
+use crate::big_picture::components::copy_size;
 use crate::big_picture::components::tabs::{Tabs, TabsItem, Variant as TabsVariant};
 use crate::big_picture::motion::{Tween, ease_out};
 use crate::big_picture::nav::{
@@ -79,6 +82,9 @@ pub struct SettingsPage {
     shown: Option<String>,
     leaving: Option<String>,
     panel_opacity: Tween,
+    /// `&focus=` of the location: the item to focus instead of the tab's
+    /// first one.
+    link_focus: Option<String>,
     /// The initial focus target waiting for its panel.
     pending_focus: Option<String>,
     general: general::GeneralState,
@@ -105,6 +111,7 @@ impl SettingsPage {
             shown: None,
             leaving: None,
             panel_opacity: Tween::new(1., 180., ease_out),
+            link_focus: None,
             pending_focus: None,
             general: Default::default(),
             downloads: Default::default(),
@@ -142,6 +149,7 @@ impl SettingsPage {
             self.select(tab);
         }
         self.search_tab = tab;
+        self.link_focus = crate::big_picture::router::search_param(search, "focus");
         // the section's effect on the deep link: that detail view
         self.emulation_link = emulation::deep_link_system(search);
         if self.emulation.requested {
@@ -156,6 +164,7 @@ impl SettingsPage {
             .iter()
             .copied()
             .filter(|(id, _, _)| *id != "account-privacy" || signed_in)
+            .filter(|(id, _, _)| *id != "compatibility" || compatibility::available())
             // every debrid service turned off: nothing to show
             .filter(|(id, _, _)| *id != "integrations" || integrations::first_checkbox().is_some())
             .map(|(id, en, fr_label)| (id, if fr { fr_label } else { en }))
@@ -169,7 +178,7 @@ impl SettingsPage {
         if let Some(tab) = self.search_tab.clone() {
             self.tab = tab;
         }
-        self.pending_focus = self.initial_focus();
+        self.pending_focus = self.link_focus.take().or_else(|| self.initial_focus());
         reload_general_with(self.this.clone(), cx);
     }
 
@@ -264,11 +273,11 @@ impl SettingsPage {
         } else if !self.integrations.inputs.is_empty() {
             self.integrations = Default::default();
         }
-        // Compatibility: the common redistributables' check on mount, then every 5s
+        // Compatibility: reads what it shows on mount
         if self.shown.as_deref() == Some("compatibility") {
             if !self.compatibility.requested {
                 self.compatibility.requested = true;
-                compatibility::poll(true, cx);
+                compatibility::mounted(cx);
             }
         } else if self.compatibility.requested {
             self.compatibility = Default::default();
@@ -286,7 +295,18 @@ impl SettingsPage {
         if self.leaving.is_none()
             && let Some(id) = self.pending_focus.take()
         {
-            window.on_next_frame(move |window, _| {
+            window.on_next_frame(move |window, cx| {
+                // the route's own entry focus comes first: coming from an
+                // open dialog, it lands some frames later
+                if let Some(root) = crate::big_picture::root()
+                    && root.read(cx).route_focus_pending()
+                {
+                    root.update(cx, |root, cx| {
+                        root.pages.settings.pending_focus.get_or_insert(id);
+                        cx.notify();
+                    });
+                    return;
+                }
                 nav::set_focus(&id, window);
             });
         }
@@ -302,9 +322,12 @@ impl SettingsPage {
                 cx.defer(move |cx| {
                     let _ = this.update(cx, |root, cx| {
                         // the bumpers are the virtual keyboard's while it is open
+                        // and a dialog keeps its tab
                         if root.keyboard.is_open()
                             || root.header_search_open()
                             || !nav::page_layer_active()
+                            || nav::active_layer_id().as_deref()
+                                != Some(nav_ids::BIG_PICTURE_APP_LAYER_ID)
                         {
                             return;
                         }
@@ -417,13 +440,13 @@ impl SettingsPage {
         )
         .variant(TabsVariant::Settings)
         .before_tabs(bumper_click(prev_tab, "settings-tab-lb-btn", "LB"))
-        .after_tabs(bumper_click(next_tab, "settings-tab-rb-btn", "RB"))
-        .render(window, cx);
+        .after_tabs(bumper_click(next_tab, "settings-tab-rb-btn", "RB"));
+        let tabs_el = copy_size::scope(window, |window| tabs_el.render(window, cx));
         language_modal::ensure_search(&mut self.language, cx);
         // the download directories' `FileExplorerModal` (in the modal layer)
-        if let Some(picker) = self.file_picker.render(window, cx) {
-            crate::big_picture::components::modal::layer_portal(picker);
-        }
+        self.file_picker.render(window);
+        // the default Proton version's dialog
+        compatibility::render_dialog(&self.compatibility, window);
         // the download directories' context menu (Remove), a portal
         if shown == "general"
             && let Some(menu) = general::render_directory_menu(window)
@@ -441,7 +464,7 @@ impl SettingsPage {
                 region = region.navigation_overrides(side::from_rows(&self.tab));
             }
             region.scope(|| {
-                let panel = match shown.as_str() {
+                let build = |window: &mut Window| match shown.as_str() {
                     "general" => general::render(general, panel_w, window),
                     "downloads" => downloads::render(downloads, window),
                     "notifications" => notifications::render(panel_w, window),
@@ -455,6 +478,12 @@ impl SettingsPage {
                         account_privacy::render(account_privacy_state, panel_w, window)
                     }
                     _ => div().into_any_element(),
+                };
+                // the Compatibility tab sets its own sizes
+                let panel = if shown == "compatibility" {
+                    build(window)
+                } else {
+                    copy_size::scope(window, build)
                 };
                 // Dev-OS fork: the rows, beside the column
                 if side {
@@ -604,7 +633,7 @@ fn initial_focus(tab: &str) -> Option<String> {
         "big-picture" => Some(bigpicture::LAUNCH_IN_BIG_PICTURE.into()),
         "emulation" => Some(emulation::card_focus_id("ps1")),
         "integrations" => integrations::first_checkbox().map(Into::into),
-        "compatibility" => Some(compatibility::COMMON_REDIST_BUTTON_ID.into()),
+        "compatibility" => Some(compatibility::initial_focus().into()),
         "account-privacy" => crate::app::user_details()
             .is_some()
             .then(|| account_privacy::PRIVACY_SELECT_ID.into()),

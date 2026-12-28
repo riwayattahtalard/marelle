@@ -93,7 +93,7 @@ mod tests {
     fn row(copies: &[Value]) -> Presentation {
         let members: Vec<LibraryGame> = copies
             .iter()
-            .map(|v| LibraryGame(std::sync::Arc::new(v.as_object().unwrap().clone())))
+            .map(|v| LibraryGame(v.as_object().unwrap().clone().into()))
             .collect();
         Presentation {
             game: members[0].clone(),

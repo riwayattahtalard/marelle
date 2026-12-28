@@ -356,6 +356,7 @@ impl LibraryDetail {
             Vec::new(),
             720,
             autoplay,
+            None,
         ));
     }
 
