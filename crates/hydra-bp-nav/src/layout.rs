@@ -48,6 +48,8 @@ pub const EMULATORS_PAGE_REGION_ID: &str = "emulators-page";
 pub const BILAN_PAGE_REGION_ID: &str = "bilan-page";
 pub const PERFORMANCE_PAGE_REGION_ID: &str = "performance-page";
 pub const NOTE_PAGE_REGION_ID: &str = "note-page";
+pub const NEWS_PAGE_REGION_ID: &str = "news-page";
+pub const TONIGHT_PAGE_REGION_ID: &str = "tonight-page";
 pub const MODS_PAGE_REGION_ID: &str = "mods-page";
 pub const CLEANUP_PAGE_REGION_ID: &str = "cleanup-page";
 
@@ -234,6 +236,14 @@ pub fn get_big_picture_content_entry_region_id_from_pathname(
 
     if normalized_pathname.starts_with("/performance/") {
         return Some(PERFORMANCE_PAGE_REGION_ID);
+    }
+
+    if normalized_pathname.starts_with("/news/") {
+        return Some(NEWS_PAGE_REGION_ID);
+    }
+
+    if normalized_pathname == "/tonight" {
+        return Some(TONIGHT_PAGE_REGION_ID);
     }
 
     if normalized_pathname.starts_with("/note/") {

@@ -1061,6 +1061,8 @@ pub fn route(route: crate::nav::RouteName) -> &'static str {
         RouteName::Bilan => "bilan",
         RouteName::Cleanup => "cleanup",
         RouteName::Performance => "performance",
+        RouteName::News => "news",
+        RouteName::Tonight => "tonight",
         RouteName::Mods => "mods",
         RouteName::Leaderboards => "leaderboards",
     }
@@ -1103,6 +1105,8 @@ pub fn big_picture_route(route: &crate::big_picture::router::Route) -> &'static 
         Route::Cleanup => "bp.cleanup",
         Route::Performance { .. } => "bp.performance",
         Route::Note { .. } => "bp.note",
+        Route::News { .. } => "bp.news",
+        Route::Tonight => "bp.tonight",
         Route::Mods { .. } => "bp.mods",
         Route::Recompilation { .. } => "bp.recompilation",
         Route::ComponentLab | Route::NotFound => OTHER,

@@ -66,6 +66,8 @@ impl Location {
             "bilan" => RouteName::Bilan,
             "cleanup" => RouteName::Cleanup,
             "performance" => RouteName::Performance,
+            "news" => RouteName::News,
+            "tonight" => RouteName::Tonight,
             "mods" => RouteName::Mods,
             "settings" => RouteName::Settings,
             "profile" => RouteName::Profile,
@@ -137,6 +139,10 @@ pub enum RouteName {
     Cleanup,
     /// Dev-OS fork: what a game changes on the machine.
     Performance,
+    /// Dev-OS fork: the announcements and patch notes of a game.
+    News,
+    /// Dev-OS fork: what to play tonight.
+    Tonight,
     Mods,
     Settings,
     Profile,

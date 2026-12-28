@@ -99,6 +99,18 @@ pub fn library_game_items(
             })),
         );
     }
+    // Dev-OS fork
+    if crate::services::news::has(game) {
+        let path = crate::services::news::path(game);
+        items.push(
+            ContextMenuItem::new("news", crate::services::news::label())
+                .icon("bell", 18.)
+                .restore_focus_on_close(false)
+                .on_select(Handler::new(move |_, cx| {
+                    crate::big_picture::navigate(&path, cx);
+                })),
+        );
+    }
     if game.number("achievementCount").unwrap_or(0.) > 0.
         && let Some(view) = handlers.view_achievements
     {

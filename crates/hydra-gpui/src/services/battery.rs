@@ -167,7 +167,7 @@ fn minutes_left(uses: &Uses, watts: Option<u32>, percent: u8) -> Option<u32> {
     Some(((minutes / 5.).round() * 5.).max(5.) as u32)
 }
 
-fn words(minutes: u32) -> String {
+pub fn words(minutes: u32) -> String {
     let fr = crate::app::i18n().language().starts_with("fr");
     match (minutes / 60, minutes % 60, fr) {
         (0, m, _) => format!("{m} min"),
@@ -181,6 +181,13 @@ fn words(minutes: u32) -> String {
 pub fn time_left(game: &LibraryGame, watts: Option<u32>, full: bool) -> Option<String> {
     let percent = if full { 100 } else { charge()?.0 };
     minutes_left(&uses(game.get(FIELD)), watts, percent).map(words)
+}
+
+/// Hours the game can still be played, while the PC runs on its battery.
+pub fn hours_now(game: &LibraryGame) -> Option<f64> {
+    let (percent, _) = charge().filter(|(_, plugged)| !plugged)?;
+    let watts = super::device_profile::Profile::of(game).on(false).watts;
+    minutes_left(&uses(game.get(FIELD)), watts, percent).map(|minutes| f64::from(minutes) / 60.)
 }
 
 /// The row of a game's page, while the PC runs on its battery.

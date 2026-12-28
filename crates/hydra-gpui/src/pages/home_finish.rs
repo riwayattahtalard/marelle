@@ -11,6 +11,7 @@ use gpui::{
 };
 
 use super::home::marelle_view::{columns, cover_grid, cover_tile};
+use crate::components::{ButtonTheme, button};
 use crate::marelle::{self, Kind, say};
 use crate::services::to_finish;
 
@@ -75,7 +76,21 @@ impl Render for HomeFinish {
             .flex()
             .flex_col()
             .gap(px(14.))
-            .child(marelle::title(say("To finish", "À finir"), 24.))
+            .child(
+                div()
+                    .flex()
+                    .flex_wrap()
+                    .items_center()
+                    .justify_between()
+                    .gap(px(12.))
+                    .child(marelle::title(say("To finish", "À finir"), 24.))
+                    .child(
+                        button("home-tonight", ButtonTheme::Outline)
+                            .small(true)
+                            .label(crate::services::tonight::name())
+                            .on_click(|_, _, cx| crate::shell::navigate("/tonight", cx)),
+                    ),
+            )
             .child(cover_grid(tiles))
     }
 }

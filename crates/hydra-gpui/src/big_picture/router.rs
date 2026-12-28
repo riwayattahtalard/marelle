@@ -46,6 +46,13 @@ pub enum Route {
         shop: String,
         object_id: String,
     },
+    /// Dev-OS fork: `news/:shop/:objectId`, a game's announcements.
+    News {
+        shop: String,
+        object_id: String,
+    },
+    /// Dev-OS fork: `tonight`, what to play with the time there is.
+    Tonight,
     /// Dev-OS fork: `note/:shop/:objectId`, what the player wrote about a game.
     Note {
         shop: String,
@@ -86,6 +93,11 @@ impl Route {
                 slug: slug.to_string(),
             },
             ["performance", shop, object_id] => Route::Performance {
+                shop: shop.to_string(),
+                object_id: object_id.to_string(),
+            },
+            ["tonight"] => Route::Tonight,
+            ["news", shop, object_id] => Route::News {
                 shop: shop.to_string(),
                 object_id: object_id.to_string(),
             },

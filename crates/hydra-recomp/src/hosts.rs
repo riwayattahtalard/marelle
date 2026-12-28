@@ -156,7 +156,7 @@ impl Host {
     }
 }
 
-fn encode(part: &str) -> String {
+pub(crate) fn encode(part: &str) -> String {
     part.bytes()
         .map(|b| match b {
             b if b.is_ascii_alphanumeric() => (b as char).to_string(),

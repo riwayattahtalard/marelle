@@ -136,7 +136,7 @@ pub fn to_finish(
     down: Option<FocusOverrideTarget>,
     width: f32,
 ) -> Option<AnyElement> {
-    let cells: Vec<Cell> = crate::services::to_finish::list(&crate::app::library(), CELLS)
+    let mut cells: Vec<Cell> = crate::services::to_finish::list(&crate::app::library(), CELLS - 1)
         .into_iter()
         .map(|game| {
             let path = game.path();
@@ -153,6 +153,18 @@ pub fn to_finish(
         })
         .collect();
     (!cells.is_empty()).then(|| {
+        // at the end: the games keep their places
+        cells.push(Cell {
+            id: format!("{FINISH_REGION_ID}-tonight"),
+            title: crate::services::tonight::name().into(),
+            line: say("For the time you have", "Selon le temps disponible").into(),
+            citron: false,
+            failed: false,
+            go: Handler::new(|_, cx| {
+                crate::services::tonight::opened();
+                crate::big_picture::navigate("/tonight", cx);
+            }),
+        });
         row(
             FINISH_REGION_ID,
             say("To finish", "À finir"),

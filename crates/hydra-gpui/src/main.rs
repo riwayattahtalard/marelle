@@ -58,6 +58,7 @@ mod emulator_face;
 mod marelle;
 mod mods_face; // Dev-OS fork
 mod nav;
+mod news_face; // Dev-OS fork
 /// Dev-OS fork: what Marelle does without Hydra's company
 mod ours;
 mod overlay;
@@ -77,6 +78,7 @@ mod souvenir_capture;
 mod souvenir_sync;
 mod startup;
 mod theme;
+mod tonight_face; // Dev-OS fork
 // Dev-OS fork
 mod oled_theme;
 mod titlebar;

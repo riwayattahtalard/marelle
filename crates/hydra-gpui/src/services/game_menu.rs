@@ -265,6 +265,10 @@ fn items(open: &Open, cx: &App) -> Vec<Item> {
             .disabled(deleting),
         );
     }
+    // Dev-OS fork
+    if super::news::has(game) {
+        list.push(Item::new("news", super::news::label(), "bp-bell").disabled(deleting));
+    }
     if has_executable {
         list.push(
             Item::new(
@@ -759,6 +763,7 @@ fn activated(id: &str, window: &mut Window, cx: &mut App) {
             cx,
         ),
         "note" => super::game_notes::edit(game, cx),
+        "news" => crate::shell::navigate(&super::news::path(game), cx),
         id if id.starts_with("elsewhere-") => {
             let index = id.trim_start_matches("elsewhere-").parse().unwrap_or(0);
             if let Some(offer) = super::elsewhere::offers(game).into_iter().nth(index) {

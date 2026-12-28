@@ -50,6 +50,13 @@ fn left(story: Option<f64>, played_ms: f64) -> Option<f64> {
     story.map(|story| (story - played_ms / HOUR).max(0.))
 }
 
+/// The story's hours left in a game, when its length was asked for.
+pub fn hours_left(group: &Presentation) -> Option<f64> {
+    let stories = STORIES.lock().unwrap_or_else(|e| e.into_inner());
+    let story = stories.get(&key(group)).copied().flatten();
+    left(story, group.game.displayed_play_time())
+}
+
 fn line(status: PlayStatus, story: Option<f64>, played_ms: f64) -> String {
     let about = |hours: f64| {
         // under ten hours the half still says something

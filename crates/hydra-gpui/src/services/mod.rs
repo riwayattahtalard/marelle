@@ -71,6 +71,7 @@ pub mod library_sync;
 pub mod main_window;
 pub mod mem_stats;
 pub mod network_watch;
+pub mod news; // Dev-OS fork
 pub mod notification_store;
 pub mod notifications;
 pub mod notify;
@@ -82,7 +83,8 @@ pub mod power_save;
 pub mod pr_builds;
 pub mod prefs;
 pub mod ps4_pkg;
-pub mod screen_rate; // Dev-OS fork
+pub mod screen_rate;
+pub mod tonight; // Dev-OS fork // Dev-OS fork
 // Dev-OS fork
 pub mod pad_support;
 pub mod play_status;

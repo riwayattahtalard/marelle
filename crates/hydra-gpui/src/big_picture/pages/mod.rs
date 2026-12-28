@@ -19,6 +19,7 @@ mod game_achievements;
 pub mod home;
 pub(in crate::big_picture) mod library;
 mod mods; // Dev-OS fork
+mod news; // Dev-OS fork
 mod note; // Dev-OS fork
 mod performance; // Dev-OS fork
 mod profile;
@@ -26,6 +27,7 @@ mod recomp_catalog;
 mod recomp_detail;
 pub(in crate::big_picture) mod screenshots;
 pub(in crate::big_picture) mod settings;
+mod tonight; // Dev-OS fork
 pub(in crate::big_picture) use game::assets_record as game_assets_record;
 pub(crate) use game::dev_open as game_dev_open;
 pub(in crate::big_picture) use game::ids::HERO_PRIMARY_ACTION_ID as GAME_PRIMARY_ACTION_ID;
@@ -54,7 +56,9 @@ pub struct Pages {
     emulators: emulators::EmulatorsPage,
     bilan: bilan::BilanPage,
     cleanup: cleanup::CleanupPage,
+    news: news::NewsPage,
     note: note::NotePage,
+    tonight: tonight::TonightPage,
     performance: performance::PerformancePage,
     mods: mods::ModsPage,
     settings: settings::SettingsPage,
@@ -104,7 +108,9 @@ impl Pages {
             emulators: emulators::EmulatorsPage::new(),
             bilan: bilan::BilanPage::new(),
             cleanup: cleanup::CleanupPage::new(),
+            news: news::NewsPage::new(),
             note: note::NotePage::new(cx),
+            tonight: tonight::TonightPage::new(),
             performance: performance::PerformancePage::new(),
             mods: mods::ModsPage::default(),
             settings: settings::SettingsPage::new(root.clone()),
@@ -227,6 +233,7 @@ impl Pages {
             _ => {}
         }
         self.note.left(cx); // Dev-OS fork
+        self.news.left();
         self.cleanup.left();
         self.mods.left();
         self.catalogue.location_changed(location);
@@ -235,6 +242,9 @@ impl Pages {
     pub fn restored_focus(&self, route: &Route) -> Option<&str> {
         match route {
             Route::Catalogue | Route::EmulationGames => self.catalogue.restored_focus(),
+            // Dev-OS fork: on a game, on a news, before the choices above
+            Route::Tonight => self.tonight.first(),
+            Route::News { .. } => self.news.first(),
             _ => None,
         }
     }
@@ -279,6 +289,8 @@ impl Pages {
             Route::Performance { shop, object_id } => {
                 return Some(self.performance.render(shop, object_id, window, cx));
             }
+            Route::News { shop, object_id } => return Some(self.news.render(shop, object_id)),
+            Route::Tonight => return Some(self.tonight.render(window)),
             Route::Note { shop, object_id } => {
                 return Some(self.note.render(shop, object_id, window, cx));
             }

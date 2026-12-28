@@ -124,6 +124,16 @@ fn hints(route: &Route) -> Vec<(&'static str, &'static str)> {
             ("X", t("Remove", "Retirer")),
             back,
         ],
+        Route::Tonight => vec![
+            ("A", t("Play", "Jouer")),
+            ("X", t("Game page", "Page du jeu")),
+            back,
+        ],
+        Route::News { .. } => vec![
+            ("A", t("Read on", "Lire la suite")),
+            ("X", t("Open in the browser", "Ouvrir dans le navigateur")),
+            back,
+        ],
         Route::Cleanup => vec![
             ("A", t("Uninstall", "Désinstaller")),
             ("X", t("Move or cancel", "Déplacer ou annuler")),

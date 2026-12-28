@@ -20,6 +20,7 @@ pub mod home_finish;
 pub mod home_recomp;
 pub mod home_resume;
 pub mod home_updates;
+pub mod news; // Dev-OS fork
 pub mod recomp_adopt;
 pub mod recomp_catalog;
 pub mod recomp_shelf;
@@ -27,3 +28,4 @@ pub mod recomp_withdrawn;
 pub mod recomp_words;
 pub mod settings;
 pub mod shop;
+pub mod tonight; // Dev-OS fork

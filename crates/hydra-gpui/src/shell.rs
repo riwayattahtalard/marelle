@@ -71,6 +71,8 @@ pub struct Shell {
     bilan: Option<Entity<crate::pages::bilan::BilanPage>>,
     cleanup: Option<Entity<crate::pages::cleanup::CleanupPage>>,
     performance: Option<Entity<crate::pages::performance::PerformancePage>>,
+    news: Option<Entity<crate::pages::news::NewsPage>>,
+    tonight: Option<Entity<crate::pages::tonight::TonightPage>>,
     mods: Option<Entity<crate::pages::mods::ModsPage>>,
     shop: Option<Entity<crate::pages::shop::ShopPage>>,
     achievements: Option<Entity<crate::pages::achievements::AchievementsPage>>,
@@ -612,6 +614,8 @@ impl Shell {
             bilan: None,
             cleanup: None,
             performance: None,
+            news: None,
+            tonight: None,
             mods: None,
             shop: None,
             achievements: None,
@@ -1077,6 +1081,22 @@ impl Shell {
                 page.update(cx, |p, cx| p.open(shop, object_id, cx));
             }
         }
+        if route == RouteName::News {
+            let page = self
+                .news
+                .get_or_insert_with(|| cx.new(crate::pages::news::NewsPage::new))
+                .clone();
+            if let [shop, object_id, ..] = location.segments()[..] {
+                page.update(cx, |p, cx| p.open(shop, object_id, cx));
+            }
+        }
+        if route == RouteName::Tonight {
+            let page = self
+                .tonight
+                .get_or_insert_with(|| cx.new(crate::pages::tonight::TonightPage::new))
+                .clone();
+            page.update(cx, |p, cx| p.open(cx));
+        }
         if route == RouteName::Mods {
             let page = self
                 .mods
@@ -1520,6 +1540,12 @@ impl Render for Shell {
             }
             (RouteName::Performance, _) if self.performance.is_some() => {
                 self.performance.clone().unwrap().into_any_element()
+            }
+            (RouteName::News, _) if self.news.is_some() => {
+                self.news.clone().unwrap().into_any_element()
+            }
+            (RouteName::Tonight, _) if self.tonight.is_some() => {
+                self.tonight.clone().unwrap().into_any_element()
             }
             (RouteName::Mods, _) if self.mods.is_some() => {
                 self.mods.clone().unwrap().into_any_element()
