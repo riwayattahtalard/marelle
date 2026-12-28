@@ -272,7 +272,7 @@ fn overlay_content(
                         shop,
                         object_id,
                         platform,
-                        props.game.is_some_and(|g| g.str("gogId").is_some()),
+                        props.game.and_then(crate::services::pc_stores::name_of),
                     ))
                     .child(head)
                     .when(!description.is_empty(), |d| {

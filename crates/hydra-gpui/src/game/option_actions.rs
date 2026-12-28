@@ -1035,6 +1035,26 @@ pub(crate) fn safe_local_game_folder(executable: &str) -> Option<PathBuf> {
     Some(folder)
 }
 
+/// Dev-OS fork: how a local game left the disk.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Removed {
+    Files,
+    /// Its store asks the player first, in its own window.
+    ByItsStore,
+}
+
+impl Removed {
+    /// What to say in place of "the files are removed".
+    pub(crate) fn words(self) -> Option<&'static str> {
+        (self == Removed::ByItsStore).then(|| {
+            crate::marelle::say(
+                "Finish in the window that opened.",
+                "Terminez dans la fenêtre qui vient de s’ouvrir.",
+            )
+        })
+    }
+}
+
 /// Dev-OS fork: deletes a local PC game's folder from disk and clears its
 /// `executablePath` on the library record.
 pub(crate) fn remove_local_game_folder(
@@ -1042,9 +1062,11 @@ pub(crate) fn remove_local_game_folder(
     shop: &str,
     object_id: &str,
     folder: &Path,
-) -> Result<(), String> {
-    if let Some(started) = crate::services::gog::uninstall(folder) {
-        return started;
+) -> Result<Removed, String> {
+    if let Some(started) = crate::services::gog::uninstall(folder)
+        .or_else(|| crate::services::pc_stores::uninstall(shop, object_id))
+    {
+        return started.map(|()| Removed::ByItsStore);
     }
     if folder.is_dir() {
         std::fs::remove_dir_all(folder).map_err(|e| e.to_string())?;
@@ -1053,7 +1075,7 @@ pub(crate) fn remove_local_game_folder(
     let _ = library_actions::update_game_record(db, &game_key, |game| {
         game.insert("executablePath".into(), Value::Null);
     });
-    Ok(())
+    Ok(Removed::Files)
 }
 
 #[cfg(test)]

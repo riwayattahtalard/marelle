@@ -4009,6 +4009,7 @@ dependencies = [
  "tar",
  "uuid",
  "windows-sys 0.61.2",
+ "winreg",
  "zip",
 ]
 

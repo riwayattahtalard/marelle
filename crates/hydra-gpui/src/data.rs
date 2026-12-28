@@ -191,14 +191,15 @@ fn available_sources_rc(groups: &[Rc<Presentation>]) -> (Vec<&'static str>, bool
             set.insert(library::game_source(member));
             if member.0.get("hasActiveSteamImport") == Some(&Value::Bool(true))
                 || (member.shop() == "epic" && member.flag("hasActiveEpicImport"))
-                || member.str("gogId").is_some()
+                || library::from_other_store(member)
+            // Dev-OS fork
             {
                 imported = true;
             }
         }
     }
     (
-        ["hydra", "steam", "epic", "gog"]
+        library::SOURCES
             .into_iter()
             .filter(|s| set.contains(s))
             .collect(),

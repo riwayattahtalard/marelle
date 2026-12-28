@@ -38,6 +38,8 @@ mod epic;
 // Dev-OS fork
 #[path = "integrations_gog.rs"]
 mod gog;
+#[path = "integrations_stores.rs"]
+mod stores; // Dev-OS fork
 pub use epic::{on_epic_state, on_epic_sync, on_epic_sync_finished};
 
 fn t(key: &str) -> SharedString {
@@ -576,6 +578,7 @@ fn card_action(card: &'static str, action: &str, cx: &mut App) {
         "steam" => steam::on_action(action, cx),
         "epic" => epic::on_action(action, cx),
         "gog" => gog::on_action(action, cx),
+        "pc-stores" => stores::on_action(action, cx),
         _ => {}
     }
 }
@@ -809,6 +812,8 @@ fn card_view(
                 "steam-integration-logo"
             } else if card.id == "gog" {
                 "gog-integration-logo"
+            } else if card.id == "pc-stores" {
+                "apps"
             } else {
                 "epic-integration-logo"
             }))
@@ -1031,7 +1036,8 @@ impl SettingsPage {
                     vec![
                         steam::card(s, signed_in),
                         epic::card(s, signed_in),
-                        gog::card(), // Dev-OS fork
+                        gog::card(),    // Dev-OS fork
+                        stores::card(), // Dev-OS fork
                         ra_card(s, signed_in),
                     ],
                     s.started,
@@ -1039,7 +1045,8 @@ impl SettingsPage {
                     s.ra.loading
                         || steam::animating(s, signed_in)
                         || epic::animating(s)
-                        || gog::animating(),
+                        || gog::animating()
+                        || stores::animating(),
                 )
             }
             None => (Vec::new(), now, Rc::default(), false),

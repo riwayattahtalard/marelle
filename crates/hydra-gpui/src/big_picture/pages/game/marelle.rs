@@ -185,10 +185,15 @@ fn cell() -> gpui::Div {
 }
 
 /// What the game is and where it comes from.
-pub fn tags(shop: &str, object_id: &str, platform: Option<&str>, gog: bool) -> AnyElement {
+pub fn tags(
+    shop: &str,
+    object_id: &str,
+    platform: Option<&str>,
+    store: Option<&'static str>,
+) -> AnyElement {
     let kind = Kind::of(shop, object_id);
     let from: Option<String> = match shop {
-        _ if gog => Some("GOG".into()),
+        _ if store.is_some() => store.map(str::to_string),
         "steam" => Some("Steam".into()),
         "epic" => Some("Epic Games".into()),
         "launchbox" => platform.map(str::to_string),

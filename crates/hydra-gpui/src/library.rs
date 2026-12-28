@@ -2914,12 +2914,9 @@ impl LibraryPage {
                 .iter()
                 .map(|s| {
                     let source = s.to_string();
-                    let glyph = match *s {
-                        "steam" => ("bi-steam", 14.),
-                        "epic" => ("epic-integration-logo", 14.),
-                        "gog" => ("gog-integration-logo", 16.), // Dev-OS fork
-                        _ => ("hydra-source", 16.),
-                    };
+                    // Dev-OS fork: more stores
+                    let glyph =
+                        crate::services::pc_stores::icon(s).unwrap_or(("hydra-source", 16.));
                     let i = entries.len();
                     entries.push((
                         crate::services::gog::source_name(s),

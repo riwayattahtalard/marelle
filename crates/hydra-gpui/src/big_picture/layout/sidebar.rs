@@ -435,7 +435,8 @@ pub(in crate::big_picture) fn execute_pending_action(
                     if let Some(folder) = exe_folder {
                         return crate::game::option_actions::remove_local_game_folder(
                             db, &shop, &object_id, &folder,
-                        );
+                        )
+                        .map(|_| ());
                     }
                     crate::services::epic::removal(&key, delete_source_archive)(db)
                 }) as Job

@@ -1322,6 +1322,28 @@ pub fn is_recompilation(game: &LibraryGame) -> bool {
             .is_some_and(|discs| discs.iter().any(|d| d.get("recompilationSlug").is_some()))
 }
 
+/// Dev-OS fork: every library a game can come from, in the filters' order.
+pub const SOURCES: [&str; 8] = [
+    "hydra",
+    "steam",
+    "epic",
+    "gog",
+    "xbox",
+    "ubisoft",
+    "ea",
+    "battlenet",
+];
+
+/// Dev-OS fork: the store that installed it, GOG aside (`pc_stores`).
+fn other_store(game: &LibraryGame) -> Option<crate::library_stores::Store> {
+    crate::library_stores::Store::from_key(game.str("pcStore")?)
+}
+
+/// Whether a store other than Steam and Epic gave the game.
+pub fn from_other_store(game: &LibraryGame) -> bool {
+    game.str("gogId").is_some() || other_store(game).is_some()
+}
+
 /// Where the game came from: an Epic or Steam import, else Hydra.
 pub fn game_source(game: &LibraryGame) -> &'static str {
     if game.shop() == "epic" && game.flag("hasActiveEpicImport") {
@@ -1330,6 +1352,8 @@ pub fn game_source(game: &LibraryGame) -> &'static str {
         "steam"
     } else if game.str("gogId").is_some() {
         "gog" // Dev-OS fork
+    } else if let Some(store) = other_store(game) {
+        store.key()
     } else {
         "hydra"
     }
@@ -1389,17 +1413,15 @@ pub fn available_sources(games: &[Presentation]) -> (Vec<&'static str>, bool) {
             set.insert(game_source(member));
             if member.0.get("hasActiveSteamImport") == Some(&Value::Bool(true))
                 || (member.shop() == "epic" && member.flag("hasActiveEpicImport"))
-                || member.str("gogId").is_some()
+                || from_other_store(member)
+            // Dev-OS fork
             {
                 imported = true;
             }
         }
     }
     (
-        ["hydra", "steam", "epic", "gog"]
-            .into_iter()
-            .filter(|s| set.contains(s))
-            .collect(),
+        SOURCES.into_iter().filter(|s| set.contains(s)).collect(),
         imported,
     )
 }

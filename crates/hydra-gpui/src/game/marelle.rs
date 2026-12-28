@@ -21,10 +21,10 @@ pub(super) fn on() -> bool {
 pub(super) const RADIUS: f32 = 22.;
 
 /// What the game is and where it comes from.
-pub(super) fn tags(shop: &str, object_id: &str, gog: bool) -> gpui::Div {
+pub(super) fn tags(shop: &str, object_id: &str, store: Option<&'static str>) -> gpui::Div {
     let kind = Kind::of(shop, object_id);
     let from = match shop {
-        _ if gog => Some("GOG"),
+        _ if store.is_some() => store,
         "steam" => Some("Steam"),
         "epic" => Some("Epic Games"),
         _ => None,

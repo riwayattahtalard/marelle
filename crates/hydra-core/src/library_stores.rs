@@ -1,4 +1,5 @@
-//! Dev-OS fork: the games that came with a linked account (Steam, Epic, GOG).
+//! Dev-OS fork: the games that came with a linked account (Steam, Epic, GOG)
+//! or that another store installed here (`pc_stores`).
 //! Each account is a category of the library, whose id stands where a
 //! collection's does (`store:steam`), and its games can be left out of the
 //! rest of the library.
@@ -12,16 +13,32 @@ pub enum Store {
     Steam,
     Epic,
     Gog,
+    Xbox,
+    Ubisoft,
+    Ea,
+    BattleNet,
 }
 
 impl Store {
-    pub const ALL: [Store; 3] = [Store::Steam, Store::Epic, Store::Gog];
+    pub const ALL: [Store; 7] = [
+        Store::Steam,
+        Store::Epic,
+        Store::Gog,
+        Store::Xbox,
+        Store::Ubisoft,
+        Store::Ea,
+        Store::BattleNet,
+    ];
 
     pub fn key(self) -> &'static str {
         match self {
             Store::Steam => "steam",
             Store::Epic => "epic",
             Store::Gog => "gog",
+            Store::Xbox => "xbox",
+            Store::Ubisoft => "ubisoft",
+            Store::Ea => "ea",
+            Store::BattleNet => "battlenet",
         }
     }
 
@@ -31,6 +48,10 @@ impl Store {
             Store::Steam => "store:steam",
             Store::Epic => "store:epic",
             Store::Gog => "store:gog",
+            Store::Xbox => "store:xbox",
+            Store::Ubisoft => "store:ubisoft",
+            Store::Ea => "store:ea",
+            Store::BattleNet => "store:battlenet",
         }
     }
 
@@ -39,6 +60,10 @@ impl Store {
             Store::Steam => "Steam",
             Store::Epic => "Epic",
             Store::Gog => "GOG",
+            Store::Xbox => "Xbox",
+            Store::Ubisoft => "Ubisoft",
+            Store::Ea => "EA",
+            Store::BattleNet => "Battle.net",
         }
     }
 
@@ -55,6 +80,7 @@ impl Store {
             Store::Steam => game.get("hasActiveSteamImport") == Some(&Value::Bool(true)),
             Store::Epic => game.shop() == "epic" && game.flag("hasActiveEpicImport"),
             Store::Gog => game.str("gogId").is_some_and(|id| !id.is_empty()),
+            _ => game.str("pcStore") == Some(self.key()),
         }
     }
 
@@ -109,6 +135,9 @@ mod tests {
         let steam = json!({ "shop": "steam", "hasActiveSteamImport": true });
         let epic = json!({ "shop": "epic", "hasActiveEpicImport": true });
         let gog = json!({ "shop": "steam", "gogId": "10" });
+        let xbox = json!({ "shop": "steam", "pcStore": "xbox" });
+        assert!(Store::Xbox.holds(&row(&[xbox.clone()])));
+        assert!(!Store::Ea.holds(&row(&[xbox])));
         let own = json!({ "shop": "steam", "hasActiveSteamImport": false });
         let rom = json!({ "shop": "launchbox" });
         let gone = json!({ "shop": "steam", "hasActiveSteamImport": true, "isDeleted": true });

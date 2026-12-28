@@ -439,7 +439,7 @@ fn id_text(id: &Value) -> String {
 }
 
 /// Titles compared without accents, capitals, signs or "™".
-fn plain(title: &str) -> String {
+pub(super) fn plain(title: &str) -> String {
     search_key(&title.replace('&', " and "))
         .chars()
         .filter(|c| c.is_alphanumeric())
@@ -467,7 +467,7 @@ const EDITIONS: [&str; 16] = [
 ];
 
 /// The names a game may have in the catalogue, the surest first.
-fn names(title: &str) -> Vec<String> {
+pub(super) fn names(title: &str) -> Vec<String> {
     let title = title.trim();
     let mut names = vec![title.to_string()];
     let lower = title.to_lowercase();
@@ -488,7 +488,7 @@ fn names(title: &str) -> Vec<String> {
 }
 
 /// The game of the catalogue with this name: `Ok(None)` when it has none.
-fn in_catalogue(title: &str) -> Result<Option<(String, String)>, ()> {
+pub(super) fn in_catalogue(title: &str) -> Result<Option<(String, String)>, ()> {
     for name in names(title) {
         let answer = app::api()
             .get(
@@ -520,7 +520,7 @@ struct Records {
     by_name: HashMap<String, String>,
 }
 
-fn text<'a>(game: &'a Obj, key: &str) -> Option<&'a str> {
+pub(super) fn text<'a>(game: &'a Obj, key: &str) -> Option<&'a str> {
     game.get(key)
         .and_then(Value::as_str)
         .filter(|s| !s.is_empty())
@@ -762,10 +762,11 @@ pub fn id_of(game: &LibraryGame) -> Option<&str> {
     game.str("gogId").filter(|id| !id.is_empty())
 }
 
-/// A library's name in the filters ("hydra", "steam", "epic", "gog").
+/// A library's name in the filters (`hydra_core::library::SOURCES`).
 pub fn source_name(source: &str) -> gpui::SharedString {
-    match source {
-        "gog" => "GOG".into(),
+    use hydra_core::library_stores::Store;
+    match Store::from_key(source) {
+        Some(store) if !matches!(store, Store::Steam | Store::Epic) => store.name().into(),
         _ => app::tr(&format!("library.library_{source}")),
     }
 }

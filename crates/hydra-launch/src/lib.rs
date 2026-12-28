@@ -27,6 +27,7 @@ pub mod processes;
 pub mod shortcut;
 pub mod steam_protocol;
 mod store_copies;
+mod store_protocol; // Dev-OS fork
 pub mod tools;
 pub mod umu;
 pub mod umu_updater;
@@ -772,6 +773,20 @@ pub fn launch_game(
             // The launch below
             steam_protocol::Dispatch::Fallback(()) => {}
         }
+    }
+
+    // Dev-OS fork: another store's game starts through its store
+    if steam.is_none()
+        && let Some(launch) = store_protocol::of(game, executable)
+    {
+        if store_protocol::start(launch) {
+            log::info!("Launched {key} through its store");
+            if let Some(overlay) = overlay {
+                overlay.started(None);
+            }
+            return Ok(Launch::Started(None));
+        }
+        log::warn!("Its store can't start {key}: {launch}");
     }
 
     if cfg!(target_os = "linux") && is_windows_executable(executable) {

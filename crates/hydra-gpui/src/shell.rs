@@ -681,6 +681,7 @@ impl Shell {
         crate::services::pad_support::library_loaded(&groups);
         crate::services::streaming::follow_library();
         crate::services::gog::follow_library();
+        crate::services::pc_stores::follow_library();
         crate::services::to_finish::library_loaded(&groups, cx);
         let library_shown = self.location().route() == RouteName::Library;
         self.page.update(cx, |p, cx| {

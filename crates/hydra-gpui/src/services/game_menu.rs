@@ -1053,7 +1053,13 @@ pub fn ask_remove_files(group: &Presentation, cx: &mut App) {
                     },
                     |res, cx| {
                         match res {
-                            Ok(()) => toast::success(tr("game_details.files_removed_success"), cx),
+                            Ok(removed) => toast::success(
+                                removed
+                                    .words()
+                                    .map(Into::into)
+                                    .unwrap_or_else(|| tr("game_details.files_removed_success")),
+                                cx,
+                            ),
                             Err(err) => {
                                 log::error!("Failed to delete local game folder: {err}");
                                 toast::error(tr("game_details.failed_remove_files"), cx);

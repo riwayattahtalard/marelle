@@ -253,7 +253,7 @@ impl LibraryPage {
                     sources.push(source);
                 }
                 // keep the menu order
-                let order = ["hydra", "steam", "epic", "gog"];
+                let order = hydra_core::library::SOURCES; // Dev-OS fork
                 sources.sort_by_key(|s| order.iter().position(|o| o == s).unwrap_or(9));
                 self.filters_changed(true, true);
             }

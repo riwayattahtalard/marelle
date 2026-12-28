@@ -417,11 +417,10 @@ impl Sidebar {
                     cx,
                 ));
             for id in available.iter().copied() {
-                let glyph = match id {
-                    "steam" => Glyph::Mono("bi-steam"),
-                    "epic" => Glyph::Mono("epic-integration-logo"),
-                    "gog" => Glyph::Mono("gog-integration-logo"), // Dev-OS fork
-                    _ => Glyph::Hydra,
+                // Dev-OS fork: more stores
+                let glyph = match crate::services::pc_stores::icon(id) {
+                    Some((name, _)) => Glyph::Mono(name),
+                    None => Glyph::Hydra,
                 };
                 group = group.child(item(
                     &mut nav,

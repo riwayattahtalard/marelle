@@ -921,9 +921,9 @@ impl super::GameSettingsModal {
                                 )
                             },
                             move |result, cx| {
-                                if result.is_ok() {
+                                if let Ok(removed) = result {
                                     toast::show_success(
-                                        "Game files removed",
+                                        removed.words().unwrap_or("Game files removed"),
                                         ToastOptions::default(),
                                         cx,
                                     );

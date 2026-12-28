@@ -87,6 +87,7 @@ pub mod screen_rate;
 pub mod tonight; // Dev-OS fork // Dev-OS fork
 // Dev-OS fork
 pub mod pad_support;
+pub mod pc_stores; // Dev-OS fork
 pub mod play_status;
 pub mod quit;
 pub mod realtime;

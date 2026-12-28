@@ -285,7 +285,7 @@ impl GamePage {
                 &self.route.shop,
                 &self.route.object_id,
                 crate::app::find_library_game(&self.route.shop, &self.route.object_id)
-                    .is_some_and(|g| g.game.str("gogId").is_some()),
+                    .and_then(|g| crate::services::pc_stores::name_of(&g.game)),
             )
             .absolute()
             .left(px(24.))

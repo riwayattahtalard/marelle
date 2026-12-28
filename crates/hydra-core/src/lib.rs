@@ -65,6 +65,7 @@ pub mod logger;
 pub mod local_server;
 pub mod name_list;
 pub mod own_server;
+pub mod pc_stores; // Dev-OS fork
 pub mod play_status;
 pub mod port_looks;
 pub mod process;
