@@ -1,7 +1,10 @@
 //! Dev-OS fork: fills a test data folder with made-up games, for screenshots
 //! of a full library without anyone's real one.
 //!
-//!   cargo run -p hydra-db --example seed_library -- <data folder>
+//!   cargo run -p hydra-db --example seed_library -- <data folder> [session.json]
+//!
+//! `session.json` signs it in to a throwaway server: the `accessToken`,
+//! `refreshToken` and `expiresIn` its sign-up page gives (server/).
 
 use hydra_db::{Db, keys};
 use serde_json::{Value, json};
@@ -140,5 +143,61 @@ fn main() {
         .expect("write");
     let preferences = json!({ "language": "fr", "launchToTrayOnStartup": false });
     db.put(keys::USER_PREFERENCES, &preferences).expect("write");
+    // The introductions were read
+    for key in [
+        "hydra-classics-onboarding-dismissed",
+        "hydra-recompilation-onboarding-dismissed",
+    ] {
+        db.put_in(keys::LOCAL_STORAGE, key, &"true".to_string())
+            .expect("write");
+    }
+    let notifications = [
+        (
+            "n1",
+            "ACHIEVEMENT_UNLOCKED",
+            "ELDEN RING",
+            "Succès débloqué : Seigneur d'Elden",
+            "/achievements?objectId=1245620&shop=steam",
+            false,
+        ),
+        (
+            "n2",
+            "DOWNLOAD_COMPLETE",
+            "Téléchargement terminé",
+            "Hades est prêt à être installé",
+            "/game/steam/1145360?title=Hades",
+            false,
+        ),
+        (
+            "n3",
+            "EXTRACTION_COMPLETE",
+            "Extraction terminée",
+            "Celeste a été extrait",
+            "/game/steam/504230?title=Celeste",
+            true,
+        ),
+    ];
+    for (at, (id, kind, title, description, url, read)) in (1i64..).zip(notifications) {
+        let notification = json!({
+            "id": id, "type": kind, "title": title, "description": description,
+            "pictureUrl": null, "url": url, "isRead": read, "createdAt": iso(at * HOUR),
+        });
+        db.put_in(keys::LOCAL_NOTIFICATIONS, id, &notification)
+            .expect("write");
+    }
+    if let Some(session) = std::env::args().nth(2) {
+        let session = std::fs::read(session).expect("the session's file");
+        let session: Value = serde_json::from_slice(&session).expect("a session");
+        let seconds = session["expiresIn"].as_i64().expect("expiresIn");
+        let now = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0, |d| d.as_millis() as i64);
+        let auth = json!({
+            "accessToken": session["accessToken"],
+            "refreshToken": session["refreshToken"],
+            "tokenExpirationTimestamp": now + seconds * 1000,
+        });
+        db.put(keys::AUTH, &auth).expect("write");
+    }
     println!("{} games in {}", games.len() + 1, folder.display());
 }
