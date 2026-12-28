@@ -1,3 +1,5 @@
+use std::sync::atomic::{AtomicUsize, Ordering};
+
 use gpui::{
     AnyElement, App, Div, IntoElement, ParentElement, SharedString, Styled, div, px, rgb, rgba,
 };
@@ -13,7 +15,14 @@ use super::route::{drawing, presenting};
 use super::telemetry::{Charts, Telemetry};
 
 pub const WIDTH: f32 = 548.0;
-pub const HEIGHT: f32 = 476.0;
+const HEIGHT: f32 = 476.0;
+// Dev-OS fork: the game's note, under the rest
+const NOTE_LINES: usize = 5;
+const NOTE_LINE: f32 = 18.0;
+/// Characters of a line of the note, about.
+const NOTE_COLUMNS: usize = 72;
+/// Lines of the note the panel makes room for.
+static NOTE: AtomicUsize = AtomicUsize::new(0);
 const PADDING: f32 = 16.0;
 const SECONDS_PER_MINUTE: u64 = 60;
 const MINUTES_PER_HOUR: u64 = 60;
@@ -28,6 +37,23 @@ const BUTTONS: [(&str, f32); OverlayPreview::ALL.len()] = [
 ];
 const EMPTY: &str = "—";
 
+/// Dev-OS fork: the panel's height, with the note when the game has one.
+pub fn height() -> f32 {
+    match NOTE.load(Ordering::Relaxed) {
+        0 => HEIGHT,
+        lines => HEIGHT + 26.0 + lines as f32 * NOTE_LINE,
+    }
+}
+
+/// The lines a note takes, at most `NOTE_LINES`.
+fn note_lines(note: &str) -> usize {
+    note.trim()
+        .lines()
+        .map(|line| line.chars().count().div_ceil(NOTE_COLUMNS).max(1))
+        .sum::<usize>()
+        .min(NOTE_LINES)
+}
+
 #[derive(Clone)]
 pub struct Info {
     title: String,
@@ -38,6 +64,7 @@ pub struct Info {
     charts: Charts,
     notification: SharedString,
     pending: usize,
+    note: SharedString,
 }
 
 impl Info {
@@ -186,6 +213,8 @@ impl Info {
             Some((title, false)) => title,
             None => EMPTY.into(),
         };
+        let note = hydra_core::game_notes::of_key(&app::db(), key);
+        NOTE.store(note_lines(&note), Ordering::Relaxed);
         Self {
             title: title.to_string(),
             key: key.to_string(),
@@ -195,6 +224,7 @@ impl Info {
             charts: telemetry.charts(),
             notification,
             pending,
+            note: note.trim().to_string().into(),
         }
     }
 
@@ -217,7 +247,7 @@ impl Info {
         );
         div()
             .w(px(WIDTH))
-            .min_h(px(HEIGHT))
+            .min_h(px(height()))
             .bg(rgba(0x1b1120f2))
             .border_1()
             .border_color(rgba(0xffffff24))
@@ -299,6 +329,32 @@ impl Info {
                             .child(self.pending.to_string()),
                     )),
             )
+            // Dev-OS fork
+            .children((!self.note.is_empty()).then(divider))
+            .children((!self.note.is_empty()).then(|| {
+                div()
+                    .flex()
+                    .gap(px(12.0))
+                    .child(
+                        div()
+                            .flex_none()
+                            .w(px(132.0))
+                            .text_size(px(12.0))
+                            .line_height(px(NOTE_LINE))
+                            .text_color(rgb(0xa8a8a8))
+                            .child(crate::services::game_notes::label()),
+                    )
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w(px(0.0))
+                            .text_size(px(13.0))
+                            .line_height(px(NOTE_LINE))
+                            .line_clamp(NOTE_LINES)
+                            .text_color(rgb(0xe4e4e4))
+                            .child(self.note.clone()),
+                    )
+            }))
             .child(
                 div()
                     .absolute()
@@ -380,7 +436,7 @@ impl Info {
 
 #[cfg(windows)]
 pub(super) fn button_at(x: f32, y: f32) -> Option<OverlayPreview> {
-    let bottom = HEIGHT - PADDING - 1.0;
+    let bottom = height() - PADDING - 1.0;
     if !(bottom - BUTTON_HEIGHT..bottom).contains(&y) {
         return None;
     }

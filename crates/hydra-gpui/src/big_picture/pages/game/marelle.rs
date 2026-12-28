@@ -67,6 +67,14 @@ impl Facts {
                     crate::services::play_status::label(status).into(),
                 ));
             }
+            if let Some(note) =
+                crate::services::game_notes::short(&crate::services::game_notes::of(game))
+            {
+                rows.push((crate::services::game_notes::label().into(), note.into()));
+            }
+            if let Some((label, time)) = crate::services::battery::row(game) {
+                rows.push((label.into(), time.into()));
+            }
             if running {
                 rows.push((
                     marelle::say("Right now", "En ce moment").into(),
@@ -109,9 +117,16 @@ impl Facts {
                     .when(i < last, |d| {
                         d.border_b_1().border_color(hex(marelle::RAISED))
                     })
-                    .child(div().text_color(hex(marelle::MUTE)).child(label))
                     .child(
                         div()
+                            .flex_none()
+                            .text_color(hex(marelle::MUTE))
+                            .child(label),
+                    )
+                    .child(
+                        div()
+                            .min_w_0()
+                            .text_right()
                             .font_weight(FontWeight::BOLD)
                             .text_color(hex(marelle::INK))
                             .child(value),

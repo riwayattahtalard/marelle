@@ -12,7 +12,9 @@ use super::section::{settings_section, text};
 use crate::big_picture::components::checkbox::Checkbox;
 use crate::big_picture::components::dropdown_select::{DropdownOption, DropdownSelect};
 use crate::big_picture::nav::{self, elements::Group, layout as nav_ids};
+use crate::big_picture::text_size;
 use crate::big_picture::theme;
+use crate::marelle::say;
 
 /// The checkboxes' focus ids.
 pub const LAUNCH_IN_BIG_PICTURE: &str = "launch-in-big-picture";
@@ -28,6 +30,7 @@ const QUIT_COMBO: &str = "big-picture-quit-combo";
 const FPS_COUNTER: &str = "big-picture-fps-counter";
 const OLED_THEME: &str = "big-picture-oled-theme";
 const ALLY_XBOX_BUTTON: &str = "big-picture-ally-xbox-button";
+const TEXT_SIZE: &str = "big-picture-text-size";
 const POSITION_SELECT_ID: &str = "big-picture-diagnostics-position-select";
 
 fn set(key: &'static str, value: Value, cx: &mut gpui::App) {
@@ -222,10 +225,21 @@ pub fn render(width: f32, window: &mut Window) -> AnyElement {
             .render()
     };
     let is_ally = crate::screenshots::ally_xbox::is_rog_ally();
+    // the size is told to the window through Windows
+    let after_ally = if cfg!(windows) {
+        TEXT_SIZE
+    } else {
+        ENABLE_DIAGNOSTICS
+    };
+    let before_size = if is_ally {
+        ALLY_XBOX_BUTTON
+    } else {
+        OLED_THEME
+    };
     let after_oled = if is_ally {
         ALLY_XBOX_BUTTON
     } else {
-        ENABLE_DIAGNOSTICS
+        after_ally
     };
     let mut input_items = vec![
         checkbox(
@@ -295,19 +309,52 @@ pub fn render(width: f32, window: &mut Window) -> AnyElement {
             },
             flag(crate::screenshots::ally_xbox::PREF_ENABLED, false),
             OLED_THEME,
-            ENABLE_DIAGNOSTICS,
+            after_ally,
             crate::screenshots::ally_xbox::PREF_ENABLED,
         ));
+    }
+    if cfg!(windows) {
+        let size = prefs
+            .get(text_size::PREF)
+            .and_then(Value::as_str)
+            .unwrap_or("normal");
+        let names = [
+            say("Normal", "Normale"),
+            say("Larger", "Plus grande"),
+            say("Largest", "Très grande"),
+        ];
+        let options = text_size::SIZES
+            .iter()
+            .zip(names)
+            .map(|((value, _), name)| DropdownOption::new(*value, name))
+            .collect();
+        input_items.push(
+            DropdownSelect::new(TEXT_SIZE, size, options, |value, _, cx| {
+                text_size::set(value);
+                set(text_size::PREF, Value::String(value.to_string()), cx)
+            })
+            .label(say(
+                "Size of the texts and covers",
+                "Taille des textes et des jaquettes",
+            ))
+            .width(width)
+            .navigation_overrides(
+                FocusOverrides::new()
+                    .with(FocusDirection::Up, item(before_size))
+                    .with(FocusDirection::Down, item(ENABLE_DIAGNOSTICS)),
+            )
+            .render(window),
+        );
     }
     let input = group("big-picture-section-region", input_items);
     let mut diagnostics_items = vec![checkbox(
         ENABLE_DIAGNOSTICS,
         "settings_enable_diagnostics",
         diagnostics,
-        item(if is_ally {
-            ALLY_XBOX_BUTTON
+        item(if cfg!(windows) {
+            TEXT_SIZE
         } else {
-            OLED_THEME
+            before_size
         }),
         if diagnostics {
             item(POSITION_SELECT_ID)

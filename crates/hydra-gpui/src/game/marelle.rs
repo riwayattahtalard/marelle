@@ -101,6 +101,14 @@ impl GamePage {
                     crate::services::play_status::label(status).into(),
                 ));
             }
+            if let Some(note) =
+                crate::services::game_notes::short(&crate::services::game_notes::of(&entry.game))
+            {
+                rows.push((crate::services::game_notes::label().into(), note.into()));
+            }
+            if let Some((label, time)) = crate::services::battery::row(&entry.game) {
+                rows.push((label.into(), time.into()));
+            }
             if running {
                 rows.push((
                     marelle::say("Right now", "En ce moment").into(),

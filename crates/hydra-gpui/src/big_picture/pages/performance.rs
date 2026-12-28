@@ -1,6 +1,8 @@
 //! Dev-OS fork: what a game changes on the machine while it runs, in Big
 //! Picture (`/performance/<shop>/<id>`), from the game's menu.
 
+use std::cell::RefCell;
+
 use gpui::{
     AnyElement, App, InteractiveElement, IntoElement, ParentElement, ScrollHandle,
     StatefulInteractiveElement, Styled, Window, div, px,
@@ -13,7 +15,7 @@ use crate::big_picture::nav::{self, Handler, elements::Group};
 use crate::big_picture::theme;
 use crate::bilan_face::{self, BIG_PICTURE};
 use crate::marelle::{self, say};
-use crate::pages::performance::{dial_words, explain};
+use crate::pages::performance::{dial_words, explain, lasts};
 use crate::services::device_profile::{self, Dial};
 use crate::theme::hex;
 
@@ -21,6 +23,19 @@ const SCROLL_ID: &str = "performance-page-scroll";
 
 pub struct PerformancePage {
     scroll: ScrollHandle,
+}
+
+thread_local! {
+    /// The side of the page chosen, plugged in or not, and for which game.
+    static CHOSEN: RefCell<Option<(String, bool)>> = const { RefCell::new(None) };
+}
+
+fn side_id(battery: bool) -> &'static str {
+    if battery {
+        "performance-battery"
+    } else {
+        "performance-plugged"
+    }
 }
 
 fn choice_id(dial: &str, value: Option<u32>) -> String {
@@ -46,6 +61,52 @@ impl PerformancePage {
             .as_ref()
             .map(|g| g.game.title().to_string())
             .unwrap_or_default();
+        let sides = device_profile::sides();
+        let key = hydra_db::keys::game(shop, object_id);
+        let chosen = CHOSEN.with_borrow_mut(|chosen| {
+            chosen.take_if(|(of, _)| *of != key);
+            chosen.as_ref().map(|(_, side)| *side)
+        });
+        let on_battery = sides
+            .as_ref()
+            .is_some_and(|(_, now)| chosen.unwrap_or(*now));
+        let note = group
+            .as_ref()
+            .filter(|_| on_battery)
+            .and_then(|group| lasts(&group.game));
+        let dials = group
+            .as_ref()
+            .map(|group| device_profile::dials(&group.game, on_battery))
+            .unwrap_or_default();
+        // down reaches the choice that is on in the first row
+        let below = dials.first().map_or(FocusOverrideTarget::Block, |dial| {
+            FocusOverrideTarget::item(choice_id(dial.id, dial.now))
+        });
+        let above = sides
+            .is_some()
+            .then(|| FocusOverrideTarget::item(side_id(on_battery)));
+        let sides = sides.filter(|_| group.is_some()).map(|(names, _)| {
+            Group::horizontal("performance-sides").scope(|| {
+                div()
+                    .flex()
+                    .gap(px(10.))
+                    .children(names.map(|(battery, words)| {
+                        let key = key.clone();
+                        catalogue_tile::choice(
+                            side_id(battery),
+                            Face::Words(words.into()),
+                            battery == on_battery,
+                            FocusOverrides::new().with(FocusDirection::Down, below.clone()),
+                            false,
+                            Handler::new(move |_, cx| {
+                                CHOSEN.set(Some((key.clone(), battery)));
+                                cx.refresh_windows();
+                            }),
+                        )
+                    }))
+                    .into_any_element()
+            })
+        });
         Group::vertical(PERFORMANCE_PAGE_REGION_ID)
             .scope(|| {
                 let content = nav::elements::in_scroll(SCROLL_ID, || {
@@ -57,10 +118,9 @@ impl PerformancePage {
                             ),
                             BIG_PICTURE,
                         )],
-                        Some(group) => {
-                            let dials = device_profile::dials(&group.game);
-                            (0..dials.len()).map(|i| panel(group, &dials, i)).collect()
-                        }
+                        Some(group) => (0..dials.len())
+                            .map(|i| panel(group, on_battery, &dials, i, above.clone()))
+                            .collect(),
                     };
                     div()
                         .w_full()
@@ -72,8 +132,10 @@ impl PerformancePage {
                             div()
                                 .text_size(px(BIG_PICTURE.small + 1.))
                                 .text_color(hex(marelle::MUTE))
-                                .child(explain()),
+                                .child(explain(on_battery))
+                                .children(note.map(|note| div().child(note))),
                         )
+                        .children(sides)
                         .children(body)
                 });
                 div()
@@ -97,12 +159,21 @@ impl PerformancePage {
     }
 }
 
-fn panel(group: &hydra_core::library::Presentation, dials: &[Dial], index: usize) -> AnyElement {
+fn panel(
+    group: &hydra_core::library::Presentation,
+    on_battery: bool,
+    dials: &[Dial],
+    index: usize,
+    above: Option<FocusOverrideTarget>,
+) -> AnyElement {
     let dial = &dials[index];
     // up and down reach the choice that is on in the next row
     let beside =
         |other: Option<&Dial>| other.map(|d| FocusOverrideTarget::item(choice_id(d.id, d.now)));
-    let up = index.checked_sub(1).and_then(|i| beside(dials.get(i)));
+    let up = match index {
+        0 => above,
+        _ => beside(dials.get(index - 1)),
+    };
     let down = beside(dials.get(index + 1));
     let row = Group::horizontal(format!("performance-{}", dial.id)).scope(|| {
         div()
@@ -124,7 +195,9 @@ fn panel(group: &hydra_core::library::Presentation, dials: &[Dial], index: usize
                     dial.now == value,
                     overrides,
                     false,
-                    Handler::new(move |_, cx| device_profile::turn(&group, id, value, cx)),
+                    Handler::new(move |_, cx| {
+                        device_profile::turn(&group, on_battery, id, value, cx)
+                    }),
                 )
             }))
             .into_any_element()

@@ -71,6 +71,7 @@ pub fn library_game_items(
         .disabled(favorite_loading)
         .on_select(handlers.toggle_favorite),
         status_row(game),
+        note_row(game),
     ];
     // Dev-OS fork: the PCs that can send this game here, and GOG
     for (i, offer) in crate::services::elsewhere::offers(game)
@@ -211,6 +212,17 @@ fn status_row(game: &LibraryGame) -> ContextMenuItem {
         .swap_to("status-todo")
         .on_select(Handler::new(move |_, _| {
             STATUS_OF.with(|s| s.borrow_mut().clone_from(&id))
+        }))
+}
+
+/// Dev-OS fork: the note, on a page of its own.
+fn note_row(game: &LibraryGame) -> ContextMenuItem {
+    let path = format!("/note/{}/{}", game.shop(), game.object_id());
+    ContextMenuItem::new("note", crate::services::game_notes::label())
+        .icon("pencil-simple", 18.)
+        .restore_focus_on_close(false)
+        .on_select(Handler::new(move |_, cx| {
+            crate::big_picture::navigate(&path, cx);
         }))
 }
 

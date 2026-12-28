@@ -14,6 +14,7 @@ pub mod auth;
 pub mod auth_gtk;
 pub mod auth_window;
 pub mod autolaunch;
+pub mod battery; // Dev-OS fork
 pub mod bilan; // Dev-OS fork
 pub mod chat;
 pub mod checkout;
@@ -49,6 +50,7 @@ pub mod file_dialog;
 pub mod file_icon;
 pub mod game_assets;
 pub mod game_menu;
+pub mod game_notes; // Dev-OS fork
 pub mod game_shortcuts;
 pub mod game_transfer;
 pub mod games;

@@ -76,7 +76,7 @@ impl Layout {
             }
         });
         let panel = panel.then(|| {
-            let (w, h) = size(panel::WIDTH, panel::HEIGHT);
+            let (w, h) = size(panel::WIDTH, panel::height());
             let (w, h) = (w.min(width), h.min(height));
             Rect {
                 x: (width - w) / 2,

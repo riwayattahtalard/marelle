@@ -19,6 +19,7 @@ mod game_achievements;
 pub mod home;
 pub(in crate::big_picture) mod library;
 mod mods; // Dev-OS fork
+mod note; // Dev-OS fork
 mod performance; // Dev-OS fork
 mod profile;
 mod recomp_catalog;
@@ -53,6 +54,7 @@ pub struct Pages {
     emulators: emulators::EmulatorsPage,
     bilan: bilan::BilanPage,
     cleanup: cleanup::CleanupPage,
+    note: note::NotePage,
     performance: performance::PerformancePage,
     mods: mods::ModsPage,
     settings: settings::SettingsPage,
@@ -102,6 +104,7 @@ impl Pages {
             emulators: emulators::EmulatorsPage::new(),
             bilan: bilan::BilanPage::new(),
             cleanup: cleanup::CleanupPage::new(),
+            note: note::NotePage::new(cx),
             performance: performance::PerformancePage::new(),
             mods: mods::ModsPage::default(),
             settings: settings::SettingsPage::new(root.clone()),
@@ -223,7 +226,8 @@ impl Pages {
             }
             _ => {}
         }
-        self.cleanup.left(); // Dev-OS fork
+        self.note.left(cx); // Dev-OS fork
+        self.cleanup.left();
         self.mods.left();
         self.catalogue.location_changed(location);
     }
@@ -274,6 +278,9 @@ impl Pages {
             Route::Bilan => return Some(self.bilan.render(window, cx)),
             Route::Performance { shop, object_id } => {
                 return Some(self.performance.render(shop, object_id, window, cx));
+            }
+            Route::Note { shop, object_id } => {
+                return Some(self.note.render(shop, object_id, window, cx));
             }
             Route::Mods { slug } => return Some(self.mods.render(slug, window, cx)),
             Route::Cleanup => return Some(self.cleanup.render(window, cx)),

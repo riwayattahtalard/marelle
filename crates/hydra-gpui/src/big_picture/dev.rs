@@ -1044,7 +1044,7 @@ pub fn main_test_bounds(
 }
 
 /// `HYDRA_MAIN_SCRIPT` for the `HYDRA_MAIN_TEST` window: `wait <ms>`,
-/// `nav <path>` (the shell's router), `move` / `click` / `down` / `up <x> <y>`
+/// `nav <path>` (the shell's router), `move` / `click` / `rclick` / `down` / `up <x> <y>`
 /// and `wheel <x> <y> <dy>` (the mouse through the window's own event
 /// handling; a `move` between a `down` and its `up` has the left button
 /// held, a drag), `key <keystroke>`, `type <text>`, `shot <png>`,
@@ -1124,7 +1124,7 @@ pub fn run_main_script(cx: &mut App) {
                             .await;
                     }
                 }
-                "move" | "click" => {
+                "move" | "click" | "rclick" => {
                     let mut parts = arg.split_whitespace().filter_map(|v| v.parse::<f32>().ok());
                     let (Some(x), Some(y)) = (parts.next(), parts.next()) else {
                         eprintln!("main script: {name} <x> <y>");
@@ -1134,7 +1134,13 @@ pub fn run_main_script(cx: &mut App) {
                         eprintln!("main script: {name}: no main window");
                         continue;
                     };
-                    let click = name == "click";
+                    let click = name != "move";
+                    // Dev-OS fork: the menus of the right button
+                    let button = if name == "rclick" {
+                        gpui::MouseButton::Right
+                    } else {
+                        gpui::MouseButton::Left
+                    };
                     let _ = cx.update_window(window, |_, window, cx| {
                         let position = gpui::point(gpui::px(x), gpui::px(y));
                         window.dispatch_event(
@@ -1148,7 +1154,7 @@ pub fn run_main_script(cx: &mut App) {
                         if click {
                             window.dispatch_event(
                                 gpui::PlatformInput::MouseDown(gpui::MouseDownEvent {
-                                    button: gpui::MouseButton::Left,
+                                    button,
                                     position,
                                     modifiers: Default::default(),
                                     click_count: 1,
@@ -1158,7 +1164,7 @@ pub fn run_main_script(cx: &mut App) {
                             );
                             window.dispatch_event(
                                 gpui::PlatformInput::MouseUp(gpui::MouseUpEvent {
-                                    button: gpui::MouseButton::Left,
+                                    button,
                                     position,
                                     modifiers: Default::default(),
                                     click_count: 1,

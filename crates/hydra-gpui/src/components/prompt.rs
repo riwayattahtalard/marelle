@@ -35,6 +35,9 @@ pub fn key_bindings() -> Vec<gpui::KeyBinding> {
     ]
 }
 
+/// Dev-OS fork: the height of a field of several lines.
+const AREA_HEIGHT: f32 = 180.;
+
 pub struct Prompt {
     pub title: SharedString,
     pub description: Option<SharedString>,
@@ -59,6 +62,8 @@ struct Open {
     anim: ModalAnim,
     error: Option<SharedString>,
     busy: bool,
+    /// Dev-OS fork: several lines
+    area: bool,
     confirm_label: SharedString,
     on_closed: Option<Box<dyn FnOnce(&mut Window, &mut App)>>,
 }
@@ -114,6 +119,15 @@ pub fn is_open(cx: &App) -> bool {
 }
 
 pub fn show(prompt: Prompt, cx: &mut App) {
+    open(prompt, false, cx);
+}
+
+/// Dev-OS fork: the same with a field of several lines.
+pub fn show_area(prompt: Prompt, cx: &mut App) {
+    open(prompt, true, cx);
+}
+
+fn open(prompt: Prompt, area: bool, cx: &mut App) {
     let Some(entity) = entity(cx) else { return };
     entity.update(cx, |p, cx| {
         let text = prompt.text.clone();
@@ -124,6 +138,7 @@ pub fn show(prompt: Prompt, cx: &mut App) {
             anim: ModalAnim::opening(),
             error: None,
             busy: false,
+            area,
             on_closed: None,
         });
         cx.notify();
@@ -230,10 +245,12 @@ impl Render for Prompts {
                 }
             });
         };
+        let area = open.area;
         let field = div()
             .id("prompt-field")
-            .h(px(40.))
+            .h(px(if area { AREA_HEIGHT } else { 40. }))
             .px(px(9.))
+            .when(area, |d| d.py(px(8.)))
             .rounded(px(8.))
             .border_1()
             .bg(hex(theme::BACKGROUND))
@@ -250,7 +267,23 @@ impl Render for Prompts {
             .when(busy, |d| d.opacity(theme::DISABLED_OPACITY))
             .flex()
             .items_center()
-            .child(
+            // Dev-OS fork
+            .children(area.then(|| {
+                super::input_viewport::area_viewport(
+                    gpui_elements::editable_text::text_area("prompt-area")
+                        .state(self.field.downgrade())
+                        .placeholder(p.placeholder.clone())
+                        .placeholder_color(theme::hsla(hex(0x757575)))
+                        .caret_color(theme::hsla(hex(0xdadbe1)))
+                        .caret_w(px(1.))
+                        .size_full()
+                        .text_size(px(theme::BUTTON_SIZE))
+                        .line_height(px(20.))
+                        .text_color(hex(0xdadbe1)),
+                    &self.field,
+                )
+            }))
+            .children((!area).then(|| {
                 gpui_elements::editable_text::text_input("prompt-input")
                     .state(self.field.downgrade())
                     .placeholder(p.placeholder.clone())
@@ -260,8 +293,8 @@ impl Render for Prompts {
                     .w_full()
                     .text_size(px(theme::BUTTON_SIZE))
                     .text_color(hex(0xdadbe1))
-                    .map(|input| super::input_viewport::input_viewport(input, &self.field)),
-            );
+                    .map(|input| super::input_viewport::input_viewport(input, &self.field))
+            }));
         let body = div()
             .flex()
             .flex_col()

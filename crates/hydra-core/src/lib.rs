@@ -45,6 +45,7 @@ mod file_notes;
 mod file_watch;
 #[cfg(target_os = "linux")]
 mod folder_watch;
+pub mod game_notes; // Dev-OS fork
 pub mod game_requests;
 pub mod game_visibility_migration;
 pub mod gamification;

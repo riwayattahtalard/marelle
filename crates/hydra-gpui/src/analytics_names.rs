@@ -1102,6 +1102,7 @@ pub fn big_picture_route(route: &crate::big_picture::router::Route) -> &'static 
         Route::Bilan => "bp.bilan",
         Route::Cleanup => "bp.cleanup",
         Route::Performance { .. } => "bp.performance",
+        Route::Note { .. } => "bp.note",
         Route::Mods { .. } => "bp.mods",
         Route::Recompilation { .. } => "bp.recompilation",
         Route::ComponentLab | Route::NotFound => OTHER,

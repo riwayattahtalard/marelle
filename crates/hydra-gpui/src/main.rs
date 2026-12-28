@@ -467,6 +467,7 @@ fn main() {
             // Dev-OS fork: View+Menu / Ctrl+Shift+Q closes the running games
             screenshots::quit_combo::start();
             big_picture::motion::sync_battery_saver();
+            big_picture::text_size::sync();
             oled_theme::sync();
             services::notifications::refresh_count(cx);
             // the update check (the sidebar's update card)

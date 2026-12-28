@@ -26,6 +26,7 @@ pub mod nav;
 pub mod pages;
 pub mod prompts;
 pub mod router;
+pub mod text_size; // Dev-OS fork
 pub mod theme;
 
 use std::cell::RefCell;
@@ -97,6 +98,16 @@ pub fn window() -> Option<gpui::AnyWindowHandle> {
 /// The root view while the window is open.
 pub fn root() -> Option<Entity<app::BigPicture>> {
     OPEN.with(|o| o.borrow().as_ref().map(|open| open.root.clone()))
+}
+
+/// Dev-OS fork: `window` is Big Picture's.
+#[cfg(windows)]
+pub(crate) fn is_window(window: gpui::AnyWindowHandle) -> bool {
+    OPEN.with(|o| {
+        o.borrow()
+            .as_ref()
+            .is_some_and(|open| open.window.window_id() == window.window_id())
+    })
 }
 
 /// Big Picture opens at startup: `--big-picture` or the
@@ -423,6 +434,15 @@ pub fn remove_screenshot(id: &str, cx: &mut App) {
 /// closed.
 pub fn navigate(path: &str, cx: &mut App) -> bool {
     show_path(path, app::BigPicture::push, cx)
+}
+
+/// Dev-OS fork: one page back, after the window's input handling.
+pub fn go_back(cx: &mut App) {
+    cx.defer(|cx| {
+        if let Some(root) = root() {
+            root.update(cx, |root, cx| root.go(-1, cx));
+        }
+    });
 }
 
 /// A managed Epic launch failed while the window is open.

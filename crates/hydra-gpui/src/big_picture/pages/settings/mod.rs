@@ -699,6 +699,15 @@ fn settings_preview_card(tab: &str) -> AnyElement {
             }
             .into(),
         ),
+        "big-picture-text-size" => (
+            if fr { "Taille d’affichage" } else { "Display size" }.into(),
+            if fr {
+                "Agrandit les textes, les jaquettes et les menus de Big Picture. Le reste de Marelle garde sa taille."
+            } else {
+                "Enlarges the texts, covers and menus of Big Picture. The rest of Marelle keeps its size."
+            }
+            .into(),
+        ),
         "settings-bp-offline-cache-btn" => (
             if fr {
                 "Cache hors-ligne de la bibliothèque"

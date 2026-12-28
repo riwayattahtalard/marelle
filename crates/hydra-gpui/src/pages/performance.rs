@@ -9,17 +9,32 @@ use gpui::{
     SharedString, StatefulInteractiveElement, Styled, Window, div, prelude::*, px,
 };
 
+use hydra_core::library::LibraryGame;
+
 use super::home::marelle_view::chip;
 use crate::bilan_face::{self, WINDOW};
 use crate::components::scroll_area::ScrollArea;
 use crate::marelle::{self, say};
-use crate::services::device_profile::{self, Dial};
+use crate::services::battery;
+use crate::services::device_profile::{self, Dial, Profile};
 use crate::theme::hex;
 
 pub struct PerformancePage {
     shop: String,
     object_id: String,
+    /// The side looked at: the one that holds until another is chosen.
+    battery: Option<bool>,
     scroll: ScrollArea,
+}
+
+/// How long the game lasts on this side, when it was measured.
+pub fn lasts(game: &LibraryGame) -> Option<String> {
+    let watts = Profile::of(game).on(false).watts;
+    let full = battery::time_left(game, watts, true)?;
+    Some(match say("", "fr") {
+        "fr" => format!("Environ {full} avec une batterie pleine, d’après les dernières parties."),
+        _ => format!("About {full} on a full battery, from the last sessions."),
+    })
 }
 
 /// A dial's title over its note.
@@ -38,7 +53,13 @@ pub fn dial_words(dial: &Dial, s: bilan_face::Sizes) -> gpui::Div {
         )
 }
 
-pub fn explain() -> &'static str {
+pub fn explain(on_battery: bool) -> &'static str {
+    if on_battery {
+        return say(
+            "Applied as soon as the game runs on the battery, undone when it closes.",
+            "Appliqué dès que le jeu tourne sur la batterie, annulé à sa fermeture.",
+        );
+    }
     say(
         "Applied when the game starts, undone when it closes.",
         "Appliqué au lancement du jeu, annulé à sa fermeture.",
@@ -50,6 +71,7 @@ impl PerformancePage {
         PerformancePage {
             shop: String::new(),
             object_id: String::new(),
+            battery: None,
             scroll: ScrollArea::new(),
         }
     }
@@ -57,6 +79,7 @@ impl PerformancePage {
     pub fn open(&mut self, shop: &str, object_id: &str, cx: &mut Context<Self>) {
         self.shop = shop.into();
         self.object_id = object_id.into();
+        self.battery = None;
         self.scroll.reset();
         cx.notify();
     }
@@ -69,6 +92,31 @@ impl Render for PerformancePage {
             .as_ref()
             .map(|g| g.game.title().to_string())
             .unwrap_or_default();
+        let sides = device_profile::sides();
+        let on_battery = sides
+            .as_ref()
+            .is_some_and(|(_, now)| self.battery.unwrap_or(*now));
+        let note = group
+            .as_ref()
+            .filter(|_| on_battery)
+            .and_then(|group| lasts(&group.game));
+        let sides = sides.filter(|_| group.is_some()).map(|(names, _)| {
+            div()
+                .flex()
+                .gap(px(8.))
+                .children(names.map(|(battery, words)| {
+                    let id = if battery { "battery" } else { "plugged" };
+                    chip(
+                        SharedString::from(format!("performance-{id}")),
+                        words.into(),
+                        battery == on_battery,
+                    )
+                    .on_click(cx.listener(move |page, _, _, cx| {
+                        page.battery = Some(battery);
+                        cx.notify();
+                    }))
+                }))
+        });
         let body = match &group {
             None => bilan_face::message(
                 say(
@@ -78,27 +126,31 @@ impl Render for PerformancePage {
                 WINDOW,
             ),
             Some(group) => {
-                let panels = device_profile::dials(&group.game).into_iter().map(|dial| {
-                    let chips = dial.choices.iter().map(|(value, words)| {
-                        let (group, id, value) = (group.clone(), dial.id, *value);
-                        chip(
-                            SharedString::from(format!("performance-{id}-{value:?}")),
-                            words.clone().into(),
-                            dial.now == value,
-                        )
-                        .when(dial.now != value, |d| d.bg(hex(marelle::RAISED)))
-                        .on_click(move |_, _, cx| device_profile::turn(&group, id, value, cx))
+                let panels = device_profile::dials(&group.game, on_battery)
+                    .into_iter()
+                    .map(|dial| {
+                        let chips = dial.choices.iter().map(|(value, words)| {
+                            let (group, id, value) = (group.clone(), dial.id, *value);
+                            chip(
+                                SharedString::from(format!("performance-{id}-{value:?}")),
+                                words.clone().into(),
+                                dial.now == value,
+                            )
+                            .when(dial.now != value, |d| d.bg(hex(marelle::RAISED)))
+                            .on_click(move |_, _, cx| {
+                                device_profile::turn(&group, on_battery, id, value, cx)
+                            })
+                        });
+                        div()
+                            .p(px(22.))
+                            .rounded(px(18.))
+                            .bg(hex(marelle::PANEL))
+                            .flex()
+                            .flex_col()
+                            .gap(px(14.))
+                            .child(dial_words(&dial, WINDOW))
+                            .child(div().flex().flex_wrap().gap(px(8.)).children(chips))
                     });
-                    div()
-                        .p(px(22.))
-                        .rounded(px(18.))
-                        .bg(hex(marelle::PANEL))
-                        .flex()
-                        .flex_col()
-                        .gap(px(14.))
-                        .child(dial_words(&dial, WINDOW))
-                        .child(div().flex().flex_wrap().gap(px(8.)).children(chips))
-                });
                 div()
                     .flex()
                     .flex_col()
@@ -126,9 +178,11 @@ impl Render for PerformancePage {
                             .text_size(px(15.))
                             .line_height(px(20.))
                             .text_color(hex(marelle::MUTE))
-                            .child(explain()),
+                            .child(explain(on_battery))
+                            .children(note.map(|note| div().child(note))),
                     ),
             )
+            .children(sides)
             .child(body);
         let body = self.scroll.render(Instant::now(), window, column);
         div()

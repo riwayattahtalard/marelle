@@ -151,7 +151,7 @@ unsafe fn landed(hwnd: HWND, lparam: LPARAM, target: &Target) {
     let scale = unsafe {
         ScreenToClient(hwnd, &mut at);
         GetDpiForWindow(hwnd).max(96) as f32 / 96.
-    };
+    } * crate::big_picture::text_size::factor_of(target.window);
     let sideways = crate::touch_rows::under(
         target.window,
         point(px(at.x as f32 / scale), px(at.y as f32 / scale)),

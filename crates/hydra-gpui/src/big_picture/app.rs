@@ -329,6 +329,7 @@ impl Render for BigPicture {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         super::motion::begin_draw();
         super::drift::begin_draw();
+        super::text_size::follow(window, cx); // Dev-OS fork
         let navigation_revision = nav::revision();
         if window.focused(cx).is_none() {
             window.focus(&self.root_focus, cx);

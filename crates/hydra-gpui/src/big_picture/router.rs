@@ -46,6 +46,11 @@ pub enum Route {
         shop: String,
         object_id: String,
     },
+    /// Dev-OS fork: `note/:shop/:objectId`, what the player wrote about a game.
+    Note {
+        shop: String,
+        object_id: String,
+    },
     /// Dev-OS fork: `recompilation/:objectId/:slug`, RecompLauncher game details.
     Recompilation {
         object_id: String,
@@ -81,6 +86,10 @@ impl Route {
                 slug: slug.to_string(),
             },
             ["performance", shop, object_id] => Route::Performance {
+                shop: shop.to_string(),
+                object_id: object_id.to_string(),
+            },
+            ["note", shop, object_id] => Route::Note {
                 shop: shop.to_string(),
                 object_id: object_id.to_string(),
             },

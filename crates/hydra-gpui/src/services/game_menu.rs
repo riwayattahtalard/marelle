@@ -243,6 +243,8 @@ fn items(open: &Open, cx: &App) -> Vec<Item> {
             .disabled(deleting || open.collection_pending.is_some())
             .submenu(collection_submenu),
         status_item(game, deleting),
+        // Dev-OS fork
+        Item::new("note", super::game_notes::label(), "note").disabled(deleting),
     ];
     // Dev-OS fork: the PCs that can send this game here, and GOG
     for (i, offer) in super::elsewhere::offers(game).iter().enumerate() {
@@ -756,6 +758,7 @@ fn activated(id: &str, window: &mut Window, cx: &mut App) {
             &format!("/performance/{}/{}", game.shop(), game.object_id()),
             cx,
         ),
+        "note" => super::game_notes::edit(game, cx),
         id if id.starts_with("elsewhere-") => {
             let index = id.trim_start_matches("elsewhere-").parse().unwrap_or(0);
             if let Some(offer) = super::elsewhere::offers(game).into_iter().nth(index) {

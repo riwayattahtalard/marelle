@@ -997,20 +997,22 @@ impl BigPicture {
                         .text_size(px(17. * k))
                         .font_weight(FontWeight::SEMIBOLD)
                         .text_color(theme::text())
-                        .children(super::battery::charge().map(|(percent, plugged)| {
-                            div()
-                                .flex()
-                                .items_center()
-                                .gap(px(4.))
-                                .when(plugged, |d| {
-                                    d.child(icon(
-                                        "lightning-fill",
-                                        15. * k,
-                                        hex(crate::marelle::CITRON),
-                                    ))
-                                })
-                                .child(format!("{percent} %"))
-                        }))
+                        .children(
+                            crate::services::battery::charge().map(|(percent, plugged)| {
+                                div()
+                                    .flex()
+                                    .items_center()
+                                    .gap(px(4.))
+                                    .when(plugged, |d| {
+                                        d.child(icon(
+                                            "lightning-fill",
+                                            15. * k,
+                                            hex(crate::marelle::CITRON),
+                                        ))
+                                    })
+                                    .child(format!("{percent} %"))
+                            }),
+                        )
                         .child(clock),
                 )
                 .into_any_element()
