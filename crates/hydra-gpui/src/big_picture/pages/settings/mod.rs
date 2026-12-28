@@ -10,6 +10,8 @@
 
 mod account_privacy;
 mod bigpicture;
+// Dev-OS fork: video clips of the last seconds of a game
+mod clips;
 mod compatibility;
 mod content;
 mod downloads;

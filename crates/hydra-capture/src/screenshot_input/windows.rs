@@ -258,6 +258,7 @@ fn run_raw_input(
         previews: super::OverlayPreviewKeys::default(),
         hotkey: HotkeyMatcher::default(),
         overlay_hotkey: HotkeyMatcher::default(),
+        clip_hotkey: HotkeyMatcher::default(),
         shift: WindowsShiftTracker::new(key_down(VK_LSHIFT), key_down(VK_RSHIFT)),
         print_screen_down: false,
         modifier_releases: ModifierReleases::default(),
@@ -344,6 +345,8 @@ struct KeyboardState {
     previews: super::OverlayPreviewKeys,
     hotkey: HotkeyMatcher,
     overlay_hotkey: HotkeyMatcher,
+    /// Dev-OS fork: saves a video clip.
+    clip_hotkey: HotkeyMatcher,
     shift: WindowsShiftTracker,
     print_screen_down: bool,
     modifier_releases: ModifierReleases,
@@ -427,6 +430,15 @@ fn handle_raw_input(context: &Context, state: &mut KeyboardState, lparam: LPARAM
                 .on_key(code, pressed, &overlay, state.current_modifiers())
         {
             context.emit_overlay_toggle(TriggerSource::Keyboard, Backend::WindowsRawInput);
+        }
+    }
+    // Dev-OS fork: Alt+G
+    if let Some(clip) = bindings.clip_hotkey {
+        if state
+            .clip_hotkey
+            .on_key(code, pressed, &clip, state.current_modifiers())
+        {
+            context.emit_clip(Backend::WindowsRawInput);
         }
     }
     let Some(binding) = bindings.hotkey else {

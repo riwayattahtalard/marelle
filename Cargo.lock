@@ -3719,6 +3719,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "hydra-clips"
+version = "0.1.0"
+dependencies = [
+ "cpal",
+ "ffmpeg-next",
+ "hydra-capture",
+ "log",
+ "windows 0.62.2",
+]
+
+[[package]]
 name = "hydra-cloud-save"
 version = "0.1.0"
 dependencies = [
@@ -3920,6 +3931,7 @@ dependencies = [
  "hydra-bp-data",
  "hydra-bp-nav",
  "hydra-capture",
+ "hydra-clips",
  "hydra-cloud-save",
  "hydra-core",
  "hydra-db",

@@ -17,16 +17,19 @@ pub enum Action {
     /// Alt+H without a keyboard: opens the overlay of the game in front, or
     /// closes it.
     ToggleOverlay,
+    /// Writes the last seconds of the game (`clips.rs`).
+    SaveClip,
 }
 
 impl Action {
-    pub const ALL: [Action; 6] = [
+    pub const ALL: [Action; 7] = [
         Action::None,
         Action::Screenshot,
         Action::QuitGame,
         Action::OpenHydra,
         Action::OpenBigPicture,
         Action::ToggleOverlay,
+        Action::SaveClip,
     ];
 
     pub fn id(self) -> &'static str {
@@ -37,6 +40,7 @@ impl Action {
             Action::OpenHydra => "openHydra",
             Action::OpenBigPicture => "openBigPicture",
             Action::ToggleOverlay => "toggleOverlay",
+            Action::SaveClip => "saveClip",
         }
     }
 
@@ -132,25 +136,89 @@ impl AllyConfig {
         self.m1.key != "original" || self.m2.key != "original"
     }
 
-    /// The press that opens the overlay: the button's name, and whether it is
-    /// a long one.
-    fn overlay_press(&self) -> Option<(&'static str, bool)> {
+    /// The presses this Ally can tell from each other.
+    pub fn presses(&self) -> Vec<Press> {
         let apart = self.can_tell_apart();
-        let buttons = [
-            (if apart { "M1" } else { "M1/M2" }, &self.m1, true),
-            ("M2", &self.m2, apart),
-        ];
-        buttons
-            .into_iter()
-            .filter(|(_, _, used)| self.enabled && *used)
-            .find_map(|(name, button, _)| {
-                if button.short_press == Action::ToggleOverlay {
-                    Some((name, false))
-                } else {
-                    (button.long_press == Action::ToggleOverlay).then_some((name, true))
-                }
-            })
+        let press = |second, long| Press {
+            second,
+            long,
+            apart,
+        };
+        let mut presses = vec![press(false, false), press(false, true)];
+        if apart {
+            presses.extend([press(true, false), press(true, true)]);
+        }
+        presses
     }
+
+    pub fn action(&self, press: Press) -> Action {
+        let button = if press.second { &self.m2 } else { &self.m1 };
+        if press.long {
+            button.long_press
+        } else {
+            button.short_press
+        }
+    }
+
+    pub fn set(&mut self, press: Press, action: Action) {
+        let button = if press.second {
+            &mut self.m2
+        } else {
+            &mut self.m1
+        };
+        if press.long {
+            button.long_press = action;
+        } else {
+            button.short_press = action;
+        }
+    }
+
+    /// The first press that runs this action.
+    pub fn press_of(&self, action: Action) -> Option<Press> {
+        let mut presses = self.presses().into_iter();
+        presses.find(|press| self.enabled && self.action(*press) == action)
+    }
+}
+
+/// A press of M1 or M2.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Press {
+    /// M2, else M1.
+    second: bool,
+    long: bool,
+    /// M1 and M2 are told from each other.
+    apart: bool,
+}
+
+impl Press {
+    pub fn id(self) -> &'static str {
+        match (self.second, self.long) {
+            (false, false) => "m1",
+            (false, true) => "m1-long",
+            (true, false) => "m2",
+            (true, true) => "m2-long",
+        }
+    }
+
+    /// As shown: "M2 (long press)".
+    pub fn name(self) -> String {
+        let name = match (self.apart, self.second) {
+            (false, _) => "M1/M2",
+            (true, false) => "M1",
+            (true, true) => "M2",
+        };
+        if self.long {
+            let long = crate::marelle::say("long press", "appui long");
+            format!("{name} ({long})")
+        } else {
+            name.to_string()
+        }
+    }
+}
+
+/// This PC has the back buttons.
+pub fn present() -> bool {
+    super::input::ally_present()
 }
 
 /// What opens the overlay on a ROG Ally, to show instead of Alt+H. `None`
@@ -159,13 +227,8 @@ pub fn overlay_shortcut() -> Option<String> {
     if !super::input::ally_present() {
         return None;
     }
-    let (name, long) = AllyConfig::from_prefs(&crate::services::prefs::get()).overlay_press()?;
-    let french = crate::app::i18n().language().starts_with("fr");
-    Some(match (long, french) {
-        (false, _) => name.to_string(),
-        (true, true) => format!("{name} (appui long)"),
-        (true, false) => format!("{name} (long press)"),
-    })
+    let config = AllyConfig::from_prefs(&crate::services::prefs::get());
+    config.press_of(Action::ToggleOverlay).map(Press::name)
 }
 
 /// How to open the overlay, for the game's options.
@@ -229,6 +292,7 @@ pub fn run(action: Action, cx: &mut gpui::App) {
         Action::OpenHydra => crate::services::deeplink::show_main_window(cx),
         Action::OpenBigPicture => crate::big_picture::open(cx),
         Action::ToggleOverlay => crate::game_overlay::toggle(),
+        Action::SaveClip => super::clips::save(),
     }
 }
 
@@ -242,7 +306,13 @@ mod tests {
         assert!(empty.enabled && !empty.can_tell_apart());
         assert_eq!(empty.m1.short_press, Action::Screenshot);
         assert_eq!(empty.m1.scan_code(), None);
-        assert_eq!(empty.overlay_press(), Some(("M1/M2", true)));
+        let press = |config: &AllyConfig, action| {
+            let press = config.press_of(action)?;
+            Some((press.id(), press.apart))
+        };
+        let overlay = Action::ToggleOverlay;
+        assert_eq!(press(&empty, overlay), Some(("m1-long", false)));
+        assert_eq!(empty.presses().len(), 2);
 
         let prefs: Map<String, Value> = serde_json::from_value(json!({
             "allyBackButtons": {
@@ -267,11 +337,16 @@ mod tests {
         assert_eq!(action_for("keyboard", &config), None);
         let mut other = config.clone();
         other.m1.long_press = Action::None;
-        assert_eq!(other.overlay_press(), None);
+        assert_eq!(press(&other, overlay), None);
         other.m2.short_press = Action::ToggleOverlay;
-        assert_eq!(other.overlay_press(), Some(("M2", false)));
+        assert_eq!(press(&other, overlay), Some(("m2", true)));
+        for each in other.presses() {
+            other.set(each, Action::SaveClip);
+            assert_eq!(other.action(each), Action::SaveClip);
+        }
+        assert_eq!(press(&other, Action::SaveClip), Some(("m1", true)));
         other.enabled = false;
-        assert_eq!(other.overlay_press(), None);
+        assert_eq!(press(&other, Action::SaveClip), None);
         assert_eq!(
             AllyConfig::from_prefs(
                 &serde_json::from_value(json!({"allyBackButtons": config.to_json()})).unwrap()

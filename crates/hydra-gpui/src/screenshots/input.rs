@@ -70,6 +70,8 @@ struct Settings {
     ally: super::ally::AllyConfig,
     /// Dev-OS fork: the ROG Ally / Xbox Ally dedicated Xbox button.
     ally_xbox: super::ally_xbox::XboxButtonConfig,
+    /// Dev-OS fork: Alt+G saves a video clip.
+    clips: bool,
 }
 
 /// The settings from the user preferences.
@@ -82,6 +84,7 @@ fn settings_from(prefs: &Map<String, Value>) -> Settings {
         gamepad_combo: resolved.gamepad_combo,
         ally: super::ally::AllyConfig::from_prefs(prefs),
         ally_xbox: super::ally_xbox::XboxButtonConfig::from_prefs(prefs),
+        clips: super::clips::Config::from_prefs(prefs).enabled,
     }
 }
 
@@ -95,6 +98,7 @@ fn native_config(settings: &Settings) -> ScreenshotInputConfig {
         gamepad_enabled: settings.gamepad_enabled,
         gamepad_buttons: settings.gamepad_combo.clone(),
         overlay_toggle: true,
+        clip_hotkey: settings.clips,
         back_buttons_enabled: settings.ally.enabled,
         back_button_m1_scan_code: settings.ally.m1.scan_code(),
         back_button_m2_scan_code: settings.ally.m2.scan_code(),
@@ -409,6 +413,8 @@ fn should_listen(state: &State) -> bool {
         && !state.shutting_down
         && ((state.games_running
             && ((state.feature_enabled && state.settings.enabled) || overlay_requested()))
+            // Dev-OS fork: Alt+G, with the screenshots turned off
+            || (state.games_running && state.settings.clips)
             // Dev-OS fork: M1/M2 and the Xbox button also open Hydra or Big Picture outside games
             || (state.settings.ally.enabled && ally_present())
             || (state.settings.ally_xbox.enabled && super::ally_xbox::is_rog_ally()))
@@ -453,6 +459,7 @@ fn reconcile(state: &mut State, previous: &Settings) {
         }
     }
     if hotkey_changed
+        || previous.clips != state.settings.clips
         || !preferences::same_gamepad_combo(&previous.gamepad_combo, &state.settings.gamepad_combo)
     {
         native::update_screenshot_input_binding(native_config(&state.settings));
@@ -716,6 +723,10 @@ fn handle_native_event(generation: u64, event: ScreenshotInputEvent) {
         }
         if event.kind == "overlay-toggle" {
             return Some(Dispatch::ToggleOverlay);
+        }
+        // Dev-OS fork: Alt+G
+        if event.kind == "clip" {
+            return Some(Dispatch::Ally(super::ally::Action::SaveClip));
         }
         // Dev-OS fork: an M1/M2 press runs its action
         if let Some(action) = super::ally::action_for(&event.source, &state.settings.ally) {

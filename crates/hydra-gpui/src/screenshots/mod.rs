@@ -26,6 +26,8 @@
 pub mod ally;
 pub mod ally_xbox;
 mod capture;
+// Dev-OS fork: video clips of the last seconds
+pub mod clips;
 mod feature;
 pub(crate) mod feedback;
 mod foreground;
@@ -523,6 +525,8 @@ pub fn on_running_games(running: &HashSet<String>) {
             on_game_closed(&service, &key);
         }
         input::on_tracked_games_running_change();
+        // Dev-OS fork: video clips
+        clips::follow();
     });
 }
 
@@ -610,6 +614,8 @@ pub fn on_preferences_updated(patch: &Map<String, Value>) {
         .map(|v| v.as_bool() == Some(true));
     std::thread::spawn(move || {
         input::sync_user_preferences(&service.preferences());
+        // Dev-OS fork: video clips
+        clips::follow();
         // the souvenir window shares
         match souvenirs {
             Some(true) => {

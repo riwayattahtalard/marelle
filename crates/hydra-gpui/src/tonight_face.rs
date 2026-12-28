@@ -1,7 +1,7 @@
 //! Dev-OS fork: how an offer of "What to play tonight?" looks in both modes
 //! (services/tonight.rs).
 
-use gpui::{AnyElement, FontWeight, IntoElement, ParentElement, Styled, div, prelude::*, px};
+use gpui::{AnyElement, FontWeight, ParentElement, Styled, div, prelude::*, px};
 
 use crate::bilan_face::Sizes;
 use crate::marelle::{self, say};

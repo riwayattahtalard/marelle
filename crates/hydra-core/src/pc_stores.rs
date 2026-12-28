@@ -38,10 +38,7 @@ fn read_text(path: &Path) -> Option<String> {
     }
     let bytes = std::fs::read(path).ok()?;
     let wide = |of: fn([u8; 2]) -> u16| {
-        let units: Vec<u16> = bytes[2..]
-            .chunks_exact(2)
-            .map(|c| of([c[0], c[1]]))
-            .collect();
+        let units: Vec<u16> = bytes[2..].as_chunks().0.iter().map(|c| of(*c)).collect();
         String::from_utf16_lossy(&units)
     };
     Some(match bytes.as_slice() {
@@ -125,8 +122,10 @@ pub fn gaming_roots(drive: &Path) -> Vec<PathBuf> {
         return Vec::new();
     };
     let units: Vec<u16> = names
-        .chunks_exact(2)
-        .map(|c| u16::from_le_bytes([c[0], c[1]]))
+        .as_chunks()
+        .0
+        .iter()
+        .map(|c| u16::from_le_bytes(*c))
         .collect();
     units
         .split(|u| *u == 0)

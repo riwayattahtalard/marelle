@@ -4,9 +4,12 @@
 pub(crate) mod account;
 // Dev-OS fork: the ROG Ally M1/M2 and Xbox button settings
 mod ally_back_buttons;
+pub(crate) use ally_back_buttons::action_label;
 mod ally_xbox;
 mod appearance;
 mod backups;
+// Dev-OS fork: video clips of the last seconds of a game
+mod clips;
 pub(crate) mod compat;
 mod debrid;
 mod developer;

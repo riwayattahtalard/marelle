@@ -972,6 +972,13 @@ impl SettingsPage {
                 cx,
             )))
             .child(group(t("screenshots_folder_group")).child(folder_row))
+            // Dev-OS fork: video clips of the last seconds
+            .when(crate::screenshots::clips::available(), |panel| {
+                panel.child(
+                    group(crate::marelle::say("Video clips", "Extraits vidéo").into())
+                        .child(self.clips_section(cx)),
+                )
+            })
             // Dev-OS fork: the ROG Ally M1/M2 back buttons
             .child(group("ROG Ally M1/M2".into()).child(self.ally_back_buttons_section(cx)))
             .into_any_element()

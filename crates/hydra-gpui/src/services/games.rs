@@ -116,6 +116,21 @@ pub fn init(cx: &mut App) {
     // meanwhile would write lastTimePlayed / playtime (into the data copy
     // and, through track_playtime_in, the account)
     if hydra_core::test_mode::block("process watcher") {
+        // Dev-OS fork: `HYDRA_DEV_WATCH=1` watches the games of a data folder
+        // of its own (`HYDRA_USER_DATA`), without the account
+        if std::env::var_os("HYDRA_DEV_WATCH").is_some()
+            && std::env::var_os("HYDRA_USER_DATA").is_some()
+        {
+            Watcher::new(
+                app::core().db.clone(),
+                None,
+                Box::new(|running: Vec<Running>| {
+                    ui_thread::invoke(move |cx| on_running(running, cx));
+                }),
+            )
+            .spawn();
+            return;
+        }
         // HYDRA_DEV_STAND_IN_EMULATOR: the stand-in's emulator session is
         // the one running game a test run reports (no process is scanned),
         // so the game page's Close and the sidebar's playing row show as in

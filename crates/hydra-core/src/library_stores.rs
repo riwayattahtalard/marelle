@@ -136,16 +136,16 @@ mod tests {
         let epic = json!({ "shop": "epic", "hasActiveEpicImport": true });
         let gog = json!({ "shop": "steam", "gogId": "10" });
         let xbox = json!({ "shop": "steam", "pcStore": "xbox" });
-        assert!(Store::Xbox.holds(&row(&[xbox.clone()])));
+        assert!(Store::Xbox.holds(&row(std::slice::from_ref(&xbox))));
         assert!(!Store::Ea.holds(&row(&[xbox])));
         let own = json!({ "shop": "steam", "hasActiveSteamImport": false });
         let rom = json!({ "shop": "launchbox" });
         let gone = json!({ "shop": "steam", "hasActiveSteamImport": true, "isDeleted": true });
         let rows = [
-            row(&[steam.clone()]),
+            row(std::slice::from_ref(&steam)),
             row(&[epic.clone(), steam.clone()]),
             row(&[gog]),
-            row(&[own.clone()]),
+            row(std::slice::from_ref(&own)),
             row(&[rom]),
             row(&[own, gone]),
         ];

@@ -22,11 +22,14 @@ const MOST_HOURS: f32 = 6.;
 /// How long a reading stands.
 const FRESH: Duration = Duration::from_secs(20);
 
+/// When it was read, and what it said.
+type Reading = (Instant, Option<(u8, bool)>);
+
 /// The charge in percent and whether it is plugged in; None without a
 /// battery.
 pub fn charge() -> Option<(u8, bool)> {
     thread_local! {
-        static LAST: Cell<Option<(Instant, Option<(u8, bool)>)>> = const { Cell::new(None) };
+        static LAST: Cell<Option<Reading>> = const { Cell::new(None) };
     }
     LAST.with(|last| match last.get() {
         Some((at, charge)) if at.elapsed() < FRESH => charge,

@@ -310,6 +310,9 @@ impl HotkeyBinding {
 pub struct InputBinding {
     pub hotkey: Option<HotkeyBinding>,
     pub overlay_hotkey: Option<HotkeyBinding>,
+    /// Dev-OS fork: saves a video clip (Windows).
+    #[cfg_attr(not(windows), allow(dead_code))]
+    pub clip_hotkey: Option<HotkeyBinding>,
     pub gamepad_mask: u32,
 }
 
@@ -761,6 +764,16 @@ fn normalize_windows_scan_code(scan_code: u16) -> u16 {
         CTRL_PAUSE => 0xE11D,
         other => other,
     }
+}
+
+/// Dev-OS fork: Alt+G saves a video clip.
+pub fn clip_binding() -> Option<HotkeyBinding> {
+    find_key("KeyG").map(|key| HotkeyBinding {
+        key,
+        ctrl: false,
+        alt: true,
+        shift: false,
+    })
 }
 
 pub fn overlay_toggle_binding() -> Option<HotkeyBinding> {

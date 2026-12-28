@@ -141,6 +141,7 @@ fn run_back_buttons(
         previews: crate::screenshot_input::OverlayPreviewKeys::default(),
         hotkey: HotkeyMatcher::default(),
         overlay_hotkey: HotkeyMatcher::default(),
+        clip_hotkey: HotkeyMatcher::default(),
         shift: WindowsShiftTracker::new(key_down(VK_LSHIFT), key_down(VK_RSHIFT)),
         print_screen_down: false,
         modifier_releases: ModifierReleases::default(),

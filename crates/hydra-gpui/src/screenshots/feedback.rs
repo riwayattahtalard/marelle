@@ -269,6 +269,30 @@ pub fn show_toast(kind: &'static str, game_title: &str) {
     });
 }
 
+/// Dev-OS fork: a video clip's toast (`clips.rs`), its words made on the UI
+/// thread. One that failed shows even with toasts turned off.
+#[cfg(windows)]
+pub fn show_clip_toast(saved: bool, words: impl FnOnce() -> (String, String) + Send + 'static) {
+    let prefs = preferences();
+    if saved && !hydra_core::screenshots::preferences::resolve(&prefs).toast_enabled {
+        return;
+    }
+    crate::ui_thread::invoke(move |cx| {
+        let (title, description) = words();
+        let variant = if saved {
+            "screenshot"
+        } else {
+            "screenshot-error"
+        };
+        let toast = ToastContent {
+            title,
+            description,
+            variant,
+        };
+        present(&prefs, toast, cx);
+    });
+}
+
 /// FAILURE_DESCRIPTION_KEYS
 fn failure_key(kind: &str) -> &'static str {
     match kind {

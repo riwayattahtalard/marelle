@@ -19,8 +19,8 @@ use unsupported as platform;
 use windows as platform;
 
 use binding::{
-    find_key, gamepad, overlay_toggle_binding, Backend, HotkeyBinding, HotkeyMatcher, InputBinding,
-    Modifiers, TriggerSource,
+    clip_binding, find_key, gamepad, overlay_toggle_binding, Backend, HotkeyBinding, HotkeyMatcher,
+    InputBinding, Modifiers, TriggerSource,
 };
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, OnceLock, RwLock};
@@ -33,6 +33,8 @@ pub struct ScreenshotInputConfig {
     pub gamepad_enabled: bool,
     pub gamepad_buttons: Vec<String>,
     pub overlay_toggle: bool,
+    /// Dev-OS fork: listen to Alt+G, which saves a video clip (Windows).
+    pub clip_hotkey: bool,
     /// Dev-OS fork: listen to the ROG Ally M1/M2 back buttons (Windows).
     pub back_buttons_enabled: bool,
     /// The Windows scan code each button was remapped to in Armoury Crate;
@@ -97,6 +99,8 @@ pub enum EventKind {
     Stopped,
     OverlayToggle,
     OverlayPreview(OverlayPreview),
+    /// Dev-OS fork: save a video clip.
+    Clip,
 }
 
 impl EventKind {
@@ -105,6 +109,7 @@ impl EventKind {
             EventKind::Trigger => "trigger",
             EventKind::Stopped => "stopped",
             EventKind::OverlayToggle => "overlay-toggle",
+            EventKind::Clip => "clip",
             EventKind::OverlayPreview(preview) => preview.event(),
         }
     }
@@ -262,6 +267,14 @@ impl Context {
         }
     }
 
+    /// Dev-OS fork: save a video clip.
+    #[cfg(target_os = "windows")]
+    pub fn emit_clip(&self, backend: Backend) {
+        if !self.is_stopped() {
+            (self.emit)(EventKind::Clip, TriggerSource::Keyboard, backend);
+        }
+    }
+
     pub fn report_stopped(&self, source: TriggerSource, backend: Backend) {
         if !self.is_stopped() {
             (self.emit)(EventKind::Stopped, source, backend);
@@ -304,13 +317,15 @@ fn parse_config(config: &ScreenshotInputConfig) -> ParsedConfig {
     });
     let gamepad_mask = gamepad::combo_mask(&config.gamepad_buttons).unwrap_or(0);
     let overlay_hotkey = config.overlay_toggle.then(overlay_toggle_binding).flatten();
-    let keyboard = hotkey.is_some() || overlay_hotkey.is_some();
+    let clip_hotkey = config.clip_hotkey.then(clip_binding).flatten();
+    let keyboard = hotkey.is_some() || overlay_hotkey.is_some() || clip_hotkey.is_some();
     let gamepad = config.gamepad_enabled && gamepad_mask != 0;
 
     ParsedConfig {
         binding: InputBinding {
             hotkey,
             overlay_hotkey,
+            clip_hotkey,
             gamepad_mask,
         },
         options: StartOptions {

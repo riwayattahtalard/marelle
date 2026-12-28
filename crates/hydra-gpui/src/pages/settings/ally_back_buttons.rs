@@ -21,7 +21,7 @@ fn t(en: &'static str, fr_text: &'static str) -> &'static str {
     if fr() { fr_text } else { en }
 }
 
-fn action_label(action: Action) -> &'static str {
+pub(crate) fn action_label(action: Action) -> &'static str {
     match action {
         Action::None => t("Nothing", "Rien"),
         Action::Screenshot => t("Screenshot", "Capture d'écran"),
@@ -29,6 +29,7 @@ fn action_label(action: Action) -> &'static str {
         Action::OpenHydra => t("Open Marelle", "Ouvrir Marelle"),
         Action::OpenBigPicture => t("Open Big Picture", "Ouvrir Big Picture"),
         Action::ToggleOverlay => t("Open the overlay", "Ouvrir l'overlay"),
+        Action::SaveClip => t("Save a clip", "Enregistrer un extrait"),
     }
 }
 
@@ -63,7 +64,10 @@ fn save(config: &AllyConfig, cx: &mut Context<SettingsPage>) {
     cx.notify();
 }
 
-fn value_button(id: String, label: impl Into<SharedString>) -> gpui::Stateful<gpui::Div> {
+pub(super) fn value_button(
+    id: String,
+    label: impl Into<SharedString>,
+) -> gpui::Stateful<gpui::Div> {
     div()
         .id(gpui::ElementId::Name(id.into()))
         .px(px(12.))
@@ -80,7 +84,7 @@ fn value_button(id: String, label: impl Into<SharedString>) -> gpui::Stateful<gp
         .child(label.into())
 }
 
-fn label(text: &'static str) -> gpui::Div {
+pub(super) fn label(text: &'static str) -> gpui::Div {
     div()
         .w(px(130.))
         .flex_none()

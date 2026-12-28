@@ -1,6 +1,6 @@
 //! Dev-OS fork: how the news of a game look in both modes (services/news.rs).
 
-use gpui::{AnyElement, FontWeight, IntoElement, ParentElement, Styled, div, prelude::*, px};
+use gpui::{AnyElement, FontWeight, ParentElement, Styled, div, prelude::*, px};
 
 use crate::bilan_face::Sizes;
 use crate::marelle::{self, say};

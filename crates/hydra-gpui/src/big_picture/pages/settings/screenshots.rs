@@ -309,7 +309,7 @@ pub fn render(width: f32, window: &mut Window) -> AnyElement {
             || (combo_disabled
                 && (combo_row.iter().any(|c| c == id) || combo_actions.iter().any(|c| c == id)))
     };
-    let rows: Vec<Vec<String>> = vec![
+    let mut rows: Vec<Vec<String>> = vec![
         vec![ENABLED.to_string()],
         hotkey_row,
         vec![GAMEPAD_ENABLED.to_string()],
@@ -329,6 +329,8 @@ pub fn render(width: f32, window: &mut Window) -> AnyElement {
     })
     .filter(|row| !row.is_empty())
     .collect();
+    // Dev-OS fork: video clips
+    rows.extend(super::clips::rows(&prefs));
     let navigation = row_navigation(&rows);
     let overrides = |id: &str| navigation.get(id).cloned().unwrap_or_default();
 
@@ -719,6 +721,8 @@ pub fn render(width: f32, window: &mut Window) -> AnyElement {
                 .into_any_element(),
         ]);
 
+        let clips = super::clips::render(&prefs, width, overrides, window);
+
         div()
             .relative()
             .flex()
@@ -764,6 +768,8 @@ pub fn render(width: f32, window: &mut Window) -> AnyElement {
                 "hideCommunityScreenshots",
             ))
             .child(folder_row)
+            // Dev-OS fork: video clips
+            .children(clips)
             .into_any_element()
     });
     settings_section(
