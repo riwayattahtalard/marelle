@@ -379,6 +379,13 @@ impl HomePage {
         );
     }
 
+    /// Dev-OS fork: the server answers again: the games that didn't come.
+    pub fn server_back(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.cards.is_empty() && !self.loading {
+            self.load_catalogue(self.category, window, cx);
+        }
+    }
+
     fn load_random(cx: &mut Context<Self>) {
         let weak = cx.entity().downgrade();
         ui_thread::spawn("steam250", home_data::steam250_list, move |list, cx| {

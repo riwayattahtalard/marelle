@@ -275,24 +275,45 @@ impl HomePage {
         self.mounted = true;
         self.generation += 1;
         crate::big_picture::library::reload(cx);
-        self.fetch("bp-home-featured", data::fetch_featured, |page, game| {
-            page.featured = game
-        });
-        self.fetch(
-            "bp-home-weekly",
-            || data::fetch_category(CatalogueCategory::Weekly),
-            |page, games| page.weekly = games,
-        );
-        self.fetch(
-            "bp-home-hot",
-            || data::fetch_category(CatalogueCategory::Hot),
-            |page, games| page.hot = games,
-        );
-        self.fetch(
-            "bp-home-hard-platinums",
-            || data::fetch_category(CatalogueCategory::Achievements),
-            |page, games| page.hard_platinums = games,
-        );
+        self.fetch_missing();
+    }
+
+    /// Dev-OS fork: the server answers again.
+    pub(super) fn server_back(&mut self) {
+        if self.mounted {
+            self.fetch_missing();
+        }
+    }
+
+    /// Dev-OS fork: the requests of the rows that are empty: all of them for
+    /// a new page, those that failed once the server is back.
+    fn fetch_missing(&mut self) {
+        if self.featured.is_none() {
+            self.fetch("bp-home-featured", data::fetch_featured, |page, game| {
+                page.featured = game
+            });
+        }
+        if self.weekly.is_empty() {
+            self.fetch(
+                "bp-home-weekly",
+                || data::fetch_category(CatalogueCategory::Weekly),
+                |page, games| page.weekly = games,
+            );
+        }
+        if self.hot.is_empty() {
+            self.fetch(
+                "bp-home-hot",
+                || data::fetch_category(CatalogueCategory::Hot),
+                |page, games| page.hot = games,
+            );
+        }
+        if self.hard_platinums.is_empty() {
+            self.fetch(
+                "bp-home-hard-platinums",
+                || data::fetch_category(CatalogueCategory::Achievements),
+                |page, games| page.hard_platinums = games,
+            );
+        }
     }
 
     fn fetch<T: Send + 'static>(

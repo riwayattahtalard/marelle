@@ -408,6 +408,23 @@ impl CataloguePage {
         self.load_launchbox(cx);
     }
 
+    /// Dev-OS fork: the server answers again: the filters and the search that
+    /// failed without it.
+    pub(crate) fn server_back(&mut self, cx: &mut Context<Self>) {
+        for names in [&mut self.developers, &mut self.publishers] {
+            if names.as_ref().is_some_and(|names| names.is_empty()) {
+                *names = None;
+            }
+        }
+        if (self.launchbox.as_ref()).is_some_and(|filters| filters.platforms.is_empty()) {
+            self.launchbox = None;
+        }
+        self.load_lists(cx);
+        if self.search_failed {
+            self.refresh(cx);
+        }
+    }
+
     fn load_metadata(&mut self, cx: &mut Context<Self>) {
         let ui_language = language();
         if self.genres.contains_key(&ui_language)

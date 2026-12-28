@@ -710,7 +710,11 @@ pub fn start_on_startup() {
                 });
             }
             Ok(_) => {}
-            Err(error) => log::error!(target: "steam-sync", "Steam startup sync failed {error}"),
+            Err(error) => {
+                log::error!(target: "steam-sync", "Steam startup sync failed {error}");
+                // Dev-OS fork: tried again when the server is back (server_away.rs)
+                crate::ui_thread::invoke(|_| STARTUP_ATTEMPTED.with(|a| *a.borrow_mut() = false));
+            }
         }
     });
 }

@@ -872,6 +872,16 @@ impl ProfilePage {
         self.last_focus = focus;
     }
 
+    /// Dev-OS fork: the server answers again: the profile that didn't come.
+    pub(in crate::big_picture) fn server_back(&mut self, cx: &mut Context<BigPicture>) {
+        let failed = (self.data.as_ref())
+            .filter(|data| data.profile_done && data.profile.is_none())
+            .map(|data| data.target.clone());
+        if let Some(target) = failed {
+            self.load(target, cx);
+        }
+    }
+
     fn load(&mut self, target: String, cx: &mut Context<BigPicture>) {
         self.generation += 1;
         let generation = self.generation;

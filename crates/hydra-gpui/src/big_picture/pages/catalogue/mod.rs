@@ -288,6 +288,24 @@ impl CataloguePage {
     fn mount(&mut self) {
         self.mounted = true;
         self.generation += 1;
+        self.load_metadata();
+    }
+
+    /// Dev-OS fork: the server answers again: the filters, and the search
+    /// that failed.
+    pub(super) fn server_back(&mut self, cx: &mut Context<BigPicture>) {
+        if !self.mounted {
+            return;
+        }
+        if self.meta.steam_genres.is_empty() || self.meta.launchbox_platforms.is_empty() {
+            self.load_metadata();
+        }
+        if self.search.error.take().is_some() {
+            self.fetch(0, false, cx);
+        }
+    }
+
+    fn load_metadata(&mut self) {
         let this = self.this.clone();
         let generation = self.generation;
         crate::ui_thread::spawn(

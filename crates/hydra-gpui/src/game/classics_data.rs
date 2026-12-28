@@ -206,6 +206,11 @@ pub fn fetch(
     let cached_assets: Option<Value> =
         db.and_then(|db| db.get_in(keys::GAME_SHOP_ASSETS, &game_key));
 
+    // Dev-OS fork: no server knows a port; its page comes from the catalog
+    if object_id.starts_with("ext_") {
+        return (cached, cached_assets);
+    }
+
     if cached.as_ref().is_some_and(|c| has_new_fields(c, language)) {
         let assets_have_new_fields = cached_assets
             .as_ref()

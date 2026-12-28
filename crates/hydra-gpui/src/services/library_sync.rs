@@ -45,6 +45,17 @@ struct State {
     completed_at: HashMap<u64, Instant>,
 }
 
+impl State {
+    /// Whether this generation's last plain merge is recent and none runs.
+    fn is_fresh(&self, generation: u64) -> bool {
+        !self.merges.contains_key(&generation)
+            && self
+                .completed_at
+                .get(&generation)
+                .is_some_and(|at| at.elapsed() < REMOTE_LIBRARY_FRESH)
+    }
+}
+
 thread_local! {
     static STATE: RefCell<State> = RefCell::new(State::default());
 }
@@ -71,6 +82,15 @@ pub fn init(cx: &mut App) {
     // the Steam sync (once per session, signed in and linked)
     if app::api().is_logged_in() {
         super::steam_sync::start_on_startup();
+    }
+}
+
+/// Dev-OS fork: the server answers again: the upload and the merge of the
+/// startup, unless they ran just before.
+pub fn catch_up(cx: &mut App) {
+    let generation = app::api().auth_generation();
+    if !with(|s| s.is_fresh(generation)) {
+        upload_games_batch(cx);
     }
 }
 
@@ -305,15 +325,29 @@ pub fn refresh_library_assets(cx: &mut App) {
         return;
     }
     let generation = api.auth_generation();
-    let fresh = with(|s| {
-        !s.merges.contains_key(&generation)
-            && s.completed_at
-                .get(&generation)
-                .is_some_and(|at| at.elapsed() < REMOTE_LIBRARY_FRESH)
-    });
-    if fresh {
+    if with(|s| s.is_fresh(generation)) {
         library_batch_complete(cx);
     } else {
         merge_for(generation, Box::new(|_, cx| library_batch_complete(cx)), cx);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_merge_that_just_ran_is_not_run_again() {
+        let mut state = State::default();
+        // the server was away at the start: nothing was ever merged
+        assert!(!state.is_fresh(1));
+        state.completed_at.insert(1, Instant::now());
+        assert!(state.is_fresh(1));
+        // another account signed in since
+        assert!(!state.is_fresh(2));
+        if let Some(long_ago) = Instant::now().checked_sub(REMOTE_LIBRARY_FRESH) {
+            state.completed_at.insert(1, long_ago);
+            assert!(!state.is_fresh(1));
+        }
     }
 }

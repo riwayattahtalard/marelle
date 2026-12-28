@@ -61,6 +61,13 @@ pub struct Pages {
 }
 
 impl Pages {
+    /// Dev-OS fork: the server answers again (`big_picture::server_back`).
+    pub(in crate::big_picture) fn server_back(&mut self, cx: &mut Context<BigPicture>) {
+        self.home.server_back();
+        self.catalogue.server_back(cx);
+        self.profile.server_back(cx);
+    }
+
     pub fn home_download_modal(
         &mut self,
     ) -> &mut crate::big_picture::modals::download_game::DownloadGameModal {

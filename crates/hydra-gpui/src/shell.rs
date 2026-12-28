@@ -318,6 +318,35 @@ pub fn on_collection_deleted(id: String, cx: &mut gpui::App) {
     });
 }
 
+/// Dev-OS fork: the server answers again: the pages that asked while it was
+/// away ask again.
+pub fn server_back(cx: &mut gpui::App) {
+    cx.defer(move |cx| {
+        let Some(handle) = cx.try_global::<ShellHandle>() else {
+            return;
+        };
+        let (window, shell) = (handle.window, handle.shell.clone());
+        let _ = window.update(cx, |_, window, cx| {
+            let Some(shell) = shell.upgrade() else { return };
+            let shell = shell.read(cx);
+            let (home, catalogue) = (shell.home.clone(), shell.catalogue.clone());
+            let (leaderboards, profile) = (shell.leaderboards.clone(), shell.profile.clone());
+            if let Some(page) = home {
+                page.update(cx, |p, cx| p.server_back(window, cx));
+            }
+            if let Some(page) = catalogue {
+                page.update(cx, |p, cx| p.server_back(cx));
+            }
+            if let Some(page) = leaderboards {
+                page.update(cx, |p, cx| p.server_back(cx));
+            }
+            if let Some(page) = profile {
+                page.update(cx, |p, cx| p.server_back(cx));
+            }
+        });
+    });
+}
+
 /// Replace the current history entry's URL (the page stays as it is).
 pub fn replace_current(path: impl Into<String>, cx: &mut gpui::App) {
     send(NavEvent::Replace(path.into()), cx);

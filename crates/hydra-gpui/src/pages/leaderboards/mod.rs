@@ -1280,6 +1280,27 @@ impl LeaderboardsPage {
         self.ensure_loaded(cx);
     }
 
+    /// Dev-OS fork: the server answers again: the boards that failed.
+    pub(crate) fn server_back(&mut self, cx: &mut Context<Self>) {
+        for (failed, key) in [
+            (self.rival.error, &mut self.rival.key),
+            (self.games.error, &mut self.games.key),
+            (self.game_board.error, &mut self.game_board.key),
+            (self.full_board.error, &mut self.full_board.key),
+            (self.global_rival.error, &mut self.global_rival.key),
+            (self.global_game.error, &mut self.global_game.key),
+            (self.activity.error, &mut self.activity.key),
+            (self.friends.error, &mut self.friends.key),
+            (self.badges.error, &mut self.badges.key),
+        ] {
+            if failed {
+                key.clear();
+            }
+        }
+        self.ensure_loaded(cx);
+        cx.notify();
+    }
+
     /// The open board again, after it failed.
     pub(super) fn retry_board(&mut self, cx: &mut Context<Self>) {
         self.rival.key.clear();

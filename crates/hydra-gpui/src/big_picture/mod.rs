@@ -308,6 +308,14 @@ pub fn library_changed(cx: &mut App) {
     }
 }
 
+/// Dev-OS fork: the server answers again: the pages that asked while it was
+/// away ask again.
+pub fn server_back(cx: &mut App) {
+    if let Some(root) = root() {
+        root.update(cx, |root, cx| root.pages.server_back(cx));
+    }
+}
+
 /// The account's collections answered a load: the library page takes the same
 /// answer.
 pub fn collections_loaded(

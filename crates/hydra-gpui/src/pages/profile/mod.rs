@@ -625,6 +625,14 @@ impl ProfilePage {
         self.reload(cx);
     }
 
+    /// Dev-OS fork: the server answers again: the profile whose requests failed.
+    pub(crate) fn server_back(&mut self, cx: &mut Context<Self>) {
+        let missing = self.profile.is_none() || self.stats.is_none();
+        if missing && !self.parked && !self.user_id.is_empty() {
+            self.reload(cx);
+        }
+    }
+
     fn reload(&mut self, cx: &mut Context<Self>) {
         self.covers.retry_failed();
         self.load_stats(cx);

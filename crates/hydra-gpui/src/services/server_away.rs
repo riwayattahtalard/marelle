@@ -1,6 +1,8 @@
 //! Dev-OS fork: the server left or came back (`hydra_core::server_reach`).
 //! The player is told once, and the saves of the games played without it are
-//! compared on its return (`hydra_cloud_save::waiting`).
+//! compared on its return (`hydra_cloud_save::waiting`). What the app asks
+//! once, at its start, is asked again then: the server of a Raspberry Pi is
+//! often up a few seconds after the app.
 
 use std::collections::HashSet;
 use std::sync::Mutex;
@@ -31,6 +33,7 @@ pub fn init() {
         if there {
             TOLD.store(false, Ordering::SeqCst);
             compare_waiting();
+            ui_thread::invoke(catch_up);
         } else {
             std::thread::spawn(|| {
                 std::thread::sleep(AWAY_WAIT);
@@ -46,6 +49,20 @@ pub fn init() {
         std::thread::sleep(START_WAIT);
         compare_waiting();
     });
+}
+
+/// The server answers again: the account, the library (with the games and the
+/// statuses that waited here), Steam, and the pages that failed without it.
+fn catch_up(cx: &mut App) {
+    crate::services::features::load(cx);
+    if crate::app::api().is_logged_in() {
+        crate::app::reload_user(cx);
+        crate::services::library_sync::catch_up(cx);
+        crate::services::steam_sync::start_on_startup();
+        crate::services::gamification::refresh(cx);
+    }
+    shell::server_back(cx);
+    crate::big_picture::server_back(cx);
 }
 
 fn say_away(cx: &mut App) {
