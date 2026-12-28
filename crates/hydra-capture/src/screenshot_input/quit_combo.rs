@@ -7,6 +7,9 @@ use std::time::Duration;
 
 const POLL: Duration = Duration::from_millis(100);
 const HOLD_POLLS: u32 = 2;
+/// Asking for a pad that isn't there makes Windows look for one, which costs
+/// far more than reading a pad: every 3 s is enough to find a new one.
+const EMPTY_SLOT_POLLS: u32 = 30;
 
 /// What is pressed, for the combo.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -38,18 +41,43 @@ impl Hold {
     }
 }
 
+/// The four pads Windows numbers: the empty places are looked at less often.
+#[derive(Debug, Default)]
+pub struct Slots {
+    wait: [u32; 4],
+}
+
+impl Slots {
+    /// Whether any pad there gives `true`; `read` gives `None` for an empty
+    /// place.
+    pub fn any(&mut self, mut read: impl FnMut(u32) -> Option<bool>) -> bool {
+        let mut any = false;
+        for (slot, wait) in (0..).zip(&mut self.wait) {
+            if *wait > 0 {
+                *wait -= 1;
+                continue;
+            }
+            match read(slot) {
+                Some(pressed) => any |= pressed,
+                None => *wait = EMPTY_SLOT_POLLS - 1,
+            }
+        }
+        any
+    }
+}
+
 #[cfg(target_os = "windows")]
-fn read() -> Pressed {
+fn read(slots: &mut Slots) -> Pressed {
     use windows_sys::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VK_CONTROL, VK_SHIFT};
     use windows_sys::Win32::UI::Input::XboxController::{
         XInputGetState, XINPUT_GAMEPAD_BACK, XINPUT_GAMEPAD_START, XINPUT_STATE,
     };
     let both = (XINPUT_GAMEPAD_BACK | XINPUT_GAMEPAD_START) as u16;
-    let pad_combo = (0..4).any(|user| {
+    let pad_combo = slots.any(|user| {
         let mut state: XINPUT_STATE = unsafe { std::mem::zeroed() };
         // SAFETY: XInputGetState writes one XINPUT_STATE.
         let read = unsafe { XInputGetState(user, &mut state) };
-        read == 0 && state.Gamepad.wButtons & both == both
+        (read == 0).then(|| state.Gamepad.wButtons & both == both)
     });
     // SAFETY: GetAsyncKeyState only reads the key state.
     let down = |vk: u16| unsafe { GetAsyncKeyState(vk as i32) } as u16 & 0x8000 != 0;
@@ -61,7 +89,7 @@ fn read() -> Pressed {
 }
 
 #[cfg(not(target_os = "windows"))]
-fn read() -> Pressed {
+fn read(_: &mut Slots) -> Pressed {
     Pressed::default()
 }
 
@@ -74,8 +102,9 @@ pub fn start(on_combo: impl Fn() + Send + 'static) {
         .name("quit-combo".into())
         .spawn(move || {
             let mut hold = Hold::default();
+            let mut slots = Slots::default();
             loop {
-                if hold.update(read()) {
+                if hold.update(read(&mut slots)) {
                     on_combo();
                 }
                 std::thread::sleep(POLL);
@@ -86,6 +115,22 @@ pub fn start(on_combo: impl Fn() + Send + 'static) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn empty_places_are_read_less_often() {
+        let mut slots = Slots::default();
+        let mut reads = [0; 4];
+        for poll in 0..EMPTY_SLOT_POLLS * 2 {
+            // the second pad comes later
+            let there = |slot| slot == 0 || (slot == 1 && poll > 5);
+            let pressed = slots.any(|slot| {
+                reads[slot as usize] += 1;
+                there(slot).then_some(slot == 1)
+            });
+            assert_eq!(pressed, poll >= EMPTY_SLOT_POLLS);
+        }
+        assert_eq!(reads, [60, 31, 2, 2]);
+    }
 
     #[test]
     fn fires_once_per_hold() {

@@ -151,6 +151,10 @@ mod game_bar {
 /// Applies or restores Windows' Game Bar controller shortcut according to the
 /// preference (only on ROG Ally devices).
 pub fn sync_os_setting(enabled: bool) {
+    // a test run leaves Windows' own setting alone
+    if hydra_core::test_mode::account_writes_blocked() {
+        return;
+    }
     game_bar::sync(enabled && is_rog_ally());
 }
 
