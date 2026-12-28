@@ -106,7 +106,7 @@ if (-not $SkipBuild) {
   # argument '-'")
   $profileArgs = @()
   if (-not $DebugBuild) { $profileArgs += "--release" }
-  & cargo build --locked -p hydra-gpui -p hydra-overlay-hook -p hydra-overlay-vulkan -p hydra-achievement-hook @profileArgs
+  & cargo build --locked -p hydra-gpui -p hydra-home-app -p hydra-overlay-hook -p hydra-overlay-vulkan -p hydra-achievement-hook @profileArgs
   if ($LASTEXITCODE -ne 0) { throw "cargo build failed ($LASTEXITCODE)" }
   if (-not $Skip32BitLibraries) {
     $installedTargets = @(& rustup target list --installed)
@@ -139,6 +139,10 @@ if (Test-Path $stage) { Remove-Item -Recurse -Force $stage }
 New-Item -ItemType Directory -Force $app | Out-Null
 
 Copy-Item $exe (Join-Path $app "Hydra Neo.exe")
+# Dev-OS fork: what Windows opens when Marelle is the home app of its Xbox mode
+$homeApp = Join-Path $TargetDir "$profileDir\marelle-home.exe"
+if (-not (Test-Path $homeApp)) { throw "no home app program at $homeApp" }
+Copy-Item $homeApp $app
 $overlayHook = Join-Path $TargetDir "$profileDir\hydra_overlay_hook.dll"
 if (-not (Test-Path $overlayHook)) { throw "no overlay hook at $overlayHook" }
 Copy-Item $overlayHook $app

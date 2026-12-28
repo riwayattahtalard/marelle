@@ -75,6 +75,11 @@ Name: "{autodesktop}\Marelle"; Filename: "{app}\Hydra Neo.exe"; AppUserModelID: 
 [Run]
 Filename: "{app}\Hydra Neo.exe"; Description: "{cm:LaunchProgram,Marelle}"; Flags: nowait postinstall skipifsilent
 
+; Dev-OS fork: when Marelle is the home app of Windows' Xbox mode, the app
+; before it comes back
+[UninstallRun]
+Filename: "{app}\marelle-home.exe"; Parameters: "--leave"; Flags: runhidden; RunOnceId: "LeaveXboxMode"
+
 [Code]
 const
   EVENT_MODIFY_STATE = $0002;

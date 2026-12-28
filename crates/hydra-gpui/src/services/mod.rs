@@ -59,6 +59,8 @@ pub mod gog; // Dev-OS fork
 pub mod gog_auth_window; // Dev-OS fork
 pub mod help;
 #[cfg_attr(target_os = "linux", path = "hoster_browser/linux.rs")]
+#[cfg(windows)]
+pub mod home_app; // Dev-OS fork
 pub mod hoster_browser;
 pub mod installed_version;
 pub mod installer;

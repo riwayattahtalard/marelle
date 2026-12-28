@@ -8,6 +8,8 @@ pub(crate) use ally_back_buttons::action_label;
 mod ally_xbox;
 mod appearance;
 mod backups;
+#[cfg(windows)]
+mod home_app; // Dev-OS fork
 // Dev-OS fork: video clips of the last seconds of a game
 mod clips;
 pub(crate) mod compat;
@@ -1216,6 +1218,14 @@ impl SettingsPage {
             )
             .when(crate::screenshots::ally_xbox::is_rog_ally(), |d| {
                 d.child(self.ally_xbox_section(cx))
+            })
+            // Dev-OS fork
+            .map(|d| {
+                #[cfg(windows)]
+                if crate::services::home_app::supported() {
+                    return d.child(self.home_app_section());
+                }
+                d
             })
             .when(cfg!(target_os = "linux"), |d| {
                 d.child(

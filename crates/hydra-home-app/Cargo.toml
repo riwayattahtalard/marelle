@@ -1,0 +1,30 @@
+[package]
+name = "hydra-home-app"
+description = "Dev-OS fork: Marelle as the home app of Windows' Xbox mode (its package, and the small program Windows opens)"
+version.workspace = true
+edition.workspace = true
+license-file.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "marelle-home"
+path = "src/main.rs"
+
+[target.'cfg(windows)'.dependencies]
+winreg.workspace = true
+windows = { version = "=0.62.2", features = [
+    "ApplicationModel",
+    "Foundation",
+    "Foundation_Collections",
+    "Management_Deployment",
+    "Win32_Foundation",
+    "Win32_Graphics_Gdi",
+    "Win32_Security",
+    "Win32_Storage_Packaging_Appx",
+    "Win32_System_LibraryLoader",
+    "Win32_System_Registry",
+    "Win32_System_Threading",
+    "Win32_System_WinRT",
+    "Win32_UI_Shell",
+    "Win32_UI_WindowsAndMessaging",
+] }

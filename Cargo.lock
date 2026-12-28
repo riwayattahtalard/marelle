@@ -3939,6 +3939,7 @@ dependencies = [
  "hydra-emulators",
  "hydra-epic",
  "hydra-gamepad",
+ "hydra-home-app",
  "hydra-i18n",
  "hydra-launch",
  "hydra-media",
@@ -3987,6 +3988,14 @@ dependencies = [
  "x11rb",
  "zbus 5.19.0",
  "zip",
+]
+
+[[package]]
+name = "hydra-home-app"
+version = "0.1.0"
+dependencies = [
+ "windows 0.62.2",
+ "winreg",
 ]
 
 [[package]]

@@ -30,6 +30,8 @@ const QUIT_COMBO: &str = "big-picture-quit-combo";
 const FPS_COUNTER: &str = "big-picture-fps-counter";
 const OLED_THEME: &str = "big-picture-oled-theme";
 const ALLY_XBOX_BUTTON: &str = "big-picture-ally-xbox-button";
+#[cfg(windows)]
+const HOME_APP: &str = "big-picture-home-app";
 const TEXT_SIZE: &str = "big-picture-text-size";
 const POSITION_SELECT_ID: &str = "big-picture-diagnostics-position-select";
 
@@ -225,17 +227,24 @@ pub fn render(width: f32, window: &mut Window) -> AnyElement {
             .render()
     };
     let is_ally = crate::screenshots::ally_xbox::is_rog_ally();
+    // Marelle in Windows' Xbox mode, between the Xbox button and the size
+    #[cfg(windows)]
+    let home_app = crate::services::home_app::supported().then_some(HOME_APP);
+    #[cfg(not(windows))]
+    let home_app: Option<&'static str> = None;
     // the size is told to the window through Windows
-    let after_ally = if cfg!(windows) {
+    let after_home = if cfg!(windows) {
         TEXT_SIZE
     } else {
         ENABLE_DIAGNOSTICS
     };
-    let before_size = if is_ally {
+    let after_ally = home_app.unwrap_or(after_home);
+    let before_home = if is_ally {
         ALLY_XBOX_BUTTON
     } else {
         OLED_THEME
     };
+    let before_size = home_app.unwrap_or(before_home);
     let after_oled = if is_ally {
         ALLY_XBOX_BUTTON
     } else {
@@ -312,6 +321,22 @@ pub fn render(width: f32, window: &mut Window) -> AnyElement {
             after_ally,
             crate::screenshots::ally_xbox::PREF_ENABLED,
         ));
+    }
+    #[cfg(windows)]
+    if home_app.is_some() {
+        use crate::services::home_app;
+        input_items.push(
+            Checkbox::new(HOME_APP, home_app::enabled())
+                .label(home_app::title())
+                .block(true)
+                .navigation_overrides(
+                    FocusOverrides::new()
+                        .with(FocusDirection::Up, item(before_home))
+                        .with(FocusDirection::Down, item(after_home)),
+                )
+                .on_change(|on, _, _| home_app::set(on))
+                .render(),
+        );
     }
     if cfg!(windows) {
         let size = prefs
