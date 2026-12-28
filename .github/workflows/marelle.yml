@@ -1,6 +1,7 @@
-# Dev-OS fork: the quick checks of Marelle's own code, on every push to its
-# branches: its server, the format, and the tests of the crates that need
-# no window. build.yml makes the packages, on main.
+# Dev-OS fork: the checks of Marelle's own code, on every push to its
+# branches: its server, the format, the tests of the crates and of the app,
+# and clippy over the whole workspace. Upstream's build.yml is turned off on
+# this repository: the packages are made with tools/package/.
 name: Marelle
 
 on:
@@ -70,8 +71,43 @@ jobs:
         with:
           shared-key: marelle-tests
           cache-on-failure: true
-      - run: cargo test --locked -p hydra-recomp -p hydra-update -p hydra-core -p hydra-overlay-protocol --lib
-      # the app and its own server understand each other
+      - run: >-
+          cargo test --locked --lib --tests
+          -p hydra-recomp -p hydra-update -p hydra-core -p hydra-overlay-protocol
+          -p hydra-emulators -p hydra-launch -p hydra-cloud-save -p hydra-capture
+          -p hydra-clips -p hydra-home-app
+      # the app and its own server understand each other, also when the
+      # server is switched off for a while
       - run: npm ci --omit=dev --ignore-scripts
         working-directory: server
       - run: cargo test --locked -p hydra-core --test local_server -- --ignored
+      - run: cargo test --locked -p hydra-cloud-save --test server_away -- --ignored
+
+  app:
+    name: App (${{ matrix.check }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - check: tests
+            run: cargo test --locked -p hydra-gpui
+          - check: clippy
+            run: cargo clippy --locked --workspace --all-targets
+    runs-on: windows-2025
+    # the first run builds everything; the cache does the next ones
+    timeout-minutes: 120
+    env:
+      CARGO_INCREMENTAL: "0"
+      # small files: the cache and the runner's disk are counted
+      CARGO_PROFILE_DEV_DEBUG: "0"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+        with:
+          components: clippy
+      - uses: ./.github/actions/windows-deps
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          shared-key: marelle-app-${{ matrix.check }}
+          cache-on-failure: true
+      - run: ${{ matrix.run }}

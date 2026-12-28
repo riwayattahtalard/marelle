@@ -226,6 +226,11 @@ crates/hydra-launch/          launching games, process watching
 crates/hydra-downloads/, hydra-torrent/, hydra-archive/, hydra-cloud-save/,
 hydra-emulators/, hydra-epic/, hydra-capture/
   (hydra-torrent/bridge/ is the C++ libtorrent bridge)
+crates/hydra-recomp/          Marelle: the catalog of PC ports
+crates/hydra-clips/           Marelle: the last seconds of a game as a video
+crates/hydra-home-app/        Marelle: opened by Windows' Xbox mode
+                              (also the program `marelle-home`)
+server/                       Marelle: its own server (server/README.md)
 assets/                       the locales (shared with web/), Big Picture's
                               locales and sounds, emulation and cloud gift art
 web/                          Hydra in the browser (Vite + React; web/README.md)

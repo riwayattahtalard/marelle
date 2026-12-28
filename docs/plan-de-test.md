@@ -8,7 +8,7 @@ Préparé le 24 décembre 2026, pour la ROG Xbox Ally X. Tout ce qui demande le 
 - **P1** : doit marcher avant de publier la 5.0.8. **P2** : important. **P3** : confort, ou demande un compte ou du matériel en plus.
 - En cas de problème, notez l'heure : elle permet de retrouver l'erreur dans les journaux (**Réglages > Général > Affichage et diagnostic > Ouvrir le dossier des logs**).
 - Suivez l'ordre des parties : la partie 3 change de serveur, et les suivantes se font dessus.
-- **Prochains tests, sur la 5.0.15 : partie 15.** Elle vérifie les nouveautés depuis la 5.0.11.
+- **Prochains tests : parties 15 et 16.** La 16 vérifie les nouveautés de la version qui suit la 5.0.19.
 
 ---
 
@@ -37,9 +37,9 @@ Claude peut s'en charger. Ces commandes ne touchent pas à vos données.
 
 - [ ] **1.1 · Format (P1)** : `cargo fmt --all --check`
 - [ ] **1.2 · Analyse du code (P1)** : `cargo clippy --locked --workspace --all-targets`
-- [ ] **1.3 · Tests des crates (P1)** : `cargo test --locked -p hydra-recomp -p hydra-update -p hydra-core -p hydra-overlay-protocol --lib`
+- [ ] **1.3 · Tests des crates (P1)** : `cargo test --locked --workspace`. GitHub en refait l'essentiel à chaque envoi (workflow « Marelle »).
 - [ ] **1.4 · Serveur (P1)** : dans `server/`, `npm run check` puis `npm test`
-- [ ] **1.5 · L'app et le serveur se comprennent (P1)** : `cargo test --locked -p hydra-core --test local_server -- --ignored`
+- [ ] **1.5 · L'app et le serveur se comprennent (P1)** : `cargo test --locked -p hydra-core --test local_server -- --ignored`, puis `cargo test --locked -p hydra-cloud-save --test server_away -- --ignored`
   - Note :
 
 ## 2. Démarrage et apparence
@@ -528,6 +528,64 @@ Chaque test demande un compte ou un second appareil. Ne notez jamais un mot de p
   - Faire : éteindre le Pi et lancer le jeu. Sauvegarder, quitter, puis rallumer le Pi sans fermer Marelle.
   - Attendu : le jeu se lance en quelques secondes. Un message dit que le serveur ne répond pas et que les sauvegardes restent sur ce PC. Environ une minute après le retour du Pi, « Vos sauvegardes sont à jour » s'affiche.
   - Les deux modifiées : si un autre appareil a joué entre-temps, « Quelle sauvegarde garder ? » s'affiche, et rien n'est remplacé avant votre choix. Copier la sauvegarde avant cet essai.
+  - Note :
+
+## 16. Nouveautés après la 5.0.19
+
+À faire avec la version **installée**. Avant de commencer : mettre à jour le serveur du Pi (`server/README.md`, ligne « Mettre à jour » du tableau), sinon les tests 16.3 et 16.4 ne peuvent pas marcher. Dans **Réglages > Général > Mon serveur**, la version doit être 0.3.0.
+
+- [ ] **16.1 · Mise à jour signée (P1)**
+  - Faire : passer de la 5.0.19 à la nouvelle version, puis de celle-ci à la suivante quand elle existe.
+  - Attendu : les deux mises à jour s'installent. Seule la seconde vérifie la signature : la 5.0.19 ne sait pas encore le faire.
+  - Note :
+- [ ] **16.2 · Pi rallumé pendant que Marelle est ouverte (P1)**
+  - Faire : éteindre le Pi, ouvrir Marelle, attendre deux minutes, rallumer le Pi. Ne toucher à rien.
+  - Attendu : une à deux minutes après son retour, la bibliothèque, les jeux Steam et les badges sont à jour sans redémarrer Marelle.
+  - Note :
+- [ ] **16.3 · Marelle sur le téléphone (P2)**
+  - Faire : ouvrir l'adresse que donne **Réglages > Général > Mon serveur** sur le téléphone, se connecter, écrire une note et changer le statut d'un jeu.
+  - Attendu : bibliothèque, Bilan et copies s'affichent. La note et le statut arrivent dans l'app, et une note écrite dans l'app arrive sur le téléphone.
+  - Note :
+- [ ] **16.4 · Une note par jeu (P2)**
+  - Faire : menu d'un jeu > **Note**, dans les deux modes. Lancer ce jeu, ouvrir l'overlay.
+  - Attendu : la note est sur la page du jeu, et l'overlay la montre.
+  - Note :
+- [ ] **16.5 · Profil sur batterie (P1)**
+  - Faire : dans les performances d'un jeu, choisir d'autres valeurs sur batterie. Lancer le jeu branché, débrancher, attendre 10 secondes, rebrancher, quitter.
+  - Attendu : puissance, fréquence de l'écran et limite d'images changent à chaque fois. En quittant, tout revient comme avant. Après une vraie partie sur batterie, la page du jeu dit combien de temps il tient.
+  - Note :
+- [ ] **16.6 · Taille des textes en Big Picture (P2)**
+  - Faire : **Réglages > Big Picture > Taille des textes et des jaquettes**, essayer « Plus grande » puis « Très grande », parcourir quelques pages, revenir à « Normale ».
+  - Attendu : rien n'est coupé, le doigt et la manette visent juste. « Normale » est exactement comme avant.
+  - Note :
+- [ ] **16.7 · Que jouer ce soir ? (P2)**
+  - Faire : depuis « À finir » sur l'accueil, dans les deux modes. Changer le temps disponible, demander trois autres jeux, en lancer un.
+  - Attendu : seulement des jeux installés, et une raison qui a du sens pour chacun.
+  - Note :
+- [ ] **16.8 · Actualités d'un jeu (P3)**
+  - Faire : menu d'un jeu Steam, puis d'un portage > **Actualités**.
+  - Attendu : les annonces de Steam en français quand elles existent, ou les notes de version du portage.
+  - Note :
+- [ ] **16.9 · Jeux Xbox, Ubisoft, EA et Battle.net (P2)** — jamais essayé avec un vrai jeu de ces magasins
+  - Faire : **Réglages > Intégrations**, activer les jeux des autres magasins. Lancer un jeu Xbox ou Game Pass, jouer 5 minutes, quitter.
+  - Attendu : les jeux installés arrivent dans la bibliothèque avec leur catégorie, le jeu se lance par son magasin, le temps est compté. Désactiver les retire de la bibliothèque sans rien désinstaller.
+  - Note :
+- [ ] **16.10 · Extrait vidéo dans un vrai jeu (P1)** — essayé seulement avec un faux jeu
+  - Faire : **Réglages > Captures d'écran > Extraits vidéo**, activer. Jouer deux minutes, puis Alt+G. Recommencer avec l'action donnée à M1 ou M2.
+  - Attendu : un message, et un fichier dans `Vidéos\Marelle\<jeu>` avec l'image et le son des dernières secondes. Le jeu ne ralentit pas.
+  - Note :
+- [ ] **16.11 · Extrait vidéo, cas difficiles (P2)**
+  - Faire : un jeu en plein écran exclusif, un jeu en HDR, un casque branché pendant la partie.
+  - Attendu : l'image n'est ni noire ni délavée, et le son continue après le casque. Noter ce qui se passe : l'HDR est le plus incertain.
+  - Note :
+- [ ] **16.12 · Marelle dans le mode Xbox (P1)** — jamais essayé pour de vrai
+  - Faire : **Réglages > Général > Mode Xbox**, activer et accepter la demande de Windows. Ouvrir le mode Xbox (**Win + F11**, ou la vue des tâches). Ensuite, redémarrer la console si Windows y démarre dans ce mode.
+  - Attendu : un fond prune, puis Marelle en Big Picture. **Paramètres > Jeux > Expérience plein écran** montre Marelle comme application d'accueil. Dans **Paramètres > Système > Avancé** (ou « Espace développeurs »), le mode développeur est comme avant.
+  - Puis : désactiver le réglage. Le mode Xbox ouvre de nouveau l'application Xbox.
+  - Note :
+- [ ] **16.13 · Processeur au repos (P3)**
+  - Faire : laisser Marelle réduite dix minutes, regarder le Gestionnaire des tâches.
+  - Attendu : presque 0 % du processeur.
   - Note :
 
 ---
