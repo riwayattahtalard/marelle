@@ -8,7 +8,7 @@ Préparé le 24 décembre 2026, pour la ROG Xbox Ally X. Tout ce qui demande le 
 - **P1** : doit marcher avant de publier la 5.0.8. **P2** : important. **P3** : confort, ou demande un compte ou du matériel en plus.
 - En cas de problème, notez l'heure : elle permet de retrouver l'erreur dans les journaux (**Réglages > Général > Affichage et diagnostic > Ouvrir le dossier des logs**).
 - Suivez l'ordre des parties : la partie 3 change de serveur, et les suivantes se font dessus.
-- **Prochains tests : parties 15 et 16.** La 16 vérifie les nouveautés de la version qui suit la 5.0.19.
+- **Prochains tests : parties 15 et 16.** La 16 vérifie les nouveautés de la 5.0.20.
 
 ---
 
@@ -530,12 +530,12 @@ Chaque test demande un compte ou un second appareil. Ne notez jamais un mot de p
   - Les deux modifiées : si un autre appareil a joué entre-temps, « Quelle sauvegarde garder ? » s'affiche, et rien n'est remplacé avant votre choix. Copier la sauvegarde avant cet essai.
   - Note :
 
-## 16. Nouveautés après la 5.0.19
+## 16. Nouveautés de la 5.0.20
 
-À faire avec la version **installée**. Avant de commencer : mettre à jour le serveur du Pi (`server/README.md`, ligne « Mettre à jour » du tableau), sinon les tests 16.3 et 16.4 ne peuvent pas marcher. Dans **Réglages > Général > Mon serveur**, la version doit être 0.3.0.
+À faire avec la version **installée**. Les tests 16.3 et 16.4 demandent la version 0.3.0 du serveur : le Pi l'a depuis le 28 décembre.
 
 - [ ] **16.1 · Mise à jour signée (P1)**
-  - Faire : passer de la 5.0.19 à la nouvelle version, puis de celle-ci à la suivante quand elle existe.
+  - Faire : passer de la 5.0.19 à la 5.0.20, puis de la 5.0.20 à la suivante quand elle existe.
   - Attendu : les deux mises à jour s'installent. Seule la seconde vérifie la signature : la 5.0.19 ne sait pas encore le faire.
   - Note :
 - [ ] **16.2 · Pi rallumé pendant que Marelle est ouverte (P1)**
