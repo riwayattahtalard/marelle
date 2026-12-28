@@ -64,6 +64,9 @@ jobs:
       - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
       # hydra-core reads AVIF pictures through dav1d
       - uses: ./.github/actions/windows-deps
+      # the programs of the tests load FFmpeg when they start
+      - run: Join-Path $env:VCPKG_ROOT "installed\x64-windows\bin" >> $env:GITHUB_PATH
+        shell: pwsh
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22.24.0
@@ -106,6 +109,9 @@ jobs:
         with:
           components: clippy
       - uses: ./.github/actions/windows-deps
+      # the programs of the tests load FFmpeg when they start
+      - run: Join-Path $env:VCPKG_ROOT "installed\x64-windows\bin" >> $env:GITHUB_PATH
+        shell: pwsh
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           shared-key: marelle-app-${{ matrix.check }}
