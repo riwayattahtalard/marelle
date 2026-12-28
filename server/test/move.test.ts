@@ -4,7 +4,7 @@ import { base, call, db, form, ok, readAuth, type Account } from "./setup.ts";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
-import { mkdtempSync } from "node:fs";
+import { mkdtempSync, readFileSync } from "node:fs";
 import { request } from "node:http";
 import { createServer, type AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
@@ -17,6 +17,7 @@ await new Promise((done) => probe.once("listening", done));
 const { port } = probe.address() as AddressInfo;
 await new Promise((done) => probe.close(done));
 
+const VERSION = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")).version;
 const pc = `http://127.0.0.1:${port}`;
 const run = [`--disable-warning=ExperimentalWarning`];
 const env = {
@@ -47,7 +48,7 @@ const move = (code: string, address = base) => {
 let auth: { accessToken: string; refreshToken: string };
 
 test("on this PC, an account needs no invitation", async () => {
-  assert.deepEqual(await (await fetch(`${pc}/`)).json(), { name: "marelle-server", version: "0.2.0", id: "abc123", empty: true });
+  assert.deepEqual(await (await fetch(`${pc}/`)).json(), { name: "marelle-server", version: VERSION, id: "abc123", empty: true });
   const page = await (await fetch(`${pc}/account?lng=fr`)).text();
   assert.match(page, /Créer un compte/);
   assert.doesNotMatch(page, /name="invite"/);

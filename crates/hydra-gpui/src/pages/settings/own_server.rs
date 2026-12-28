@@ -29,6 +29,8 @@ pub struct Form {
     /// The servers of the network; asked when the section first shows
     nearby: Option<Vec<Nearby>>,
     looking: bool,
+    /// The version of the server elsewhere; asked once
+    version: Option<Option<String>>,
 }
 
 fn save_failed(cx: &mut gpui::App) {
@@ -272,6 +274,27 @@ impl SettingsPage {
         false
     }
 
+    /// The version of the server elsewhere, once it is known.
+    fn server_version(&mut self, cx: &mut Context<Self>) -> Option<String> {
+        if let Some(version) = &self.own_server.version {
+            return version.clone();
+        }
+        self.own_server.version = Some(None);
+        let server = own_server::saved().filter(|server| !server.local)?;
+        let weak = cx.entity().downgrade();
+        ui_thread::spawn(
+            "own-server-version",
+            move || own_server::version(&hydra_store::http_client(), server),
+            move |version, cx| {
+                let _ = weak.update(cx, |page, cx| {
+                    page.own_server.version = Some(version);
+                    cx.notify();
+                });
+            },
+        );
+        None
+    }
+
     fn found(&mut self, found: Found, cx: &mut Context<Self>) {
         let from_here = own_server::saved().is_some_and(|server| server.local);
         if !(from_here && found.empty) {
@@ -503,6 +526,19 @@ impl SettingsPage {
             )
             .to_string(),
         };
+        let version = self.server_version(cx);
+        let phone = version
+            .as_ref()
+            .filter(|version| !own_server::is_behind(version))
+            .and_then(|_| own_server::phone_url());
+        let behind = version.filter(|version| own_server::is_behind(version)).map(|version| {
+            say(
+                "It runs version {old}, and this app comes with {new}: some of what is new needs it. To update it, copy the server folder to the Raspberry Pi again and run install.sh. Nothing is lost.",
+                "Il est en version {old}, et cette app va avec la {new} : une partie des nouveautés en a besoin. Pour le mettre à jour, recopiez le dossier server sur le Raspberry Pi et relancez install.sh. Rien n'est perdu.",
+            )
+            .replace("{old}", &version)
+            .replace("{new}", own_server::carried_version())
+        });
         let state = self.own_server_field(cx);
         let empty = state.read(cx).as_str().trim().is_empty();
         let (busy, moving) = (self.own_server.busy, self.own_server.moving);
@@ -517,6 +553,13 @@ impl SettingsPage {
                         .text_color(hex(theme::MUTED))
                         .child(SharedString::from(note)),
                 )
+                .when_some(behind, |d, behind| {
+                    d.child(
+                        div()
+                            .text_color(hex(theme::MUTED))
+                            .child(SharedString::from(behind)),
+                    )
+                })
                 .when(offer_this_pc, |d| {
                     d.child(
                         div().flex().child(
@@ -577,6 +620,33 @@ impl SettingsPage {
                         }),
                 )
                 .when_some(copies, |d, copies| d.child(copies))
+                .when_some(phone, |d, phone| {
+                    let text = say(
+                        "Marelle on your phone, with your account: library, notes, look back and copies. Its address: {address}",
+                        "Marelle sur votre téléphone, avec votre compte : bibliothèque, notes, bilan et copies. Son adresse : {address}",
+                    )
+                    .replace("{address}", &phone);
+                    d.child(
+                        div()
+                            .flex()
+                            .items_center()
+                            .gap(px(12.))
+                            .child(
+                                button("own-server-phone", ButtonTheme::Outline)
+                                    .label(say("Open the phone page", "Ouvrir la page téléphone"))
+                                    .on_click(move |_, _, _| {
+                                        crate::services::checkout::open_external(&phone)
+                                    }),
+                            )
+                            .child(
+                                div()
+                                    .flex_1()
+                                    .min_w_0()
+                                    .text_color(hex(theme::MUTED))
+                                    .child(SharedString::from(text)),
+                            ),
+                    )
+                })
                 .when_some(inbox(), |d, inbox| {
                     d.child(
                         div()

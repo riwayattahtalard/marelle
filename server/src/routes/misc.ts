@@ -1,7 +1,7 @@
 // What the app also asks a server for: which features it has, its notes to
 // users, the rules that find saves, and honest empty answers.
 
-import { createReadStream } from "node:fs";
+import { createReadStream, readFileSync } from "node:fs";
 import { stat } from "node:fs/promises";
 import { pipeline } from "node:stream/promises";
 import { createGzip } from "node:zlib";
@@ -15,8 +15,10 @@ import { isEmpty } from "./move.ts";
 import { ApiError, HANDLED, rateLimit, route, type Ctx } from "../http.ts";
 import { longId, nowIso } from "../util.ts";
 
+/** The app compares it with the server it carries itself: raise it with each change of the server. */
+const VERSION: string = JSON.parse(readFileSync(new URL("../../package.json", import.meta.url), "utf8")).version;
 /** The app checks this before it uses a server, and keeps its local data per `id`. An `empty` one can take in another's accounts. */
-route("GET", "/", () => ({ name: "marelle-server", version: "0.2.0", id: db.get("SELECT value FROM meta WHERE key = 'server-id'")!.value, empty: isEmpty() }));
+route("GET", "/", () => ({ name: "marelle-server", version: VERSION, id: db.get("SELECT value FROM meta WHERE key = 'server-id'")!.value, empty: isEmpty() }));
 route("GET", "/health", () => ({
   ok: db.get("SELECT 1 AS ok")!.ok === 1,
   steamGames: catalogue.get("SELECT COUNT(*) AS n FROM games WHERE shop = 'steam'")!.n,

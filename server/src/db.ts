@@ -404,6 +404,14 @@ CREATE TABLE IF NOT EXISTS support_messages (
   created_at INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS support_messages_thread ON support_messages(thread_id, id);
+CREATE TABLE IF NOT EXISTS notes (
+  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  shop TEXT NOT NULL,
+  object_id TEXT NOT NULL,
+  text TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  PRIMARY KEY (user_id, shop, object_id)
+) WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS feedback (
   id TEXT PRIMARY KEY,
   user_id TEXT,

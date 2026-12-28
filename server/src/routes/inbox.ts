@@ -8,11 +8,12 @@ import { ApiError, HANDLED, rateLimit, route, type Ctx } from "../http.ts";
 import { escape, localeOf, page, redirect } from "../page.ts";
 import { findUser } from "../people.ts";
 import {
-  addMessage, ensureThread, isAdmin, isTyping, makeToken, openToken, setStatus, TEAM, TEMPLATE, teamHere, tellRoom, USER, type StoredFile,
+  addMessage, ensureThread, isAdmin, isTyping, setStatus, TEAM, TEMPLATE, teamHere, tellRoom, USER, type StoredFile,
 } from "../support.ts";
 import { parseJson } from "../util.ts";
 import { readForm, storeFormFiles } from "../upload.ts";
 import { reported } from "../reported.ts";
+import { webSession } from "../web-session.ts";
 import { plainText } from "./html.ts";
 
 const TEXTS = {
@@ -62,24 +63,7 @@ const box=document.querySelector("textarea");let told=0;
 if(box){scrollTo(0,document.body.scrollHeight);box.addEventListener("input",()=>{if(Date.now()-told>4000){told=Date.now();fetch(location.pathname+"/typing",{method:"POST"}).catch(()=>{})}});
 box.addEventListener("keydown",e=>{if(e.key==="Enter"&&(e.ctrlKey||e.metaKey))box.form.requestSubmit()})}`;
 
-const COOKIE = "marelle_inbox";
-const DAYS = 30;
-const cookie = (ctx: Ctx, value: string, age: number) =>
-  ctx.res.setHeader("Set-Cookie", `${COOKIE}=${value}; Path=/inbox; HttpOnly; SameSite=Strict; Max-Age=${age}${ctx.base.startsWith("https:") ? "; Secure" : ""}`);
-function admin(ctx: Ctx): string | null {
-  const token = new RegExp(`(?:^|; )${COOKIE}=([^;]+)`).exec(String(ctx.req.headers.cookie ?? ""))?.[1] ?? "";
-  const userId = openToken("inbox", token);
-  return userId && isAdmin(userId) ? userId : null;
-}
-/** The admin behind a change made from the page itself. */
-function acting(ctx: Ctx): string {
-  const origin = String(ctx.req.headers.origin ?? "");
-  const host = URL.canParse(origin) ? new URL(origin).host : "";
-  if (host !== ctx.req.headers.host && host !== new URL(ctx.base).host) throw new ApiError(403, "inbox/bad-origin");
-  const userId = admin(ctx);
-  if (!userId) throw new ApiError(401, "inbox/signed-out");
-  return userId;
-}
+const { user: admin, acting, start, stop } = webSession("inbox", "/inbox", isAdmin);
 
 function signInPage(ctx: Ctx, error?: keyof Texts, status = 200) {
   const locale = localeOf(ctx);
@@ -99,11 +83,11 @@ route("POST", "/inbox/sign-in", async (ctx) => {
     return signInPage(ctx, error.status === 429 ? "tooMany" : "wrong", error.status);
   }
   if (!isAdmin(userId)) return signInPage(ctx, "notAdmin", 403);
-  cookie(ctx, makeToken("inbox", userId, DAYS), DAYS * 24 * 60 * 60);
+  start(ctx, userId);
   return redirect(ctx, "/inbox");
 });
 route("POST", "/inbox/sign-out", (ctx) => {
-  cookie(ctx, "", 0);
+  stop(ctx);
   return redirect(ctx, "/inbox");
 });
 

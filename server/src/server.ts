@@ -24,6 +24,8 @@ import "./routes/steam-link.ts";
 import "./routes/epic-link.ts";
 import "./routes/support.ts";
 import "./routes/inbox.ts";
+import "./routes/notes.ts";
+import "./routes/phone.ts";
 
 export function createServer() {
   const server = createHttpServer(identify);

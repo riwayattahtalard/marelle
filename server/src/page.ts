@@ -24,17 +24,21 @@ interface Options {
   /** An address the page goes to by itself (back to the app). */
   goTo?: string;
   style?: string;
+  /** What goes in the head as it is. */
+  head?: string;
+  /** Pictures from the shops' own sites. */
+  pictures?: boolean;
   script?: string;
 }
 
-export function page(ctx: Ctx, locale: string, title: string, body: string, { status = 200, goTo, style = "", script = "" }: Options = {}) {
+export function page(ctx: Ctx, locale: string, title: string, body: string, { status = 200, goTo, style = "", head = "", pictures = false, script = "" }: Options = {}) {
   const nonce = randomBytes(16).toString("base64");
   const code = goTo ? `location.href=${JSON.stringify(goTo).replace(/</g, "\\u003c")}` : script;
-  const html = `<!doctype html><html lang="${locale}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escape(title)} · Marelle</title><style nonce="${nonce}">${STYLE}${style}</style></head><body><main><div class="mark" aria-hidden="true"><i></i><i></i><i></i></div><h1>${escape(title)}</h1>${body}</main>${code ? `<script nonce="${nonce}">${code}</script>` : ""}</body></html>`;
+  const html = `<!doctype html><html lang="${locale}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escape(title)} · Marelle</title><style nonce="${nonce}">${STYLE}${style}</style>${head}</head><body><main><div class="mark" aria-hidden="true"><i></i><i></i><i></i></div><h1>${escape(title)}</h1>${body}</main>${code ? `<script nonce="${nonce}">${code}</script>` : ""}</body></html>`;
   ctx.res.writeHead(status, {
     "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "Referrer-Policy": "same-origin",
     "X-Frame-Options": "DENY", "X-Content-Type-Options": "nosniff",
-    "Content-Security-Policy": `default-src 'none'; style-src 'nonce-${nonce}'; script-src 'nonce-${nonce}'; img-src 'self'; media-src 'self'; connect-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'`,
+    "Content-Security-Policy": `default-src 'none'; style-src 'nonce-${nonce}'; script-src 'nonce-${nonce}'; img-src 'self'${pictures ? " https:" : ""}; manifest-src 'self'; media-src 'self'; connect-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'`,
   }).end(html);
   return HANDLED;
 }

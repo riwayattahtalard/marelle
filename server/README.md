@@ -82,6 +82,12 @@ avec, dans `/opt/marelle-server/.env`, `HOST=127.0.0.1`, `PUBLIC_URL=https://mar
 
 Pour fermer les inscriptions, videz `INVITE_CODE` dans `.env`.
 
+### Sur le téléphone
+
+L'adresse du serveur suivie de `/phone`, par exemple `http://192.168.1.20:3000/phone`, ouvre Marelle dans le navigateur du téléphone, avec le même compte : la bibliothèque, une note et un statut par jeu, le bilan, l'état des copies. L'app donne cette adresse dans **Réglages > Général > Mon serveur**. Dans le menu du navigateur, « Ajouter à l'écran d'accueil » en fait une icône.
+
+Hors de chez vous, cela marche avec Tailscale sur le téléphone, comme pour l'app.
+
 ### Support et signalements
 
 « Besoin d'aide ? » dans l'app ouvre une conversation avec vous. Les messages, les rapports de bug et les contenus signalés arrivent dans la **boîte de réception** : **Réglages > Général > Mon serveur**, ou l'adresse du serveur suivie de `/inbox`. Le premier compte créé y a accès.

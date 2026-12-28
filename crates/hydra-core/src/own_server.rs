@@ -207,6 +207,49 @@ pub fn check(client: &reqwest::blocking::Client, text: &str) -> Result<Found, Ch
     })
 }
 
+/// The version of the server that goes with this app (`server/` in this repo).
+pub fn carried_version() -> &'static str {
+    static VERSION: OnceLock<String> = OnceLock::new();
+    VERSION.get_or_init(|| {
+        serde_json::from_str::<Value>(include_str!("../../../server/package.json"))
+            .ok()
+            .and_then(|package| Some(package.get("version")?.as_str()?.to_string()))
+            .unwrap_or_default()
+    })
+}
+
+/// The version `server` runs. A Raspberry Pi is updated by hand, so it can be
+/// behind this app ([`is_behind`]).
+pub fn version(client: &reqwest::blocking::Client, server: &Server) -> Option<String> {
+    let answer: Value = client
+        .get(format!("{}/", server.address))
+        .timeout(std::time::Duration::from_secs(10))
+        .send()
+        .ok()?
+        .json()
+        .ok()?;
+    Some(answer.get("version")?.as_str()?.to_string())
+}
+
+/// Whether a server of that version is older than [`carried_version`].
+pub fn is_behind(version: &str) -> bool {
+    older(version, carried_version())
+}
+
+fn older(version: &str, than: &str) -> bool {
+    let parts = |text: &str| -> Option<Vec<u32>> {
+        text.split('.').map(|part| part.parse().ok()).collect()
+    };
+    matches!((parts(version), parts(than)), (Some(version), Some(than)) if version < than)
+}
+
+/// Marelle's page for a phone, on a server a phone can reach: not this PC's.
+pub fn phone_url() -> Option<String> {
+    saved()
+        .filter(|server| !server.local)
+        .map(|server| format!("{}/phone", server.address))
+}
+
 /// Where the save rules are when the API is the user's own server.
 pub fn save_rules_url() -> Option<String> {
     saved().map(|server| format!("{}/manifest.yaml", server.address))
@@ -319,6 +362,18 @@ mod tests {
         ] {
             assert_eq!(normalize(typed), None, "{typed}");
         }
+    }
+
+    #[test]
+    fn an_older_server_is_told_apart() {
+        assert!(older("0.2.0", "0.3.0"));
+        assert!(older("0.9.1", "0.10.0"));
+        assert!(!older("0.3.0", "0.3.0"));
+        assert!(!older("1.0.0", "0.3.0"));
+        assert!(!older("", "0.3.0"));
+        assert!(!older("0.3.0-beta", "0.3.0"));
+        assert!(is_behind("0.2.0"));
+        assert!(!is_behind(carried_version()));
     }
 
     #[test]

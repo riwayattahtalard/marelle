@@ -24,7 +24,7 @@ export const admins = () => db.all("SELECT u.* FROM admins a JOIN users u ON u.i
 
 const sign = (use: string, userId: string, expires: number) =>
   signature(use, userId, expires, findUser(userId)?.password ?? "");
-export type TokenUse = "support" | "support-room" | "inbox" | "steam-link";
+export type TokenUse = "support" | "support-room" | "inbox" | "phone" | "steam-link";
 export function makeToken(use: TokenUse, userId: string, days: number) {
   const expires = days ? Math.round(Date.now() + days * 24 * 60 * 60 * 1000) : 0;
   return `${userId}.${expires}.${sign(use, userId, expires)}`;
