@@ -284,7 +284,13 @@ mod tests {
 
     fn by_pid(list: Vec<ProcessInfo>) -> HashMap<u32, Details> {
         list.into_iter()
-            .map(|p| (p.pid, (p.parent_pid, p.name, p.exe)))
+            // Dev-OS fork: a protected process has no path, or an empty one
+            .map(|p| {
+                (
+                    p.pid,
+                    (p.parent_pid, p.name, p.exe.filter(|e| !e.is_empty())),
+                )
+            })
             .collect()
     }
 

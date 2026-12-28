@@ -75,7 +75,7 @@ jobs:
           shared-key: marelle-tests
           cache-on-failure: true
       - run: >-
-          cargo test --locked --lib --tests
+          cargo test --locked --no-fail-fast --lib --tests
           -p hydra-recomp -p hydra-update -p hydra-core -p hydra-overlay-protocol
           -p hydra-emulators -p hydra-launch -p hydra-cloud-save -p hydra-capture
           -p hydra-clips -p hydra-home-app
