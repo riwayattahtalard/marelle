@@ -13,6 +13,15 @@ pub const FEED: &str = "";
 
 pub const CHANNEL_FILE: &str = "marelle-windows.yml";
 
+/// Every `marelle-windows.yml` of that feed is signed with the other half of
+/// this key (tools/package/sign-update.mjs), which only the author has.
+pub const PUBLIC_KEY: &str = "SzV6B3k+GKJquFdqP3tTkeBOY1Zmb8kOalqxVv5mWmY=";
+
+/// The key to check `feed` with: `configured` first, ours for our releases.
+pub fn key(configured: Option<String>, feed: Option<&str>) -> Option<String> {
+    configured.or_else(|| (feed == Some(FEED)).then(|| PUBLIC_KEY.to_string()))
+}
+
 /// The feed to use: `configured` (the environment or `.env`) first; `off`
 /// turns the updates off.
 pub fn feed(configured: Option<String>) -> Option<String> {
@@ -33,6 +42,22 @@ mod tests {
         assert_eq!(feed(Some("off".into())), None);
         assert_eq!(feed(Some("http://a".into())).as_deref(), Some("http://a"));
         assert_eq!(feed(None).as_deref(), (!FEED.is_empty()).then_some(FEED));
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn our_releases_are_checked_with_our_key() {
+        assert_eq!(key(None, Some(FEED)).as_deref(), Some(PUBLIC_KEY));
+        assert_eq!(key(Some("a".into()), Some(FEED)).as_deref(), Some("a"));
+        assert_eq!(key(None, Some("http://a")), None);
+        assert_eq!(key(None, None), None);
+        let ours = crate::verify::public_key(PUBLIC_KEY).unwrap().unwrap();
+        assert!(crate::verify::check_signature(b"version: 9", "AAAA", &ours).is_err());
+        // made once by sign-update.mjs
+        let signed = include_bytes!("../tests/signed.yml");
+        let signature = include_str!("../tests/signed.yml.sig");
+        crate::verify::check_signature(signed, signature, &ours).unwrap();
+        assert!(crate::verify::check_signature(b"other", signature, &ours).is_err());
     }
 
     #[cfg(windows)]

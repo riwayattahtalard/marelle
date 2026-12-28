@@ -1,6 +1,8 @@
 # Dev-OS fork: marelle-windows.yml, the file Marelle reads to find its
 # updates (crates/hydra-update/src/ours.rs), for the zip of a release. It
-# goes on the GitHub release beside the zip, under the tag neo-v<version>.
+# goes on the GitHub release beside the zip, under the tag neo-v<version>,
+# with its signature (marelle-windows.yml.sig, sign-update.mjs): installed
+# copies refuse it without.
 #   powershell -File tools/package/update-info.ps1 -Zip <zip> [-Version <version>]
 param([Parameter(Mandatory)][string]$Zip, [string]$Version = "")
 $ErrorActionPreference = "Stop"
@@ -15,4 +17,6 @@ $url = "https://github.com/riwayattahtalard/marelle/releases/download/neo-v$Vers
 $lines = "version: $Version", "files:", "  - url: $url", "    sha512: $hash", "    size: $($file.Length)", "releaseDate: '$([DateTime]::UtcNow.ToString("yyyy-MM-ddTHH:mm:ssZ"))'"
 $out = Join-Path $file.DirectoryName "marelle-windows.yml"
 [IO.File]::WriteAllText($out, ($lines -join "`n") + "`n", [Text.UTF8Encoding]::new($false))
-Get-Item $out
+& node (Join-Path $PSScriptRoot "sign-update.mjs") sign $out | Out-Null
+if ($LASTEXITCODE -ne 0) { Remove-Item -LiteralPath $out; throw "marelle-windows.yml could not be signed" }
+Get-Item $out, "$out.sig"

@@ -68,6 +68,7 @@ impl Config {
             "HYDRA_UPDATE_PUBLIC_KEY",
             env!("HYDRA_BUILD_HYDRA_UPDATE_PUBLIC_KEY"),
         );
+        let key = ours::key(key, feed_url.as_deref()); // Dev-OS fork
         let releases_url = configured(
             "HYDRA_UPDATE_RELEASES_URL",
             env!("HYDRA_BUILD_HYDRA_UPDATE_RELEASES_URL"),
