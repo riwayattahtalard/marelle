@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path android:fillColor="#FFFFFFFF" android:fillType="evenOdd" android:pathData="M4,3 H10 a1,1 0,0 1,1 1 V10 a1,1 0,0 1,-1 1 H4 a1,1 0,0 1,-1 -1 V4 a1,1 0,0 1,1 -1Z M14,3 H20 a1,1 0,0 1,1 1 V10 a1,1 0,0 1,-1 1 H14 a1,1 0,0 1,-1 -1 V4 a1,1 0,0 1,1 -1Z M4,13 H10 a1,1 0,0 1,1 1 V20 a1,1 0,0 1,-1 1 H4 a1,1 0,0 1,-1 -1 V14 a1,1 0,0 1,1 -1Z M14,13 H20 a1,1 0,0 1,1 1 V20 a1,1 0,0 1,-1 1 H14 a1,1 0,0 1,-1 -1 V14 a1,1 0,0 1,1 -1Z" />
+</vector>

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tab_home">Accueil</string>
+    <string name="tab_library">Bibliothèque</string>
+    <string name="tab_catalogue">Catalogue</string>
+    <string name="tab_friends">Amis</string>
+    <string name="tab_pc">Mon PC</string>
+    <string name="empty_home">Vos derniers jeux seront ici, prêts à être repris.</string>
+    <string name="empty_library">Vos jeux, vos notes et votre temps de jeu seront ici.</string>
+    <string name="empty_catalogue">Vous chercherez vos prochains jeux ici.</string>
+    <string name="empty_friends">Vos amis et vos messages seront ici.</string>
+    <string name="empty_pc">Vous lancerez les jeux de votre PC d\'ici.</string>
+</resources>

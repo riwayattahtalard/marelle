@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name" translatable="false">Marelle</string>
+    <string name="tab_home">Home</string>
+    <string name="tab_library">Library</string>
+    <string name="tab_catalogue">Catalogue</string>
+    <string name="tab_friends">Friends</string>
+    <string name="tab_pc">My PC</string>
+    <string name="empty_home">Your last games will be here, ready to pick up again.</string>
+    <string name="empty_library">Your games, your notes and your play time will be here.</string>
+    <string name="empty_catalogue">You will look for your next games here.</string>
+    <string name="empty_friends">Your friends and your messages will be here.</string>
+    <string name="empty_pc">You will start your PC\'s games from here.</string>
+</resources>

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="ground">#1B1120</color>
+    <color name="citron">#E8F15B</color>
+
+    <!-- What shows before the first drawing: no white flash -->
+    <style name="Theme.Marelle" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/ground</item>
+    </style>
+</resources>
