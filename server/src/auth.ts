@@ -114,6 +114,8 @@ export function refreshSession(refreshToken: string) {
   return { accessToken: signToken(session.user_id, ACCESS_SECONDS, "access"), expiresIn: ACCESS_SECONDS };
 }
 
+export const endSession = (refreshToken: string) => db.run("DELETE FROM sessions WHERE token_hash = ?", sha256(refreshToken));
+
 export function validatePassword(password: unknown): string {
   if (typeof password !== "string" || password.length < 8 || password.length > 200) {
     throw new ApiError(400, "auth/weak-password");

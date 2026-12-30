@@ -3,6 +3,7 @@ import java.util.Properties
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.compose.compiler)
+    alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.roborazzi)
 }
 
@@ -59,6 +60,8 @@ android {
         }
     }
 
+    buildFeatures.buildConfig = true
+
     androidResources {
         generateLocaleConfig = true
         localeFilters += listOf("en", "fr")
@@ -70,12 +73,27 @@ android {
         disable += setOf("GradleDependency", "NewerVersionAvailable", "AndroidGradlePluginVersion", "OldTargetApi")
     }
 
-    testOptions.unitTests.isIncludeAndroidResources = true
+    testOptions.unitTests {
+        isIncludeAndroidResources = true
+        all {
+            it.maxParallelForks = 3
+            // The tests start a real server, with an empty data folder
+            it.inputs.dir(rootDir.resolve("../server/src"))
+            it.systemProperty("marelle.server", projectDir.resolve("src/test/server/server.ts").path)
+        }
+    }
 }
 
 dependencies {
     implementation(project(":design"))
     implementation(libs.activity.compose)
+    implementation(libs.coil.compose)
+    implementation(libs.coil.network)
+    implementation(libs.coroutines.android)
+    implementation(libs.lifecycle.compose)
+    implementation(libs.okhttp)
+    implementation(libs.serialization.json)
+    implementation(libs.work)
 
     testImplementation(platform(libs.compose.bom))
     testImplementation(libs.junit)
@@ -83,6 +101,7 @@ dependencies {
     testImplementation(libs.roborazzi)
     testImplementation(libs.roborazzi.compose)
     testImplementation(libs.compose.ui.test.junit4)
+    testImplementation(libs.work.testing)
     debugImplementation(platform(libs.compose.bom))
     debugImplementation(libs.compose.ui.test.manifest)
 }

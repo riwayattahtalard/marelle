@@ -2,7 +2,7 @@
 // token routes.
 
 import {
-  ACCESS_SECONDS, readToken, refreshSession, requireUser, safeEqual, setPassword, signIn, signToken, signUp, startSession, validateEmail,
+  ACCESS_SECONDS, endSession, readToken, refreshSession, requireUser, safeEqual, setPassword, signIn, signToken, signUp, startSession, validateEmail,
 } from "../auth.ts";
 import { config } from "../config.ts";
 import { db } from "../db.ts";
@@ -86,16 +86,19 @@ const codeOf = (error: unknown): [string, number] => {
   throw error;
 };
 
+function trySignIn(ctx: Ctx, login: string, password: string) {
+  rateLimit(`signin:${ctx.ip}`, 10, 5 * 60_000);
+  rateLimit(`signin-user:${login.trim().toLowerCase().slice(0, 200)}`, 20, 15 * 60_000);
+  return signIn(login, password);
+}
+
 // The first time on this PC there is no account to sign in to
 route("GET", "/account", (ctx) => form(ctx, config.local && isEmpty() ? "signup" : "signin", new URLSearchParams()));
 route("GET", "/account/sign-up", (ctx) => form(ctx, "signup", new URLSearchParams()));
 route("POST", "/account", async (ctx) => {
   const given = await values(ctx);
   try {
-    const login = given.get("login") ?? "";
-    rateLimit(`signin:${ctx.ip}`, 10, 5 * 60_000);
-    rateLimit(`signin-user:${login.trim().toLowerCase().slice(0, 200)}`, 20, 15 * 60_000);
-    return signedIn(ctx, await signIn(login, given.get("password") ?? ""));
+    return signedIn(ctx, await trySignIn(ctx, given.get("login") ?? "", given.get("password") ?? ""));
   } catch (error) {
     const [code, status] = codeOf(error);
     return form(ctx, "signin", given, code, status);
@@ -161,6 +164,18 @@ const noTwoFactor = (ctx: Ctx) => {
 route("GET", "/account/two-factor", noTwoFactor);
 route("GET", "/account/two-factor/setup", noTwoFactor);
 
+// A phone signs in from the app itself: another app could claim the link the
+// page ends on, and read the session in it
+route("POST", "/auth/sign-in", async (ctx) => {
+  const { login, password } = await ctx.json();
+  if (typeof login !== "string" || typeof password !== "string") throw new ApiError(400, "request/bad-body");
+  return startSession(await trySignIn(ctx, login, password));
+});
+/** Ends one device's session. An unknown one is ended already. */
+route("POST", "/auth/sign-out", async (ctx) => {
+  endSession(str((await ctx.json()).refreshToken, "auth/invalid-refresh-token", 200));
+  return {};
+});
 route("POST", "/auth/refresh", async (ctx) => {
   rateLimit(`refresh:${ctx.ip}`, 60, 60_000);
   return refreshSession(str((await ctx.json()).refreshToken, "auth/invalid-refresh-token", 200));

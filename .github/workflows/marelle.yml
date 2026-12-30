@@ -133,5 +133,11 @@ jobs:
           java-version: 21
       # also checks that the wrapper is Gradle's own
       - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+      # the tests start a real server
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22.24.0
+      - run: npm ci --omit=dev --ignore-scripts
+        working-directory: server
       # the release is left unsigned here: the key is on the owner's PC only
       - run: ./gradlew testDebugUnitTest lintDebug assembleRelease --continue

@@ -24,7 +24,7 @@ Un téléphone qui sert à quatre choses :
 | Langage | Kotlin, Jetpack Compose | Accès direct aux APK, émulateurs, widgets et fichiers |
 | Emplacement | `android/` dans ce dépôt | Une route et l'écran qui s'en sert changent ensemble |
 | Android | 9 minimum (API 28) | À revoir selon les appareils visés |
-| Base locale | Room (SQLite) | Hors ligne et recherche |
+| Base locale | SQLite d'Android, sans Room : cinq petites tables | Hors ligne et recherche |
 | Réseau | OkHttp, WebSocket compris | Une seule bibliothèque pour l'API et le temps réel |
 | Tâches de fond | WorkManager | Survit au redémarrage du téléphone |
 | Images | Coil | Cache sur disque |
@@ -329,6 +329,8 @@ Le serveur visé est un **Raspberry Pi 3 avec 1 Go de mémoire** : S5 reste en m
 | **4. Ports Android** | J, M3, S6 | Un port installé, joué puis mis à jour, avec son temps visible sur le PC |
 | **5. Émulation** | K, L2-L7 | Une partie PPSSPP commencée sur PC continue sur le téléphone, puis revient |
 | **6. Finitions** | A5, A7, A9, C5, D11, D12, M1-M6, M8, plan de test | Installation et mise à jour réussies depuis GitHub |
+
+L'étape 1 est écrite et essayée contre un vrai serveur, mais pas encore sur un téléphone. Elle demande un serveur en version 0.4.0 (`POST /auth/sign-in` et `/auth/sign-out`) ; créer un compte depuis le téléphone (A5) viendra à l'étape 6.
 
 L'étape 1 donne déjà une app utile. Chaque étape finit par une version à essayer.
 

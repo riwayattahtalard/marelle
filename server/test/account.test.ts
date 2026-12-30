@@ -40,6 +40,19 @@ test("tokens: refresh works, forged and wrong-use ones don't", async () => {
   assert.equal((await call({ ...bob, token: live.token }, "GET", "/profile/me")).status, 401);
 });
 
+test("a phone signs in without a page, and ends its own session only", async () => {
+  const erin = await account("erin");
+  const session = await ok(null, "POST", "/auth/sign-in", { login: " Erin ", password: "correct horse" });
+  assert.equal((await ok({ ...erin, token: session.accessToken }, "GET", "/profile/me")).username, "erin");
+  assert.equal((await call(null, "POST", "/auth/sign-in", { login: "erin", password: "wrong one" })).status, 401);
+  assert.equal((await call(null, "POST", "/auth/sign-in", { login: "erin", password: { a: 1 } })).status, 400);
+
+  await ok(null, "POST", "/auth/sign-out", { refreshToken: session.refreshToken });
+  await ok(null, "POST", "/auth/sign-out", { refreshToken: session.refreshToken });
+  assert.equal((await call(null, "POST", "/auth/refresh", { refreshToken: session.refreshToken })).status, 401);
+  await ok(null, "POST", "/auth/refresh", { refreshToken: erin.refresh });
+});
+
 test("a new password needs the current one and signs devices out", async () => {
   const carol = await account("carol");
   assert.equal((await form("/update-password", { token: carol.token, password: "wrong one", newPassword: "another horse" })).status, 401);
@@ -61,6 +74,8 @@ test("too many wrong passwords are slowed down", async () => {
   const codes = [];
   for (let i = 0; i < 14; i++) codes.push((await form("", { login: "nobody", password: "wrong one" })).status);
   assert.ok(codes.includes(429));
+  // the two ways in share the limit
+  assert.equal((await call(null, "POST", "/auth/sign-in", { login: "nobody", password: "wrong one" })).status, 429);
 });
 
 test("profile images are uploaded, limited to their size, and replaced", async () => {

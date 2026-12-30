@@ -88,6 +88,8 @@ L'adresse du serveur suivie de `/phone`, par exemple `http://192.168.1.20:3000/p
 
 Hors de chez vous, cela marche avec Tailscale sur le téléphone, comme pour l'app.
 
+L'app Android (`android/`, en préparation) demande un serveur en version 0.4.0 ou plus récente.
+
 ### Support et signalements
 
 « Besoin d'aide ? » dans l'app ouvre une conversation avec vous. Les messages, les rapports de bug et les contenus signalés arrivent dans la **boîte de réception** : **Réglages > Général > Mon serveur**, ou l'adresse du serveur suivie de `/inbox`. Le premier compte créé y a accès.

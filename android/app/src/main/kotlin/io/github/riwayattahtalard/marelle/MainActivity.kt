@@ -14,6 +14,6 @@ class MainActivity : ComponentActivity() {
         // Light signs on the dark ground, whatever the phone's own theme
         val bars = SystemBarStyle.dark(Color.TRANSPARENT)
         enableEdgeToEdge(bars, bars)
-        setContent { MarelleTheme { Shell() } }
+        setContent { MarelleTheme { Root(application as Marelle) } }
     }
 }
