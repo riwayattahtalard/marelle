@@ -115,7 +115,7 @@ setInterval(() => {
 export function rateLimit(key: string, max: number, windowMs: number) {
   const now = Date.now();
   const bucket = buckets.get(key) ?? { left: max, at: now, full: windowMs };
-  bucket.left = Math.min(max, bucket.left + ((now - bucket.at) / windowMs) * max);
+  bucket.left = Math.min(max, bucket.left + (Math.max(0, now - bucket.at) / windowMs) * max);
   bucket.at = now;
   buckets.set(key, bucket);
   if (bucket.left < 1) throw new ApiError(429, "request/rate-limited");

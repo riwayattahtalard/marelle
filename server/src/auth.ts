@@ -58,23 +58,32 @@ export function open(sealed: string): string | null {
 
 const HEADER = Buffer.from(JSON.stringify({ alg: "HS256", typ: "JWT" })).toString("base64url");
 
-export function signToken(userId: string, seconds: number, use: "access" | "realtime") {
+/** `device`: which one it was given to, once the session has said so. */
+export function signToken(userId: string, seconds: number, use: "access" | "realtime", device?: string | null) {
   const now = Math.floor(Date.now() / 1000);
-  const payload = Buffer.from(JSON.stringify({ userId, use, iat: now, exp: now + seconds })).toString("base64url");
+  const payload = Buffer.from(JSON.stringify({ userId, use, iat: now, exp: now + seconds, ...(device ? { device } : {}) })).toString("base64url");
   return `${HEADER}.${payload}.${hmac(`jwt|${HEADER}.${payload}`)}`;
 }
 
 /** The token's user, or null. `lateSeconds` accepts one that expired a little ago. */
-export function readToken(token: string, use: "access" | "realtime", lateSeconds = 0): string | null {
+export const readToken = (token: string, use: "access" | "realtime", lateSeconds = 0): string | null => readClaims(token, use, lateSeconds)?.userId ?? null;
+
+export function readClaims(token: string, use: "access" | "realtime", lateSeconds = 0): { userId: string; device: string | null } | null {
   const [header, payload, sign] = token.split(".");
   if (!header || !payload || !sign || !safeEqual(sign, hmac(`jwt|${header}.${payload}`))) return null;
   const claims = parseJson<Row>(Buffer.from(payload, "base64url").toString("utf8"), {});
   if (claims.use !== use || typeof claims.userId !== "string") return null;
   if (!(claims.exp + lateSeconds > Date.now() / 1000)) return null;
-  return db.get("SELECT 1 FROM users WHERE id = ?", claims.userId) ? claims.userId : null;
+  if (!db.get("SELECT 1 FROM users WHERE id = ?", claims.userId)) return null;
+  const device = typeof claims.device === "string" ? claims.device : null;
+  // Taken away: out at once, not when the token ends
+  if (device && !db.get("SELECT 1 FROM devices WHERE id = ?", device)) return null;
+  return { userId: claims.userId, device };
 }
 
 const bearer = (req: IncomingMessage) => /^Bearer (.+)$/.exec(String(req.headers.authorization ?? ""))?.[1] ?? "";
+/** The device that asks, when it said which one it is. */
+export const deviceOf = (req: IncomingMessage) => readClaims(bearer(req), "access")?.device ?? null;
 export const identify = (req: IncomingMessage) => readToken(bearer(req), "access");
 /** The app doesn't refresh its token for calls it makes signed out too. */
 export const identifyLate = (req: IncomingMessage) => readToken(bearer(req), "access", 90 * 24 * 60 * 60);
@@ -111,7 +120,9 @@ export function refreshSession(refreshToken: string) {
   const session = db.get("SELECT * FROM sessions WHERE token_hash = ? AND used_at > ?", hash, Date.now() - SESSION_MS);
   if (!session) throw new ApiError(401, "auth/invalid-refresh-token");
   db.run("UPDATE sessions SET used_at = ? WHERE token_hash = ?", Date.now(), hash);
-  return { accessToken: signToken(session.user_id, ACCESS_SECONDS, "access"), expiresIn: ACCESS_SECONDS };
+  const device = db.get("SELECT id FROM devices WHERE token_hash = ?", hash);
+  if (device) db.run("UPDATE devices SET seen_at = ? WHERE id = ?", Date.now(), device.id);
+  return { accessToken: signToken(session.user_id, ACCESS_SECONDS, "access", device?.id), expiresIn: ACCESS_SECONDS };
 }
 
 export const endSession = (refreshToken: string) => db.run("DELETE FROM sessions WHERE token_hash = ?", sha256(refreshToken));

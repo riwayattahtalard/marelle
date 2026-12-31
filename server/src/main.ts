@@ -5,6 +5,7 @@ import { config } from "./config.ts";
 import { catalogue, db } from "./db.ts";
 import { answerDiscovery, canBeFound } from "./discovery.ts";
 import { createServer } from "./server.ts";
+import { startPrices } from "./wishlist.ts";
 import { log, logError } from "./util.ts";
 
 const server = createServer();
@@ -17,6 +18,7 @@ server.listen(config.port, config.host, () => {
   }
 });
 startJobs();
+startPrices();
 // The Pi has a timer for it; a PC is off at night, so each start looks too
 const backup = () => {
   try {

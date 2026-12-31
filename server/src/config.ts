@@ -36,5 +36,7 @@ export const config = {
   discovery: flag("DISCOVERY", true),
   /** The id of a new server; picked at random without it. */
   serverId: /^[a-z0-9]{1,32}$/i.exec(text("SERVER_ID"))?.[0] ?? "",
+  /** Whose prices the shops give: two letters. */
+  country: /^[a-z]{2}$/i.exec(text("COUNTRY"))?.[0].toUpperCase() ?? "FR",
   includeAdult: flag("INCLUDE_ADULT", false),
 };

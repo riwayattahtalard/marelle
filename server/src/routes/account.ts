@@ -2,7 +2,7 @@
 // token routes.
 
 import {
-  ACCESS_SECONDS, endSession, readToken, refreshSession, requireUser, safeEqual, setPassword, signIn, signToken, signUp, startSession, validateEmail,
+  ACCESS_SECONDS, deviceOf, endSession, readToken, refreshSession, requireUser, safeEqual, setPassword, signIn, signToken, signUp, startSession, validateEmail,
 } from "../auth.ts";
 import { config } from "../config.ts";
 import { db } from "../db.ts";
@@ -181,7 +181,7 @@ route("POST", "/auth/refresh", async (ctx) => {
   return refreshSession(str((await ctx.json()).refreshToken, "auth/invalid-refresh-token", 200));
 });
 route("POST", "/auth/realtime", (ctx) => ({
-  token: signToken(requireUser(ctx), ACCESS_SECONDS, "realtime"),
+  token: signToken(requireUser(ctx), ACCESS_SECONDS, "realtime", deviceOf(ctx.req)),
   url: `${ctx.base.replace(/^http/, "ws")}/realtime`,
   expiresIn: ACCESS_SECONDS,
 }));

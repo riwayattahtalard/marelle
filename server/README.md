@@ -84,11 +84,13 @@ Pour fermer les inscriptions, videz `INVITE_CODE` dans `.env`.
 
 ### Sur le téléphone
 
-L'adresse du serveur suivie de `/phone`, par exemple `http://192.168.1.20:3000/phone`, ouvre Marelle dans le navigateur du téléphone, avec le même compte : la bibliothèque, une note et un statut par jeu, le bilan, l'état des copies. L'app donne cette adresse dans **Réglages > Général > Mon serveur**. Dans le menu du navigateur, « Ajouter à l'écran d'accueil » en fait une icône.
+L'adresse du serveur suivie de `/phone`, par exemple `http://192.168.1.20:3000/phone`, ouvre Marelle dans le navigateur du téléphone, avec le même compte : la bibliothèque, une note et un statut par jeu, le bilan, l'état des copies. Depuis la version 0.6.0, deux pages de plus : **Mon PC** (lancer ou fermer un jeu, suivre et mettre en pause les téléchargements, une fois ce téléphone coché sur le PC dans **Réglages > Général > Téléphone**) et **Envies** (les prix suivis et les jeux gratuits du moment). L'app donne cette adresse dans **Réglages > Général > Mon serveur**. Dans le menu du navigateur, « Ajouter à l'écran d'accueil » en fait une icône.
 
 Hors de chez vous, cela marche avec Tailscale sur le téléphone, comme pour l'app.
 
-L'app Android (`android/`, en préparation) demande un serveur en version 0.4.0 ou plus récente.
+Les prix suivis et les jeux gratuits viennent des boutiques Steam, Epic et GOG, pour la France ; `COUNTRY=BE` (code du pays, deux lettres) dans `.env` en choisit un autre. Le serveur les demande quelques fois par jour, sans compte.
+
+L'app Android (`android/`, en préparation) demande un serveur en version 0.5.0 ou plus récente.
 
 ### Support et signalements
 

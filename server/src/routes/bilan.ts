@@ -5,6 +5,7 @@ import { requireUser } from "../auth.ts";
 import { db } from "../db.ts";
 import { ApiError, route } from "../http.ts";
 import { STREAK_SECONDS, streaks } from "../leaderboards.ts";
+import { goalsFor } from "../goals.ts";
 import { ensureGames, gameAssets } from "../library.ts";
 import { nowIso } from "../util.ts";
 
@@ -46,9 +47,11 @@ export async function bilan(userId: string, year: number, month: number) {
   for (const row of days) bars[Number(row.day.slice(...(month ? [8, 10] : [5, 7]))) - 1]! += row.seconds;
   const longest = days.reduce((best, row) => (row.seconds > best.seconds ? row : best), { day: null, seconds: 0 } as any);
   const first = db.get("SELECT MIN(day) AS day FROM play_days WHERE user_id = ? AND seconds > 0", userId)?.day as string | null;
+  const seconds = days.reduce((sum, row) => sum + row.seconds, 0);
   return {
     year, month: month || null, firstDay: first ?? null,
-    seconds: days.reduce((sum, row) => sum + row.seconds, 0),
+    seconds,
+    goals: goalsFor(userId, month ? "month" : "year", { finished: finished.length, hours: seconds / 3600, days: days.length }),
     days: days.length, games: games.length,
     sessions: games.reduce((sum, row) => sum + row.sessions, 0),
     streak: streaks(days.filter((row) => row.seconds >= STREAK_SECONDS).map((row) => row.day)).best,

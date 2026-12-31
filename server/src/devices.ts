@@ -1,0 +1,251 @@
+// The devices of an account: PCs that say what is installed, phones that ask
+// them to do something. A device is one session, so taking it away signs it
+// out. What a PC is doing and what it is asked stay in memory: nothing is
+// written to the card, and nothing waits for a PC that was off.
+
+import { ACCESS_SECONDS, deviceOf, endSession, requireUser, signToken, startSession } from "./auth.ts";
+import { db, type Row } from "./db.ts";
+import { ApiError, rateLimit, str, type Ctx } from "./http.ts";
+import { isDeviceOnline, publish, publishTo } from "./realtime.ts";
+import { longId, parseJson, sha256, shortId } from "./util.ts";
+
+const COMMAND_MS = 60_000;
+const KEPT_MS = 10 * 60_000;
+const PAIR_MS = 2 * 60_000;
+/** A PC goes on telling what it does this long after a phone looked. */
+const WATCH_MS = 10_000;
+const MAX_GAMES = 5000;
+
+/** All a phone can ask for. The value says whether a game or a port goes with it. */
+const ACTIONS: Record<string, boolean> = {
+  launch: true,
+  close: true,
+  stream: true,
+  "download-pause": true,
+  "download-resume": true,
+  "download-first": true,
+  "download-cancel": true,
+  install: true,
+  update: true,
+  "update-all": false,
+};
+const ENDS = ["done", "refused", "failed"];
+
+interface Command {
+  id: string; userId: string; from: string; to: string; action: string; shop?: string; objectId?: string;
+  at: number; state: "waiting" | "taken" | "done" | "refused" | "failed"; reason: string | null;
+}
+const commands = new Map<string, Command>();
+const states = new Map<string, { at: number; state: object }>();
+const watched = new Map<string, number>();
+const pairs = new Map<string, { userId: string; from: string; until: number }>();
+
+setInterval(() => {
+  const now = Date.now();
+  for (const [id, command] of commands) if (now - command.at > KEPT_MS) commands.delete(id);
+  for (const [code, pair] of pairs) if (now > pair.until) pairs.delete(code);
+  for (const [id, seen] of watched) if (now - seen > KEPT_MS) {
+    watched.delete(id);
+    states.delete(id);
+  }
+}, 60_000).unref();
+
+const kindOf = (value: unknown) => {
+  if (value !== "pc" && value !== "phone") throw new ApiError(400, "device/bad-kind");
+  return value;
+};
+export const changed = (userId: string) => publish(userId, "devicesChanged", {});
+
+/** Names the device of a session. Again: the same one, up to date. */
+export const register = (refreshToken: string, body: Row) => registerSession(sha256(refreshToken), body);
+export function registerSession(hash: string, body: Row) {
+  const session = db.get("SELECT user_id FROM sessions WHERE token_hash = ?", hash);
+  if (!session) throw new ApiError(401, "auth/invalid-refresh-token");
+  const kind = kindOf(body.kind);
+  const name = str(body.name, "device/bad-name", 60);
+  const version = str(body.version, "device/bad-version", 40);
+  const known = db.get("SELECT id FROM devices WHERE token_hash = ?", hash);
+  const id: string = known?.id ?? shortId(16);
+  if (known) db.run("UPDATE devices SET kind = ?, name = ?, version = ?, seen_at = ? WHERE id = ?", kind, name, version, Date.now(), id);
+  else {
+    db.run("INSERT INTO devices (id, user_id, token_hash, kind, name, version, seen_at) VALUES (?, ?, ?, ?, ?, ?, ?)", id, session.user_id, hash, kind, name, version, Date.now());
+    changed(session.user_id);
+  }
+  return { id, accessToken: signToken(session.user_id, ACCESS_SECONDS, "access", id), expiresIn: ACCESS_SECONDS };
+}
+
+function mine(ctx: Ctx, kind?: "pc" | "phone"): Row {
+  const userId = requireUser(ctx);
+  const id = deviceOf(ctx.req);
+  const device = id ? db.get("SELECT * FROM devices WHERE id = ? AND user_id = ?", id, userId) : undefined;
+  if (!device || (kind && device.kind !== kind)) throw new ApiError(403, "device/unknown");
+  return device;
+}
+function other(userId: string, id: string): Row {
+  const device = db.get("SELECT * FROM devices WHERE id = ? AND user_id = ?", id, userId);
+  if (!device) throw new ApiError(404, "device/not-found");
+  return device;
+}
+export const allows = (pc: Row, phone: string) => !!pc.remote && parseJson<string[]>(pc.allowed, []).includes(phone);
+
+export function devices(ctx: Ctx) {
+  const userId = requireUser(ctx);
+  const me = deviceOf(ctx.req);
+  return db.all("SELECT * FROM devices WHERE user_id = ? ORDER BY seen_at DESC", userId).map((device) => ({
+    id: device.id,
+    kind: device.kind,
+    name: device.name,
+    version: device.version,
+    online: isDeviceOnline(device.id),
+    seenAt: new Date(device.seen_at).toISOString(),
+    mine: device.id === me,
+    remote: !!device.remote,
+    allowed: !!me && allows(device, me),
+    games: parseJson<string[]>(device.games, []),
+  }));
+}
+
+export function remove(ctx: Ctx, id: string) {
+  const userId = requireUser(ctx);
+  const device = other(userId, id);
+  // The device goes with its session
+  db.run("DELETE FROM sessions WHERE token_hash = ?", device.token_hash);
+  states.delete(id);
+  publishTo(id, "deviceRemoved", {}, true);
+  changed(userId);
+  return {};
+}
+
+const words = (value: unknown, max: number, length: number, code: string): string[] => {
+  if (!Array.isArray(value) || value.length > max || value.some((one) => typeof one !== "string" || one.length > length)) throw new ApiError(400, code);
+  return [...new Set(value as string[])];
+};
+
+/** What the PC says of itself; only what it gives changes. */
+export async function describe(ctx: Ctx) {
+  const pc = mine(ctx, "pc");
+  const body = await ctx.json();
+  if (body.remote !== undefined) db.run("UPDATE devices SET remote = ? WHERE id = ?", body.remote === true ? 1 : 0, pc.id);
+  if (body.allowed !== undefined) db.run("UPDATE devices SET allowed = ? WHERE id = ?", JSON.stringify(words(body.allowed, 100, 40, "device/bad-allowed")), pc.id);
+  if (body.games !== undefined) db.run("UPDATE devices SET games = ? WHERE id = ?", JSON.stringify(words(body.games, MAX_GAMES, 300, "device/bad-games")), pc.id);
+  changed(pc.user_id);
+  return {};
+}
+
+export async function tellState(ctx: Ctx) {
+  const pc = mine(ctx, "pc");
+  const state = await ctx.json();
+  if (typeof state !== "object" || Array.isArray(state) || JSON.stringify(state).length > 100_000) throw new ApiError(400, "device/bad-state");
+  states.set(pc.id, { at: Date.now(), state });
+  return {};
+}
+
+export const stateOf = (ctx: Ctx, id: string) => stateFor(mine(ctx), id);
+export function stateFor(phone: Row, id: string) {
+  const pc = other(phone.user_id, id);
+  if (!allows(pc, phone.id)) throw new ApiError(403, "device/not-allowed");
+  const online = isDeviceOnline(id);
+  const now = Date.now();
+  if (online && now - (watched.get(id) ?? 0) > WATCH_MS) {
+    watched.set(id, now);
+    publishTo(id, "deviceWatch", {});
+  }
+  const last = online ? states.get(id) : undefined;
+  // A state from before this look says nothing of now
+  const fresh = last && now - last.at < 60_000;
+  return { online, state: fresh ? last.state : null };
+}
+
+const shown = (command: Command) => {
+  const late = command.state === "waiting" && Date.now() - command.at > COMMAND_MS;
+  return { id: command.id, action: command.action, state: late ? "expired" : command.state, reason: command.reason };
+};
+
+export async function ask(ctx: Ctx, to: string) {
+  const phone = mine(ctx, "phone");
+  return order(phone, to, await ctx.json());
+}
+export function order(phone: Row, to: string, body: Row) {
+  const id = str(body.id, "command/bad-id", 64, 16);
+  const known = commands.get(id);
+  // Sent twice because the answer was lost: one order all the same
+  if (known) {
+    if (known.from !== phone.id) throw new ApiError(409, "command/used");
+    return shown(known);
+  }
+  rateLimit(`command:${phone.id}`, 60, 60_000);
+  const action = typeof body.action === "string" && Object.hasOwn(ACTIONS, body.action) ? body.action : null;
+  if (!action) throw new ApiError(400, "command/unknown");
+  const pc = other(phone.user_id, to);
+  if (pc.kind !== "pc") throw new ApiError(400, "command/not-a-pc");
+  if (!allows(pc, phone.id)) throw new ApiError(403, "device/not-allowed");
+  if (!isDeviceOnline(to)) throw new ApiError(409, "device/away");
+  const command: Command = { id, userId: phone.user_id, from: phone.id, to, action, at: Date.now(), state: "waiting", reason: null };
+  if (ACTIONS[action]) {
+    command.shop = str(body.shop, "command/bad-game", 20);
+    command.objectId = str(body.objectId, "command/bad-game", 250);
+  }
+  commands.set(id, command);
+  publishTo(to, "deviceCommand", { id });
+  return shown(command);
+}
+
+export const answerOf = (ctx: Ctx, id: string) => answerFor(mine(ctx), id);
+export function answerFor(device: Row, id: string) {
+  const command = commands.get(id);
+  if (!command || command.from !== device.id) throw new ApiError(404, "command/not-found");
+  return shown(command);
+}
+
+/** The PC takes an order before it follows it: once, and in time. */
+export function takeOrder(ctx: Ctx, id: string) {
+  const pc = mine(ctx, "pc");
+  const command = commands.get(id);
+  if (!command || command.to !== pc.id) throw new ApiError(404, "command/not-found");
+  if (command.state !== "waiting") throw new ApiError(409, "command/taken");
+  if (Date.now() - command.at > COMMAND_MS) throw new ApiError(410, "command/expired");
+  command.state = "taken";
+  return { id, action: command.action, shop: command.shop ?? null, objectId: command.objectId ?? null, from: command.from };
+}
+
+export async function settle(ctx: Ctx, id: string) {
+  const pc = mine(ctx, "pc");
+  const command = commands.get(id);
+  if (!command || command.to !== pc.id || command.state !== "taken") throw new ApiError(404, "command/not-found");
+  const { state, reason } = await ctx.json();
+  if (!ENDS.includes(state)) throw new ApiError(400, "command/bad-answer");
+  command.state = state;
+  command.reason = typeof reason === "string" ? reason.slice(0, 200) : null;
+  return {};
+}
+
+/** A code a PC shows to bring a phone in: once, for two minutes. */
+export function startPairing(ctx: Ctx) {
+  const pc = mine(ctx, "pc");
+  rateLimit(`pair:${pc.id}`, 20, 10 * 60_000);
+  for (const [code, pair] of pairs) if (pair.from === pc.id) pairs.delete(code);
+  const code = longId();
+  pairs.set(sha256(code), { userId: pc.user_id, from: pc.id, until: Date.now() + PAIR_MS });
+  return { code, expiresIn: PAIR_MS / 1000 };
+}
+
+export async function finishPairing(ctx: Ctx) {
+  rateLimit(`pair-claim:${ctx.ip}`, 10, 5 * 60_000);
+  const body = await ctx.json();
+  const key = sha256(str(body.code, "pair/bad-code", 64));
+  const pair = pairs.get(key);
+  if (!pair || Date.now() > pair.until) throw new ApiError(401, "pair/bad-code");
+  // Checked first: a refused name must not use the code up
+  const name = str(body.name, "device/bad-name", 60);
+  const version = str(body.version, "device/bad-version", 40);
+  pairs.delete(key);
+  const session = startSession(pair.userId);
+  try {
+    const device = register(session.refreshToken, { kind: "phone", name, version });
+    publishTo(pair.from, "devicePaired", { id: device.id, name });
+    return { ...device, refreshToken: session.refreshToken };
+  } catch (error) {
+    endSession(session.refreshToken);
+    throw error;
+  }
+}

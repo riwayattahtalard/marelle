@@ -26,6 +26,11 @@ import "./routes/support.ts";
 import "./routes/inbox.ts";
 import "./routes/notes.ts";
 import "./routes/phone.ts";
+import "./routes/devices.ts";
+import "./routes/phone-pc.ts";
+import "./routes/phone-wishes.ts";
+import "./routes/wishlist.ts";
+import "./routes/goals.ts";
 
 export function createServer() {
   const server = createHttpServer(identify);

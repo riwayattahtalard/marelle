@@ -88,6 +88,18 @@ CREATE TABLE IF NOT EXISTS sessions (
   created_at INTEGER NOT NULL,
   used_at INTEGER NOT NULL
 );
+CREATE TABLE IF NOT EXISTS devices (
+  id TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  token_hash TEXT NOT NULL UNIQUE REFERENCES sessions(token_hash) ON DELETE CASCADE,
+  kind TEXT NOT NULL,
+  name TEXT NOT NULL,
+  version TEXT NOT NULL,
+  games TEXT NOT NULL DEFAULT '[]',
+  remote INTEGER NOT NULL DEFAULT 0,
+  allowed TEXT NOT NULL DEFAULT '[]',
+  seen_at INTEGER NOT NULL
+);
 CREATE TABLE IF NOT EXISTS library (
   id TEXT PRIMARY KEY,
   user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -411,6 +423,29 @@ CREATE TABLE IF NOT EXISTS notes (
   text TEXT NOT NULL,
   updated_at TEXT NOT NULL,
   PRIMARY KEY (user_id, shop, object_id)
+) WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS wishes (
+  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  shop TEXT NOT NULL,
+  object_id TEXT NOT NULL,
+  title TEXT NOT NULL,
+  added_at TEXT NOT NULL,
+  target INTEGER,
+  price INTEGER,
+  initial INTEGER,
+  discount INTEGER NOT NULL DEFAULT 0,
+  currency TEXT,
+  lowest INTEGER,
+  told INTEGER,
+  checked_at INTEGER,
+  PRIMARY KEY (user_id, shop, object_id)
+) WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS goals (
+  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  scale TEXT NOT NULL,
+  kind TEXT NOT NULL,
+  target INTEGER NOT NULL,
+  PRIMARY KEY (user_id, scale, kind)
 ) WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS feedback (
   id TEXT PRIMARY KEY,

@@ -18,12 +18,14 @@ import { findUser } from "../people.ts";
 import { currentSession } from "../realtime.ts";
 import { readForm } from "../upload.ts";
 import { nowIso } from "../util.ts";
+import { forgetPhone } from "../phone-device.ts";
 import { webSession } from "../web-session.ts";
 import { bilan } from "./bilan.ts";
+import { PC_STYLE, pcButtons } from "./phone-remote.ts";
 
 const TEXTS = {
   fr: {
-    library: "Bibliothèque", bilan: "Bilan", saves: "Copies", signIn: "Se connecter", signOut: "Se déconnecter", login: "Pseudo ou e-mail", password: "Mot de passe",
+    library: "Bibliothèque", pc: "Mon PC", wishes: "Envies", bilan: "Bilan", saves: "Copies", goals: "Objectifs", goalOf: "sur", goalFinished: "jeux terminés", goalHours: "heures de jeu", goalDays: "jours joués", signIn: "Se connecter", signOut: "Se déconnecter", login: "Pseudo ou e-mail", password: "Mot de passe",
     wrong: "Pseudo ou mot de passe incorrect.", tooMany: "Trop d'essais. Réessayez dans quelques minutes.", find: "Chercher un jeu", none: "Aucun jeu ici.",
     all: "Tout", todo: "À faire", playing: "En cours", finished: "Terminé", abandoned: "Abandonné", noStatus: "Sans statut", status: "Statut", note: "Note", noteHint: "Où j'en suis, un code, une idée…",
     save: "Enregistrer", played: "Temps de jeu", last: "Dernière partie", never: "Jamais lancé", achievements: "Succès", savedNote: "Enregistré.", now: "En ce moment",
@@ -31,7 +33,7 @@ const TEXTS = {
     copies: "Copies du serveur", copiesText: "Une copie par jour, les sept dernières sont gardées.", noCopies: "Aucune copie pour l'instant.", cloud: "Sauvegardes des jeux", noCloud: "Aucune sauvegarde pour l'instant.", used: "utilisés sur le serveur", files: "fichiers", file: "fichier", back: "Bibliothèque",
   },
   en: {
-    library: "Library", bilan: "Look back", saves: "Copies", signIn: "Sign in", signOut: "Sign out", login: "Username or email", password: "Password",
+    library: "Library", pc: "My PC", wishes: "Wishlist", bilan: "Look back", saves: "Copies", goals: "Goals", goalOf: "of", goalFinished: "games finished", goalHours: "hours played", goalDays: "days with a game", signIn: "Sign in", signOut: "Sign out", login: "Username or email", password: "Password",
     wrong: "Wrong username or password.", tooMany: "Too many tries. Try again in a few minutes.", find: "Find a game", none: "No game here.",
     all: "All", todo: "To play", playing: "Playing", finished: "Finished", abandoned: "Given up", noStatus: "No status", status: "Status", note: "Note", noteHint: "Where I stopped, a code, an idea…",
     save: "Save", played: "Time played", last: "Last played", never: "Never launched", achievements: "Achievements", savedNote: "Saved.", now: "Right now",
@@ -39,7 +41,7 @@ const TEXTS = {
     copies: "Copies of the server", copiesText: "One copy a day, the last seven are kept.", noCopies: "No copy yet.", cloud: "Saves of the games", noCloud: "No save yet.", used: "used on the server", files: "files", file: "file", back: "Library",
   },
 };
-type Texts = (typeof TEXTS)["fr"];
+export type Texts = (typeof TEXTS)["fr"];
 const STATUSES = ["todo", "playing", "finished", "abandoned"] as const;
 
 const STYLE = `
@@ -55,24 +57,24 @@ nav a[aria-current]{background:#e8f15b;color:#1b1120;font-weight:600}nav.small a
 .bars{display:block;width:100%;height:150px}.bars rect{fill:#e8f15b}.bars rect.none{fill:#4a3553}
 .head{display:flex;gap:16px;align-items:end}.head img{width:112px;aspect-ratio:3/4;object-fit:cover;border-radius:12px 12px 12px 12px}.head h1{margin:0}
 textarea,select{display:block;width:100%;margin-top:6px;padding:11px 12px;border:1px solid #58425f;border-radius:11px;background:#1b1120;color:#f6effa;font:inherit}textarea{min-height:180px;resize:vertical}
-form.out{margin-top:28px}form.out button{background:#38253f;color:#f6effa}.done{color:#e8f15b}[hidden]{display:none}`;
+form.out{margin-top:28px}form.out button{background:#38253f;color:#f6effa}.done{color:#e8f15b}[hidden]{display:none}${PC_STYLE}`;
 /** The search filters what is on the page: a library is a few hundred games. */
 const SEARCH = `const box=document.getElementById("find"),plain=t=>t.normalize("NFKD").replace(/[\\u0300-\\u036f]/g,"").toLowerCase();
 box.addEventListener("input",()=>{const q=plain(box.value.trim());for(const a of document.querySelectorAll(".game"))a.hidden=!plain(a.title).includes(q)})`;
 const HEAD = `<link rel="manifest" href="/phone/app.webmanifest"><link rel="apple-touch-icon" href="/phone/icon.png"><meta name="theme-color" content="#1b1120">`;
 
-const { user, acting, start, stop } = webSession("phone", "/phone");
+export const { user, acting, start, stop } = webSession("phone", "/phone");
 
-type Tab = "library" | "bilan" | "saves";
-function show(ctx: Ctx, tab: Tab, title: string, body: string, script = "") {
+type Tab = "library" | "pc" | "wishes" | "bilan" | "saves";
+export function show(ctx: Ctx, tab: Tab, title: string, body: string, script = "") {
   const locale = localeOf(ctx);
   const texts = TEXTS[locale];
   const link = (to: string, name: Tab) => `<a href="${to}"${tab === name ? ' aria-current="page"' : ""}>${texts[name]}</a>`;
-  const nav = `<nav>${link("/phone", "library")}${link("/phone/bilan", "bilan")}${link("/phone/saves", "saves")}</nav>`;
+  const nav = `<nav>${link("/phone", "library")}${link("/phone/pc", "pc")}${link("/phone/wishes", "wishes")}${link("/phone/bilan", "bilan")}${link("/phone/saves", "saves")}</nav>`;
   return page(ctx, locale, title, `${nav}${body}`, { style: STYLE, head: HEAD, pictures: true, script });
 }
 /** The page of whoever is signed in, else the sign-in page. */
-const mine = (path: string, draw: (ctx: Ctx, userId: string, texts: Texts) => unknown) =>
+export const mine = (path: string, draw: (ctx: Ctx, userId: string, texts: Texts) => unknown) =>
   route("GET", path, (ctx) => {
     const userId = user(ctx);
     return userId ? draw(ctx, userId, TEXTS[localeOf(ctx)]) : signInPage(ctx);
@@ -97,14 +99,16 @@ route("POST", "/phone/sign-in", async (ctx) => {
   return redirect(ctx, "/phone");
 });
 route("POST", "/phone/sign-out", (ctx) => {
+  acting(ctx);
   stop(ctx);
+  forgetPhone(ctx);
   return redirect(ctx, "/phone");
 });
 
 // ---- words
 
 /** No server knows a port: its id is made of its name. */
-const named = (shop: string, objectId: string, title: string) =>
+export const named = (shop: string, objectId: string, title: string) =>
   title === objectId && objectId.startsWith("ext_")
     ? objectId.slice(4).split(/[-_]+/).filter(Boolean).map((word) => word[0]!.toUpperCase() + word.slice(1)).join(" ")
     : title;
@@ -112,14 +116,14 @@ const time = (seconds: number) => {
   const minutes = Math.round(seconds / 60);
   return minutes < 60 ? `${minutes} min` : minutes < 600 ? `${Math.floor(minutes / 60)} h${minutes % 60 ? ` ${String(minutes % 60).padStart(2, "0")}` : ""}` : `${Math.round(minutes / 60)} h`;
 };
-const day = (locale: string, at: string | number) => new Date(at).toLocaleDateString(locale, { dateStyle: "medium" });
+export const day = (locale: string, at: string | number) => new Date(at).toLocaleDateString(locale, { dateStyle: "medium" });
 const moment = (locale: string, at: string | number) => new Date(at).toLocaleString(locale, { dateStyle: "medium", timeStyle: "short" });
 const size = (locale: string, bytes: number) => {
   const [value, unit] = bytes >= 1024 ** 3 ? [bytes / 1024 ** 3, "G"] : bytes >= 1024 ** 2 ? [bytes / 1024 ** 2, "M"] : [Math.ceil(bytes / 1024), "K"];
   return `${value.toLocaleString(locale, { maximumFractionDigits: 1 })} ${unit}${locale === "fr" ? "o" : "B"}`;
 };
-const cover = (url: string | null) => (url && URL.canParse(url) ? `<img src="${escape(url)}" alt="" loading="lazy">` : `<span class="art"></span>`);
-const pageOf = (shop: string, objectId: string) => `/phone/game/${encodeURIComponent(shop)}/${encodeURIComponent(objectId)}`;
+export const cover = (url: string | null) => (url && URL.canParse(url) ? `<img src="${escape(url)}" alt="" loading="lazy">` : `<span class="art"></span>`);
+export const pageOf = (shop: string, objectId: string) => `/phone/game/${encodeURIComponent(shop)}/${encodeURIComponent(objectId)}`;
 
 // ---- the library
 
@@ -138,7 +142,7 @@ mine("/phone", async (ctx, userId, texts) => {
   const out = `<form class="out" method="post" action="/phone/sign-out"><button>${texts.signOut} (${escape(findUser(userId)!.display_name)})</button></form>`;
   return show(ctx, "library", texts.library, `${live}${list}${out}`, games.length ? SEARCH : "");
 });
-function titleOf(userId: string, shop: string, objectId: string) {
+export function titleOf(userId: string, shop: string, objectId: string) {
   return named(shop, objectId, gameAssets(shop, objectId, findRow(userId, shop, objectId)?.title ?? null).title);
 }
 
@@ -151,11 +155,12 @@ mine("/phone/game/:shop/:objectId", async (ctx, userId, texts) => {
   const title = named(shop, objectId, game!.title);
   const fact = (name: string, value: string) => `<p class="panel row"><span>${name}</span><b>${escape(value)}</b></p>`;
   const picked = (status: string) => (status === (game!.playStatus ?? "none") ? " selected" : "");
+  const pcs = pcButtons(ctx, userId, shop, objectId);
   const body = `<div class="head">${game!.customLibraryImageUrl ?? game!.coverImageUrl ? cover(game!.customLibraryImageUrl ?? game!.coverImageUrl) : ""}</div>
-${ctx.query.has("saved") ? `<p class="done" role="status">${texts.savedNote}</p>` : ""}
+${ctx.query.has("saved") ? `<p class="done" role="status">${texts.savedNote}</p>` : ""}${pcs.html}
 <form method="post" action="${pageOf(shop, objectId)}"><label>${texts.status}<select name="status">${["none", ...STATUSES].map((status) => `<option value="${status}"${picked(status)}>${status === "none" ? texts.noStatus : texts[status as "todo"]}</option>`).join("")}</select></label><label>${texts.note}<textarea name="text" placeholder="${escape(texts.noteHint)}">${escape(noteOf(userId, shop, objectId).text)}</textarea></label><button>${texts.save}</button></form>
 <h2>${texts.played}</h2>${fact(texts.played, game!.playTimeInSeconds ? time(game!.playTimeInSeconds) : texts.never)}${game!.lastTimePlayed ? fact(texts.last, day(locale, game!.lastTimePlayed)) : ""}${game!.achievementCount ? fact(texts.achievements, `${game!.unlockedAchievementCount} / ${game!.achievementCount}`) : ""}`;
-  return show(ctx, "library", title, body);
+  return show(ctx, "library", title, body, pcs.script);
 });
 route("POST", "/phone/game/:shop/:objectId", async (ctx) => {
   const userId = acting(ctx);
@@ -195,10 +200,12 @@ mine("/phone/bilan", async (ctx, userId, texts) => {
     const height = seconds ? Math.max(3, (seconds / most) * 140) : 2;
     return `<rect${seconds ? "" : ' class="none"'} x="${(index * step + step * 0.14).toFixed(1)}" y="${(148 - height).toFixed(1)}" width="${(step * 0.72).toFixed(1)}" height="${height.toFixed(1)}" rx="2"><title>${index + 1} : ${time(seconds)}</title></rect>`;
   }).join("");
+  const names = { finished: texts.goalFinished, hours: texts.goalHours, days: texts.goalDays };
+  const goals = data.goals.length ? `<h2>${texts.goals}</h2>${data.goals.map((goal) => `<div class="panel"><div class="row"><span>${names[goal.kind]}</span><b>${goal.done} ${texts.goalOf} ${goal.target}</b></div><progress max="${goal.target}" value="${Math.min(goal.done, goal.target)}"></progress></div>`).join("")}` : "";
   const body = data.seconds
     ? `<div class="tiles">${tile(time(data.seconds), texts.hours)}${tile(data.days, texts.days)}${tile(data.games, texts.games)}${tile(data.streak, texts.streak)}</div><h2>${texts.played}</h2><div class="panel"><svg class="bars" viewBox="0 0 300 150" preserveAspectRatio="none" aria-hidden="true">${bars}</svg></div><h2>${texts.top}</h2>${data.top.map((game) => `<p class="panel row"><span>${escape(named(game.shop, game.objectId, game.title))}</span><b>${time(game.seconds)}</b></p>`).join("")}`
     : `<p>${texts.nothing}</p>`;
-  return show(ctx, "bilan", `${texts.bilan} · ${name}`, `${nav}${body}`);
+  return show(ctx, "bilan", `${texts.bilan} · ${name}`, `${nav}${goals}${body}`);
 });
 
 // ---- what is kept safe
