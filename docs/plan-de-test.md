@@ -602,9 +602,9 @@ Chaque test demande un compte ou un second appareil. Ne notez jamais un mot de p
 
 Il faut un serveur en version 0.6.0 : celui de ce PC, ou le Pi une fois mis à jour.
 
-- [ ] **17.1 · Piloter le PC depuis l'iPhone (P1)** — jamais essayé avec un vrai téléphone
+- [ ] **17.1 · Piloter le PC depuis l'iPhone (P1)** — lancer un jeu et mettre un port à jour : vus sur un iPhone 13 le 31 décembre 2026
   - Faire : dans Safari, ouvrir l'adresse du serveur suivie de `/phone`, se connecter, puis **Mon PC**. Sur le PC, **Réglages > Général > Téléphone** : activer, cocher « iPhone ». Lancer un jeu, le fermer, mettre un téléchargement en pause et le reprendre.
-  - Attendu : rien n'est possible avant la case cochée. Ensuite chaque ordre se fait en quelques secondes et la page dit ce qui s'est passé. Case décochée : plus rien ne passe.
+  - Attendu : rien n'est possible avant la case cochée. Ensuite chaque ordre se fait en quelques secondes et la page dit ce qui s'est passé. Case décochée : plus rien ne passe. Avec un serveur 0.6.1, la page d'un jeu propose **Fermer le jeu** tant qu'il tourne, et une mise à jour répond « C'est lancé ».
   - Note :
 - [ ] **17.2 · Ajouter la page à l'écran d'accueil (P2)**
   - Faire : Safari > Partager > « Sur l'écran d'accueil », ouvrir l'icône, fermer, rouvrir le lendemain.

@@ -2,7 +2,7 @@
 // script behind them. The rules are those of `devices.ts`.
 
 import { db, type Row } from "../db.ts";
-import { allows } from "../devices.ts";
+import { allows, stateFor } from "../devices.ts";
 import type { Ctx } from "../http.ts";
 import { escape, localeOf } from "../page.ts";
 import { phoneOf } from "../phone-device.ts";
@@ -15,7 +15,7 @@ export const WORDS = {
     downloads: "Téléchargements", updates: "Mises à jour prêtes", installs: "Installation en cours", games: "Prêts sur ce PC", on: "Allumé", off: "Éteint, ou Marelle est fermée",
     active: "En cours", extracting: "Extraction", queued: "En attente", paused: "En pause", error: "Arrêté par une erreur", left: "reste",
     pause: "Pause", resume: "Reprendre", first: "Passer devant", update: "Mettre à jour", updateAll: "Tout mettre à jour", there: "À faire sur le PC",
-    asking: "Demandé…", done: "C'est fait.", failed: "Le PC n'a pas pu le faire.", refused: "Le PC a refusé.", expired: "Le PC n'a pas répondu à temps.", lost: "Pas de réponse du serveur.",
+    asking: "Demandé…", done: "C'est fait.", started: "C'est lancé. L'avancement s'affiche plus bas.", failed: "Le PC n'a pas pu le faire.", refused: "Le PC a refusé.", expired: "Le PC n'a pas répondu à temps.", lost: "Pas de réponse du serveur.",
     "not-allowed": "Le PC ne l'autorise plus.", "device/not-allowed": "Le PC ne l'autorise plus.", "device/away": "Le PC est éteint, ou Marelle y est fermée.", "not-installed": "Ce jeu n'est plus installé sur ce PC.", busy: "Un autre jeu tourne déjà.",
     "on-pc": "À faire sur le PC.", "not-seen": "Demandé, mais le jeu ne s'est pas montré.", "still-running": "Le jeu tourne encore.", "not-running": "Ce jeu ne tourne plus.", "no-download": "Ce téléchargement n'existe plus.", "already": "Il tourne déjà.",
     none: "Aucun PC pour l'instant. Ouvrez Marelle sur votre PC, à jour et connectée à ce serveur.",
@@ -26,7 +26,7 @@ export const WORDS = {
     downloads: "Downloads", updates: "Updates ready", installs: "Being installed", games: "Ready on this PC", on: "On", off: "Off, or Marelle is closed",
     active: "Under way", extracting: "Extracting", queued: "Waiting", paused: "Paused", error: "Stopped by an error", left: "left:",
     pause: "Pause", resume: "Resume", first: "Move to the front", update: "Update", updateAll: "Update all", there: "To do on the PC",
-    asking: "Asked…", done: "Done.", failed: "The PC couldn't do it.", refused: "The PC refused.", expired: "The PC didn't answer in time.", lost: "No answer from the server.",
+    asking: "Asked…", done: "Done.", started: "Started. Its progress shows below.", failed: "The PC couldn't do it.", refused: "The PC refused.", expired: "The PC didn't answer in time.", lost: "No answer from the server.",
     "not-allowed": "The PC no longer allows it.", "device/not-allowed": "The PC no longer allows it.", "device/away": "The PC is off, or Marelle is closed there.", "not-installed": "This game is no longer installed on that PC.", busy: "Another game is running.",
     "on-pc": "To do on the PC.", "not-seen": "Asked, but the game didn't show up.", "still-running": "The game is still running.", "not-running": "This game is no longer running.", "no-download": "This download is gone.", "already": "It is running already.",
     none: "No PC yet. Open Marelle on your PC, up to date and connected to this server.",
@@ -46,10 +46,19 @@ const said=document.getElementById("said");let busy=false;
 async function ask(pc,order){if(busy)return;busy=true;said.textContent=W.asking;
 const id=newId();let a=await json("/phone/pc/"+pc+"/ask",{...order,id});const end=Date.now()+75000;
 while((a.state==="waiting"||a.state==="taken")&&Date.now()<end){await wait(1000);a=await json("/phone/order/"+id)}
-said.textContent=a.state==="done"?W.done:a.reason==="running"?W.already:Object.hasOwn(W,a.reason??"")?W[a.reason]:W[a.state]??W.lost;busy=false}
+said.textContent=a.state==="done"?order.action.startsWith("update")?W.started:W.done:a.reason==="running"?W.already:Object.hasOwn(W,a.reason??"")?W[a.reason]:W[a.state]??W.lost;busy=false}
 document.addEventListener("click",e=>{const b=e.target.closest("button[data-ask]");if(!b)return;
-if(b.dataset.sure&&!b.classList.contains("sure")){const was=b.textContent;b.textContent=b.dataset.sure;b.classList.add("sure");setTimeout(()=>{b.textContent=was;b.classList.remove("sure")},5000);return}
-ask(b.dataset.pc,JSON.parse(b.dataset.ask))});`;
+const calm=()=>{if(b.classList.contains("sure")){b.textContent=b.dataset.was;b.classList.remove("sure")}};
+if(b.dataset.sure&&!b.classList.contains("sure")){b.dataset.was=b.textContent;b.textContent=b.dataset.sure;b.classList.add("sure");setTimeout(calm,5000);return}
+calm();ask(b.dataset.pc,JSON.parse(b.dataset.ask))});`;
+
+/** The button of a game's page starts it, and closes it while it runs. */
+const PLAYING = `const plays=[...document.querySelectorAll("button[data-game]")].map(b=>({b,text:b.textContent,order:b.dataset.ask,on:false}));
+function turn(p,on){if(p.on===on||p.b.classList.contains("sure"))return;p.on=on;p.b.classList.toggle("soft",on);p.b.textContent=on?p.b.dataset.close:p.text;
+p.b.dataset.ask=on?JSON.stringify({...JSON.parse(p.order),action:"close"}):p.order;if(on)p.b.dataset.sure=W.closeSure;else delete p.b.dataset.sure}
+async function look(){if(document.visibilityState!=="visible")return;for(const p of plays){const a=await json("/phone/pc/"+p.b.dataset.pc+"/state");
+if(a.state&&typeof a.state==="object")turn(p,(a.state.running??[]).some(g=>g.key===p.b.dataset.game));else if(a.online===false)turn(p,false)}}
+(async()=>{for(;;){await look();await wait(2000)}})();`;
 
 export const pcsOf = (userId: string) => db.all("SELECT * FROM devices WHERE user_id = ? AND kind = 'pc' ORDER BY seen_at DESC", userId);
 export const gamesOf = (pc: Row) => parseJson<string[]>(pc.games, []);
@@ -60,7 +69,12 @@ export function pcButtons(ctx: Ctx, userId: string, shop: string, objectId: stri
   const pcs = phone ? pcsOf(userId).filter((pc) => allows(pc, phone.id) && isDeviceOnline(pc.id) && gamesOf(pc).includes(`${shop}:${objectId}`)) : [];
   if (!pcs.length) return { html: "", script: "" };
   const locale = localeOf(ctx);
+  const words = WORDS[locale];
+  // Asked now, so that the PC has answered when the page looks
+  for (const pc of pcs) stateFor(phone!, pc.id);
+  // With several PCs, the button to close says on which one
+  const close = (name: string) => (pcs.length > 1 ? `${words.close} (${name})` : words.close);
   const order = escape(JSON.stringify({ action: "launch", shop, objectId }));
-  const buttons = pcs.map((pc) => `<button type="button" data-pc="${pc.id}" data-ask="${order}">${escape(WORDS[locale].launch.replace("{pc}", () => pc.name))}</button>`).join("");
-  return { html: `<div class="acts">${buttons}</div><p id="said" class="said" role="status"></p>`, script: askScript(locale) };
+  const buttons = pcs.map((pc) => `<button type="button" data-pc="${pc.id}" data-game="${escape(`${shop}:${objectId}`)}" data-close="${escape(close(pc.name))}" data-ask="${order}">${escape(words.launch.replace("{pc}", () => pc.name))}</button>`).join("");
+  return { html: `<div class="acts">${buttons}</div><p id="said" class="said" role="status"></p>`, script: `${askScript(locale)}\n${PLAYING}` };
 }

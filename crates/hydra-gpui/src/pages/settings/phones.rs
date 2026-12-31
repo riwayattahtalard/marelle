@@ -227,14 +227,14 @@ impl SettingsPage {
                     .on_click(move |_, _, cx| remote::choose(|choice| choice.on = !on, cx)),
                 )
                 .children(rows)
-                .children(hydra_core::own_server::phone_url().map(|url| {
+                .children(self.phone_addresses().map(|address| {
                     let words = if marelle::french() {
                         format!(
-                            "Sans l'application, sur un iPhone par exemple : ouvrez {url} dans son navigateur, puis « Mon PC ». Le téléphone apparaît ici : cochez-le."
+                            "Sans l'application, sur un iPhone par exemple : ouvrez cette adresse dans son navigateur, puis « Mon PC ». Le téléphone apparaît ici : cochez-le. Son adresse : {address}."
                         )
                     } else {
                         format!(
-                            "Without the app, on an iPhone for example: open {url} in its browser, then \"My PC\". The phone shows here: tick it."
+                            "Without the app, on an iPhone for example: open this address in its browser, then \"My PC\". The phone shows here: tick it. Its address: {address}."
                         )
                     };
                     div().text_color(hex(theme::MUTED)).child(words)

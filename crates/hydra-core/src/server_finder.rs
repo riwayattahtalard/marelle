@@ -3,7 +3,7 @@
 //! each answer is then checked like a typed address.
 
 use std::collections::BTreeMap;
-use std::net::{IpAddr, Ipv4Addr, SocketAddr, UdpSocket};
+use std::net::{IpAddr, Ipv4Addr, SocketAddr, ToSocketAddrs, UdpSocket};
 use std::time::{Duration, Instant};
 
 use serde::Deserialize;
@@ -24,6 +24,45 @@ const USUAL: &str = "raspberrypi.local:3000";
 pub struct Nearby {
     pub found: Found,
     pub host: String,
+}
+
+impl Nearby {
+    /// Marelle's page for a phone of this network. The machine's name is
+    /// easier to type than numbers and doesn't change: used when it leads to
+    /// the same server. On a worker: a name can take a while to look up.
+    fn phone_page(&self) -> String {
+        named(&self.found.server.address, &self.host, |name| {
+            name.to_socket_addrs()
+                .map(|found| found.map(|address| address.ip()).collect())
+                .unwrap_or_default()
+        })
+    }
+}
+
+fn named(address: &str, host: &str, look_up: impl Fn(&str) -> Vec<IpAddr>) -> String {
+    let name = address
+        .strip_prefix("http://")
+        .and_then(|numbers| numbers.parse::<SocketAddr>().ok())
+        .filter(|_| {
+            !host.is_empty() && host.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-')
+        })
+        .and_then(|numbers| {
+            let name = format!("{}.local:{}", host.to_ascii_lowercase(), numbers.port());
+            look_up(&name).contains(&numbers.ip()).then_some(name)
+        });
+    match name {
+        Some(name) => format!("http://{name}/phone"),
+        None => format!("{address}/phone"),
+    }
+}
+
+/// The page for a phone at home, when the server in use is among these.
+pub fn home_phone_page(nearby: &[Nearby]) -> Option<String> {
+    let current = own_server::saved().filter(|server| !server.local)?;
+    nearby
+        .iter()
+        .find(|one| one.found.server.id == current.id)
+        .map(Nearby::phone_page)
 }
 
 #[derive(Deserialize)]
@@ -170,13 +209,34 @@ mod tests {
         assert_eq!(host, "pib");
     }
 
+    #[test]
+    fn a_phone_gets_the_name_only_when_it_leads_there() {
+        let pi = |_: &str| vec![IpAddr::from([192, 168, 1, 20])];
+        let page = |address, host| named(address, host, pi);
+        assert_eq!(
+            page("http://192.168.1.20:3000", "Marelle"),
+            "http://marelle.local:3000/phone"
+        );
+        for (address, host) in [
+            ("http://192.168.1.21:3000", "marelle"),
+            ("http://192.168.1.20:3000", ""),
+            ("http://192.168.1.20:3000", "my pi"),
+            ("http://raspberrypi.local:3000", "raspberrypi"),
+        ] {
+            assert_eq!(page(address, host), format!("{address}/phone"));
+        }
+    }
+
     /// Needs the server to run on this network: see the README.
     #[test]
     #[ignore]
     fn the_server_of_the_network_answers() {
+        let _ = rustls::crypto::ring::default_provider().install_default();
         let client = reqwest::blocking::Client::new();
         let nearby = find(&client);
-        println!("{nearby:?}");
+        for one in &nearby {
+            println!("{one:?} {}", one.phone_page());
+        }
         assert!(!nearby.is_empty());
     }
 }

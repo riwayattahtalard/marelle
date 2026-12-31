@@ -60,6 +60,9 @@ test("a game started from the phone page", async () => {
   const line = new WebSocket(`${base.replace("http", "ws")}/realtime`, { headers: { Authorization: `Bearer ${token}` } });
   await new Promise((done) => line.once("open", done));
   assert.match(await phone.text("/phone/game/steam/400"), /data-ask="[^"]*launch[^"]*">Lancer sur Salon &#60;1&#62;/);
+  const itsPage = await phone.text("/phone/game/steam/400");
+  assert.match(itsPage, /data-game="steam:400" data-close="Fermer le jeu"/);
+  assert.doesNotThrow(() => new Function(/<script nonce="[^"]+">([\s\S]*)<\/script>/.exec(itsPage)![1]!));
   const page = await phone.text("/phone/pc");
   assert.match(page, new RegExp(`data-live="${named.id}"`));
   assert.match(page, /title="Portal"/);

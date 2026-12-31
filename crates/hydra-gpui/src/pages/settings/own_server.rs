@@ -28,6 +28,8 @@ pub struct Form {
     available: Option<bool>,
     /// The servers of the network; asked when the section first shows
     nearby: Option<Vec<Nearby>>,
+    /// The phone page at the address of the home network
+    home_page: Option<String>,
     looking: bool,
     /// The version of the server elsewhere; asked once
     version: Option<Option<String>>,
@@ -371,15 +373,44 @@ impl SettingsPage {
         let weak = cx.entity().downgrade();
         ui_thread::spawn(
             "own-server-nearby",
-            || server_finder::find(&hydra_store::http_client()),
-            move |nearby, cx| {
+            || {
+                let nearby = server_finder::find(&hydra_store::http_client());
+                let home = server_finder::home_phone_page(&nearby);
+                (nearby, home)
+            },
+            move |(nearby, home), cx| {
                 let _ = weak.update(cx, |page, cx| {
                     page.own_server.looking = false;
                     page.own_server.nearby = Some(nearby);
+                    page.own_server.home_page = home;
                     cx.notify();
                 });
             },
         );
+    }
+
+    /// What to type on a phone: Tailscale's address opens nothing on a phone
+    /// without it, so the one of the home network comes first.
+    pub(super) fn phone_addresses(&self) -> Option<String> {
+        let page = own_server::phone_url()?;
+        if !own_server::needs_tailscale(&page) {
+            return Some(page);
+        }
+        Some(
+            match &self.own_server.home_page {
+                Some(home) => say(
+                    "{home} on your home Wi-Fi, or {page} from anywhere if the phone has Tailscale",
+                    "{home} sur le Wi-Fi de la maison, ou {page} de partout si le téléphone a Tailscale",
+                )
+                .replace("{home}", home),
+                None => say(
+                    "{page}, if the phone has Tailscale",
+                    "{page}, si le téléphone a Tailscale",
+                )
+                .to_string(),
+            }
+            .replace("{page}", &page),
+        )
     }
 
     /// Picked in the list: as if its address had been typed.
@@ -622,10 +653,10 @@ impl SettingsPage {
                 .when_some(copies, |d, copies| d.child(copies))
                 .when_some(phone, |d, phone| {
                     let text = say(
-                        "Marelle on your phone, with your account: library, notes, look back and copies. Its address: {address}",
-                        "Marelle sur votre téléphone, avec votre compte : bibliothèque, notes, bilan et copies. Son adresse : {address}",
+                        "Marelle on your phone, with your account: library, notes, look back and copies. Its address: {address}.",
+                        "Marelle sur votre téléphone, avec votre compte : bibliothèque, notes, bilan et copies. Son adresse : {address}.",
                     )
-                    .replace("{address}", &phone);
+                    .replace("{address}", &self.phone_addresses().unwrap_or_default());
                     d.child(
                         div()
                             .flex()

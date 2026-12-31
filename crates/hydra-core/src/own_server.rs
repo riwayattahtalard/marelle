@@ -250,6 +250,21 @@ pub fn phone_url() -> Option<String> {
         .map(|server| format!("{}/phone", server.address))
 }
 
+/// Whether an address only answers the devices signed in to Tailscale.
+pub fn needs_tailscale(address: &str) -> bool {
+    let Some(host) = reqwest::Url::parse(address)
+        .ok()
+        .and_then(|url| url.host_str().map(str::to_string))
+    else {
+        return false;
+    };
+    match host.parse::<std::net::Ipv4Addr>() {
+        // 100.64.0.0/10
+        Ok(ip) => ip.octets()[0] == 100 && ip.octets()[1] & 0xc0 == 64,
+        Err(_) => host.ends_with(".ts.net"),
+    }
+}
+
 /// Where the save rules are when the API is the user's own server.
 pub fn save_rules_url() -> Option<String> {
     saved().map(|server| format!("{}/manifest.yaml", server.address))
@@ -339,6 +354,20 @@ mod tests {
     use serde_json::json;
 
     use super::*;
+
+    #[test]
+    fn the_addresses_of_tailscale_are_known() {
+        for (address, needs) in [
+            ("http://100.101.102.103:3000/phone", true),
+            ("https://pi.example.ts.net/phone", true),
+            ("http://100.20.1.1:3000", false),
+            ("http://192.168.1.20:3000", false),
+            ("http://marelle.local:3000", false),
+            ("", false),
+        ] {
+            assert_eq!(needs_tailscale(address), needs, "{address}");
+        }
+    }
 
     #[test]
     fn addresses_are_completed_or_refused() {
