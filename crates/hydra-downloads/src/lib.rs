@@ -18,6 +18,7 @@ pub mod eta;
 pub mod extraction;
 pub mod filename;
 pub mod global_trackers;
+pub mod home_copy; // Dev-OS fork
 pub mod hosters;
 pub mod http;
 pub mod installer;

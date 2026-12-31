@@ -203,6 +203,7 @@ fn on_running(running: Vec<Running>, cx: &mut App) {
     // screenshot capture follows the running games
     crate::screenshots::on_running_games(&ids);
     super::device_profile::on_running(&ids); // Dev-OS fork
+    super::remote_control::on_running(&ids, cx); // Dev-OS fork
     let (changed, started, shown_changed) = entity.update(cx, |g, cx| {
         g.session_ms = session;
         let shown_changed = g.shown != shown.as_ref().map(|(id, ..)| id.clone());

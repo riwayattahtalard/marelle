@@ -170,6 +170,7 @@ fn running(rows: &[Row], cx: &App) -> Vec<(String, Work)> {
     now.extend(
         game_transfer::running()
             .into_iter()
+            .chain(crate::services::pc_copy::running()) // Dev-OS fork
             .map(|game| (game, Work::Move)),
     );
     for (game, work) in downloads::running(cx) {

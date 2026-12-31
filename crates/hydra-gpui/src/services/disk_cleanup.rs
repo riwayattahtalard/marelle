@@ -220,7 +220,7 @@ pub fn look(cx: &mut App) {
     );
 }
 
-fn by_epic(game: &LibraryGame) -> bool {
+pub(super) fn by_epic(game: &LibraryGame) -> bool {
     game.shop() == "epic"
         || game
             .download()

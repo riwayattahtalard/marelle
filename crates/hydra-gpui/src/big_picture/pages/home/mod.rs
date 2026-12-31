@@ -682,7 +682,8 @@ impl HomePage {
             .as_ref()
             .is_some_and(|u| shelves::on() && !u.read(cx).items.is_empty());
         let has_finish = shelves::on()
-            && !crate::services::to_finish::list(&crate::app::library(), 1).is_empty();
+            && (!crate::services::to_finish::list(&crate::app::library(), 1).is_empty()
+                || crate::services::remote_control::go_on().is_some());
         let has_free = shelves::on() && !crate::services::wishes::free_now().is_empty();
         let sections = self.available_sections(has_updates, has_finish, has_free);
         let region_target =

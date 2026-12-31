@@ -1983,6 +1983,29 @@ fn link_installed(db: &Db, api: &HydraApi, r: &Ref, install: &Path, marker: &Mar
     set_remove(&LINKING, &r.slug);
 }
 
+/// Dev-OS fork: a port that came whole from another PC. Its marker still
+/// says where the program was there.
+pub fn adopt_copy(ctx: &Ctx, r: &Ref, directory: &Path, program: &Path) -> bool {
+    let Some(marker) = read_marker(directory).filter(|m| m.slug == r.slug) else {
+        return false;
+    };
+    let marker = Marker {
+        executable_path: Some(program.to_string_lossy().into_owned()),
+        ..marker
+    };
+    if !program.is_file() || write_marker(directory, &marker).is_err() {
+        return false;
+    }
+    let _ = ctx.db.put_in(
+        keys::RECOMPILATION_INSTALLS,
+        &r.slug,
+        &directory.to_string_lossy().into_owned(),
+    );
+    link_installed(ctx.db, ctx.api, r, directory, &marker);
+    install_progress(&r.slug, "done", None, None, None);
+    true
+}
+
 pub fn refresh_linked(ctx: &Ctx, r: &Ref) {
     let install = install_directory(ctx.db, &r.slug, ctx.downloads);
     let Some(marker) = read_marker(&install).filter(|m| m.slug == r.slug) else {

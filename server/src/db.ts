@@ -482,6 +482,9 @@ addColumn("library", "play_status_at", "TEXT");
 addColumn("devices", "installed", "TEXT NOT NULL DEFAULT '{}'");
 addColumn("devices", "power", "INTEGER NOT NULL DEFAULT 0");
 addColumn("devices", "macs", "TEXT NOT NULL DEFAULT '[]'");
+addColumn("devices", "pcs", "INTEGER NOT NULL DEFAULT 0");
+addColumn("devices", "lent", "TEXT NOT NULL DEFAULT '[]'");
+addColumn("devices", "last", "TEXT NOT NULL DEFAULT 'null'");
 
 export const catalogue = new Db(
   join(config.dataDir, "catalogue.db"),

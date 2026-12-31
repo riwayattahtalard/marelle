@@ -30,9 +30,12 @@ const ACTIONS: Record<string, boolean> = {
   install: true,
   update: true,
   "update-all": false,
+  share: true,
   suspend: false,
   "power-off": false,
 };
+/** What a PC can ask of another one: to lend a game, and to install a port. */
+const BETWEEN_PCS = ["share", "install"];
 /** These ask for a second yes from the PC. */
 const POWER = ["suspend", "power-off"];
 const ENDS = ["done", "refused", "failed"];
@@ -114,6 +117,9 @@ export function devices(ctx: Ctx) {
     wake: !!me && canWake(device, me),
     games: parseJson<string[]>(device.games, []),
     installed: parseJson<Record<string, number>>(device.installed, {}),
+    pcs: !!device.pcs,
+    lent: device.pcs ? parseJson<string[]>(device.lent, []) : [],
+    last: parseJson<object | null>(device.last, null),
   }));
 }
 
@@ -140,6 +146,14 @@ function sizes(value: unknown): Record<string, number> {
   return Object.fromEntries(all);
 }
 
+/** The last game played on a PC, for the others to go on with it. */
+function lastOf(value: unknown): string {
+  if (value === null) return "null";
+  const { game, at, playing } = (value ?? {}) as Row;
+  if (typeof game !== "string" || !game || game.length > 300 || !Number.isSafeInteger(at) || at < 0 || typeof playing !== "boolean") throw new ApiError(400, "device/bad-last");
+  return JSON.stringify({ game, at, playing });
+}
+
 /** What the PC says of itself; only what it gives changes. */
 export async function describe(ctx: Ctx) {
   const pc = mine(ctx, "pc");
@@ -148,6 +162,9 @@ export async function describe(ctx: Ctx) {
   if (body.allowed !== undefined) db.run("UPDATE devices SET allowed = ? WHERE id = ?", JSON.stringify(words(body.allowed, 100, 40, "device/bad-allowed")), pc.id);
   if (body.games !== undefined) db.run("UPDATE devices SET games = ? WHERE id = ?", JSON.stringify(words(body.games, MAX_GAMES, 300, "device/bad-games")), pc.id);
   if (body.installed !== undefined) db.run("UPDATE devices SET installed = ? WHERE id = ?", JSON.stringify(sizes(body.installed)), pc.id);
+  if (body.pcs !== undefined) db.run("UPDATE devices SET pcs = ? WHERE id = ?", body.pcs === true ? 1 : 0, pc.id);
+  if (body.lent !== undefined) db.run("UPDATE devices SET lent = ? WHERE id = ?", JSON.stringify(words(body.lent, MAX_GAMES, 300, "device/bad-lent")), pc.id);
+  if (body.last !== undefined) db.run("UPDATE devices SET last = ? WHERE id = ?", lastOf(body.last), pc.id);
   if (body.power !== undefined) db.run("UPDATE devices SET power = ? WHERE id = ?", body.power === true ? 1 : 0, pc.id);
   if (body.macs !== undefined) {
     const macs = words(body.macs, 8, 17, "device/bad-macs");
@@ -189,8 +206,7 @@ const shown = (command: Command) => {
 };
 
 export async function ask(ctx: Ctx, to: string) {
-  const phone = mine(ctx, "phone");
-  return order(phone, to, await ctx.json());
+  return order(mine(ctx), to, await ctx.json());
 }
 export function order(phone: Row, to: string, body: Row) {
   const id = str(body.id, "command/bad-id", 64, 16);
@@ -205,7 +221,9 @@ export function order(phone: Row, to: string, body: Row) {
   if (!action) throw new ApiError(400, "command/unknown");
   const pc = other(phone.user_id, to);
   if (pc.kind !== "pc") throw new ApiError(400, "command/not-a-pc");
-  if (!allows(pc, phone.id)) throw new ApiError(403, "device/not-allowed");
+  if (phone.kind === "pc") {
+    if (!BETWEEN_PCS.includes(action) || !pc.pcs || pc.id === phone.id) throw new ApiError(403, "device/not-allowed");
+  } else if (action === "share" || !allows(pc, phone.id)) throw new ApiError(403, "device/not-allowed");
   if (POWER.includes(action) && !allowsPower(pc, phone.id)) throw new ApiError(403, "device/no-power");
   if (!isDeviceOnline(to)) throw new ApiError(409, "device/away");
   const command: Command = { id, userId: phone.user_id, from: phone.id, to, action, at: Date.now(), state: "waiting", reason: null };
@@ -245,7 +263,7 @@ export function takeOrder(ctx: Ctx, id: string) {
   if (command.state !== "waiting") throw new ApiError(409, "command/taken");
   if (Date.now() - command.at > COMMAND_MS) throw new ApiError(410, "command/expired");
   command.state = "taken";
-  return { id, action: command.action, shop: command.shop ?? null, objectId: command.objectId ?? null, from: command.from };
+  return { id, action: command.action, shop: command.shop ?? null, objectId: command.objectId ?? null, from: command.from, pc: db.get("SELECT kind FROM devices WHERE id = ?", command.from)?.kind === "pc" };
 }
 
 export async function settle(ctx: Ctx, id: string) {
@@ -255,7 +273,7 @@ export async function settle(ctx: Ctx, id: string) {
   const { state, reason } = await ctx.json();
   if (!ENDS.includes(state)) throw new ApiError(400, "command/bad-answer");
   command.state = state;
-  command.reason = typeof reason === "string" ? reason.slice(0, 200) : null;
+  command.reason = typeof reason === "string" ? reason.slice(0, 300) : null;
   return {};
 }
 

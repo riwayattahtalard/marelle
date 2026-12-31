@@ -182,6 +182,32 @@ impl RecompilationPage {
                     .into_any_element(),
             );
         }
+        if self.from_catalog()
+            && (idle || self.state.installed)
+            && let Some(slug) = self.catalog_text("/slug")
+        {
+            let object_id = format!("{}{slug}", hydra_recomp::OBJECT_ID_PREFIX);
+            let title = self.detail("/name");
+            for (i, offer) in crate::services::elsewhere::from_pcs(
+                "launchbox",
+                &object_id,
+                &title,
+                self.state.installed,
+            )
+            .into_iter()
+            .enumerate()
+            {
+                let at = actions.len().saturating_sub(1);
+                actions.insert(
+                    at,
+                    button(("recomp-from-pc", i), ButtonTheme::Outline)
+                        .glyph(offer.icons().0, 18.)
+                        .label(offer.label())
+                        .on_click(move |_, _, cx| offer.clone().take(cx))
+                        .into_any_element(),
+                );
+            }
+        }
         if self.state.installed
             && self.catalog("/mods").is_some()
             && let Some(slug) = self.catalog_text("/slug")

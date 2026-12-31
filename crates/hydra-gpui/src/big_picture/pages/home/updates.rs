@@ -137,9 +137,20 @@ pub fn to_finish(
     down: Option<FocusOverrideTarget>,
     width: f32,
 ) -> Option<AnyElement> {
-    let mut cells: Vec<Cell> = crate::services::to_finish::list(&crate::app::library(), CELLS - 1)
+    // first, the game left on another PC
+    let left = crate::services::remote_control::go_on().map(|left| Cell {
+        id: format!("{FINISH_REGION_ID}-go-on"),
+        title: left.title.clone(),
+        line: left.short(),
+        citron: true,
+        failed: false,
+        go: Handler::new(move |_, cx| left.clone().take(cx)),
+    });
+    let room = CELLS - 1 - usize::from(left.is_some());
+    let games = crate::services::to_finish::list(&crate::app::library(), room);
+    let mut cells: Vec<Cell> = left
         .into_iter()
-        .map(|game| {
+        .chain(games.into_iter().map(|game| {
             let path = game.path();
             Cell {
                 id: format!("{FINISH_REGION_ID}-{}-{}", game.shop, game.object_id),
@@ -151,7 +162,7 @@ pub fn to_finish(
                     crate::big_picture::navigate(&path, cx);
                 }),
             }
-        })
+        }))
         .collect();
     (!cells.is_empty()).then(|| {
         // at the end: the games keep their places

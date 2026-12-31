@@ -944,11 +944,12 @@ impl GamePage {
                 .children(
                     (!playable && !running)
                         .then(|| crate::services::elsewhere::offers(&entry.game))
-                        .and_then(|offers| offers.into_iter().next())
-                        .map(|offer| {
+                        .into_iter()
+                        .flat_map(|offers| offers.into_iter().take(2).enumerate())
+                        .map(|(i, offer)| {
                             outline_button_in(
                                 crate::custom_theme::slot::HERO_PANEL_ACTION,
-                                "hero-elsewhere",
+                                ["hero-elsewhere", "hero-elsewhere-2"][i],
                                 Some(offer.icons().0),
                                 Some(offer.label().into()),
                                 border,

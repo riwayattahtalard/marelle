@@ -7,6 +7,7 @@
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
+use std::time::{Duration, Instant};
 
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -26,6 +27,8 @@ pub struct Choice {
     pub power: bool,
     /// The player's other PCs aren't told what is installed here
     pub hide_games: bool,
+    /// They may copy the games that are here, and install ports
+    pub pcs: bool,
 }
 
 impl Choice {
@@ -37,6 +40,16 @@ impl Choice {
         self.phones.retain(|id| id != phone);
         if yes {
             self.phones.push(phone.to_string());
+        }
+    }
+
+    /// Whether this order may be followed, whoever the server says sent it.
+    pub fn accepts(&self, order: &Order) -> bool {
+        let between = matches!(order.action, Action::Share(_) | Action::Install(_));
+        if order.pc {
+            self.pcs && between
+        } else {
+            self.allows(&order.from) && !matches!(order.action, Action::Share(_))
         }
     }
 
@@ -70,7 +83,7 @@ impl Game {
     }
 }
 
-/// All a phone can ask for. No path, no address, no command line.
+/// All a phone can ask for, and another PC ([`Choice::accepts`]). No path, no address, no command line.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Action {
     Launch(Game),
@@ -86,6 +99,8 @@ pub enum Action {
     /// Of "Updates ready": its slug
     Update(String),
     UpdateAll,
+    /// Lend the game to the PC that asks, which copies it over the network
+    Share(Game),
     Suspend,
     PowerOff,
 }
@@ -94,6 +109,8 @@ pub enum Action {
 pub struct Order {
     pub id: String,
     pub from: String,
+    /// Sent by another PC, not by a phone
+    pub pc: bool,
     pub action: Action,
 }
 
@@ -122,6 +139,7 @@ fn order(answer: &Value) -> Option<Order> {
         "install" => Action::Install(game()?),
         "update" => Action::Update(game()?.object_id),
         "update-all" => Action::UpdateAll,
+        "share" => Action::Share(game()?),
         "suspend" => Action::Suspend,
         "power-off" => Action::PowerOff,
         _ => return None,
@@ -129,6 +147,7 @@ fn order(answer: &Value) -> Option<Order> {
     Some(Order {
         id: text("id")?,
         from: text("from")?,
+        pc: answer.get("pc").and_then(Value::as_bool) == Some(true),
         action,
     })
 }
@@ -183,6 +202,19 @@ pub struct Told {
     pub stories: BTreeMap<String, f64>,
     /// The network cards that can wake it: `aa:bb:cc:dd:ee:ff`
     pub macs: Vec<String>,
+    /// The games another PC may copy, all of them among `games`
+    pub lent: Vec<String>,
+    pub last: Option<Last>,
+}
+
+/// The last game played on a PC.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Last {
+    /// `shop:id`
+    pub game: String,
+    /// When it was started or closed, in milliseconds
+    pub at: i64,
+    pub playing: bool,
 }
 
 pub fn describe(api: &HydraApi, choice: &Choice, told: &Told) -> Result<(), ApiError> {
@@ -194,6 +226,9 @@ pub fn describe(api: &HydraApi, choice: &Choice, told: &Told) -> Result<(), ApiE
         "games": if choice.on { told.games.keys().collect() } else { Vec::new() },
         "installed": if choice.hide_games { json!({}) } else { json!(told.games) },
         "power": power,
+        "pcs": choice.pcs,
+        "lent": if choice.pcs { told.lent.as_slice() } else { &[] },
+        "last": if choice.hide_games { None } else { told.last.as_ref() },
         "macs": if power { told.macs.as_slice() } else { &[] },
     });
     if choice.on && !told.stories.is_empty() {
@@ -220,6 +255,11 @@ pub struct Device {
     pub mine: bool,
     /// The games of a PC, by `shop:id`, and their bytes (0: unknown)
     pub installed: BTreeMap<String, u64>,
+    /// It takes the orders of the other PCs
+    pub pcs: bool,
+    /// The games it lets them copy
+    pub lent: Vec<String>,
+    pub last: Option<Last>,
 }
 
 pub fn devices(api: &HydraApi) -> Result<Vec<Device>, ApiError> {
@@ -250,8 +290,61 @@ pub fn devices(api: &HydraApi) -> Result<Vec<Device>, ApiError> {
                 .flatten()
                 .map(|(key, bytes)| (key.clone(), bytes.as_u64().unwrap_or(0)))
                 .collect(),
+            pcs: flag(device, "pcs"),
+            lent: device
+                .get("lent")
+                .and_then(Value::as_array)
+                .into_iter()
+                .flatten()
+                .filter_map(|key| key.as_str().map(str::to_string))
+                .collect(),
+            last: device
+                .get("last")
+                .and_then(|last| Last::deserialize(last).ok()),
         })
         .collect())
+}
+
+/// What another PC answered, when it did what it was asked.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Reply {
+    Done(Option<String>),
+    /// Refused or failed: the word says why
+    No(String),
+}
+
+/// This PC asks another one of the account, and waits for its answer. On a
+/// worker.
+pub fn ask(api: &HydraApi, pc: &str, action: &str, game: &Game) -> Result<Reply, ApiError> {
+    const WAIT: Duration = Duration::from_secs(90);
+    let id = uuid::Uuid::new_v4().to_string();
+    let order =
+        json!({ "id": id, "action": action, "shop": game.shop, "objectId": game.object_id });
+    let mut said = api.post(
+        &format!("/profile/devices/{pc}/commands"),
+        &order,
+        Options::default(),
+    )?;
+    let until = Instant::now() + WAIT;
+    loop {
+        let reason = || {
+            said.get("reason")
+                .and_then(Value::as_str)
+                .map(str::to_string)
+        };
+        match said
+            .get("state")
+            .and_then(Value::as_str)
+            .unwrap_or_default()
+        {
+            "done" => return Ok(Reply::Done(reason())),
+            "waiting" | "taken" if Instant::now() < until => {}
+            "waiting" | "taken" | "expired" => return Ok(Reply::No("late".into())),
+            _ => return Ok(Reply::No(reason().unwrap_or_default())),
+        }
+        std::thread::sleep(Duration::from_millis(700));
+        said = api.get(&format!("/profile/commands/{id}"), &[], Options::default())?;
+    }
 }
 
 pub fn remove(api: &HydraApi, id: &str) -> Result<(), ApiError> {
@@ -299,6 +392,29 @@ mod tests {
         ] {
             assert_eq!(said(action, id), None, "{action}");
         }
+    }
+
+    #[test]
+    fn a_pc_asks_for_a_game_or_a_port_only() {
+        let from = |pc: bool, action: &str| {
+            order(&json!({ "id": "a", "from": "p", "pc": pc, "action": action, "shop": "steam", "objectId": "400" }))
+                .unwrap()
+        };
+        let mut choice = Choice {
+            on: true,
+            phones: vec!["p".into()],
+            power: true,
+            ..Choice::default()
+        };
+        assert!(choice.accepts(&from(false, "launch")));
+        assert!(!choice.accepts(&from(false, "share")));
+        assert!(!choice.accepts(&from(true, "share")));
+        choice.pcs = true;
+        assert!(choice.accepts(&from(true, "share")) && choice.accepts(&from(true, "install")));
+        for action in ["launch", "close", "power-off", "update-all"] {
+            assert!(!choice.accepts(&from(true, action)), "{action}");
+        }
+        assert!(!choice.accepts(&from(false, "share")));
     }
 
     #[test]

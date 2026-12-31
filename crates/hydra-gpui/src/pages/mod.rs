@@ -19,6 +19,7 @@ pub mod catalogue_recomp;
 pub mod find; // Dev-OS fork
 pub mod home_finish;
 pub mod home_free; // Dev-OS fork
+pub mod home_go_on; // Dev-OS fork
 pub mod home_recomp;
 pub mod home_resume;
 pub mod home_updates;

@@ -1123,6 +1123,17 @@ impl View {
                         }),
                     ));
                 }
+                if !self.install.installed
+                    && let Some(offer) = self.from_pcs().into_iter().next()
+                {
+                    let glyph = offer.icons().1;
+                    buttons.push(quiet_button(
+                        "recomp-detail-pc",
+                        offer.label(),
+                        glyph,
+                        Handler::new(move |_, cx| offer.clone().take(cx)),
+                    ));
+                }
                 if self.install.installed && self.item.mods.is_some() {
                     let path = format!("/mods/{}", self.item.slug);
                     buttons.push(quiet_button(
@@ -1165,6 +1176,15 @@ impl View {
                     .children(buttons)
                     .into_any_element()
             })
+    }
+
+    fn from_pcs(&self) -> Vec<crate::services::elsewhere::Offer> {
+        crate::services::elsewhere::from_pcs(
+            "launchbox",
+            &self.item.object_id,
+            &self.item.name,
+            self.install.installed,
+        )
     }
 
     fn locate_label(&self) -> &'static str {
@@ -1616,6 +1636,23 @@ impl View {
             ),
         ];
         let still = !self.running && !self.working();
+        // the player's other PCs
+        for (i, offer) in self.from_pcs().into_iter().enumerate() {
+            let words = offer.label();
+            rows.push(filter_panel::row(
+                &format!("recomp-detail-opt-pc-{i}"),
+                offer.icons().1,
+                &words,
+                String::new(),
+                false,
+                false,
+                FocusOverrides::new(),
+                Handler::new(move |_, cx| {
+                    offer.clone().take(cx);
+                    set_dialog(None, cx);
+                }),
+            ));
+        }
         if !self.in_library {
             let item = self.item.clone();
             rows.push(row(

@@ -208,3 +208,35 @@ test("a code brings one phone in", async () => {
   }
   await line.close();
 });
+
+test("a PC asks another one for a game or a port, once it says yes, and for nothing else", async () => {
+  const rog = await device(ana, "pc", "ROG");
+  const tower = await device(ana, "pc", "Tour");
+  const line = await listen(tower);
+  const there = `/profile/devices/${tower.device}/commands`;
+  const code = async (from: Account, more: object, to = there) => (await call(from, "POST", to, order(more))).body.code;
+  assert.equal(await code(rog, { action: "share" }), "device/not-allowed");
+  const last = { game: "steam:400", at: 1000, playing: false };
+  await ok(tower, "PUT", "/profile/devices/mine", { lent: ["steam:400"], last });
+  const seen = async () => (await ok(rog, "GET", "/profile/devices")).find((one: any) => one.id === tower.device);
+  assert.deepEqual([(await seen()).lent, (await seen()).last], [[], last]);
+  await ok(tower, "PUT", "/profile/devices/mine", { pcs: true, remote: true, allowed: [rog.device] });
+  assert.deepEqual((await seen()).lent, ["steam:400"]);
+  for (const action of ["launch", "close", "update-all", "power-off"]) assert.equal(await code(rog, { action }), "device/not-allowed", action);
+  assert.equal(await code(tower, { action: "share" }), "device/not-allowed");
+  await ok(tower, "PUT", "/profile/devices/mine", { allowed: [phone.device] });
+  assert.equal(await code(phone, { action: "share" }), "device/not-allowed");
+  assert.equal(await code(bob, { action: "share" }), "device/unknown");
+
+  const asked = await ok(rog, "POST", there, order({ action: "share" }));
+  const { id } = await line.wait("deviceCommand");
+  const taken = await ok(tower, "POST", `/profile/commands/${id}/take`, {});
+  assert.deepEqual([taken.action, taken.from, taken.pc], ["share", rog.device, true]);
+  const door = `47660 ${"0".repeat(32)} 192.168.1.20`;
+  await ok(tower, "PUT", `/profile/commands/${id}`, { state: "done", reason: door });
+  assert.equal((await ok(rog, "GET", `/profile/commands/${asked.id}`)).reason, door);
+  // The secret is for the one that asked
+  assert.equal((await call(phone, "GET", `/profile/commands/${asked.id}`)).status, 404);
+  for (const bad of [{ last: { game: "", at: 1, playing: false } }, { last: "x" }, { lent: [4] }]) assert.equal((await call(tower, "PUT", "/profile/devices/mine", bad)).status, 400);
+  await line.close();
+});

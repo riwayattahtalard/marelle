@@ -59,7 +59,8 @@ pub fn init(cx: &mut App) {
 
 /// Start or stop the blocker for the running downloads and games.
 fn sync() {
-    let download_active = super::downloads::manager().is_some_and(|m| m.has_active_download());
+    let download_active = super::downloads::manager().is_some_and(|m| m.has_active_download())
+        || super::pc_copy::busy(); // Dev-OS fork
     let running = super::games::running_keys();
     let compatibility_game_active = hydra_launch::power_save::has_running_compatibility_game(
         running.iter().map(String::as_str),

@@ -289,7 +289,8 @@ impl HomePage {
                     .flex_col()
                     .gap(px(14.))
                     .child(marelle::title(say("Resume", "Reprendre"), 24.))
-                    .child(self.resume.clone()),
+                    .child(self.resume.clone())
+                    .children(crate::pages::home_go_on::render()),
             )
             .when(
                 crate::services::port_updates::entity(cx)

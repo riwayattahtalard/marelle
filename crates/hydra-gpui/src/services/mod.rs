@@ -82,6 +82,7 @@ pub mod notifications;
 pub mod notify;
 pub mod offline_cache;
 pub mod package_probe;
+pub mod pc_copy; // Dev-OS fork
 pub mod port_mods; // Dev-OS fork
 pub mod port_updates;
 pub mod power_save;

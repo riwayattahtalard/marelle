@@ -9,7 +9,7 @@ use std::time::Duration;
 
 use hydra_core::api::HydraApi;
 use hydra_core::realtime::Realtime;
-use hydra_core::remote_control::{self as remote, Action, Choice, End, Game, Told};
+use hydra_core::remote_control::{self as remote, Action, Choice, End, Game, Last, Reply, Told};
 use hydra_db::Db;
 use reqwest::blocking::Client;
 use serde_json::{Value, json};
@@ -154,12 +154,20 @@ fn a_phone_asks_and_this_pc_answers() {
         games: [("steam:400".to_string(), 5_000_000_000)].into(),
         stories: [("steam:400".to_string(), 3.5)].into(),
         macs: vec!["02:00:00:00:00:01".into()],
+        lent: vec!["steam:400".into()],
+        last: Some(Last {
+            game: "steam:400".into(),
+            at: 1_767_000_000_000,
+            playing: false,
+        }),
     };
     remote::describe(&api, &choice, &told).unwrap();
     let list = remote::devices(&api).unwrap();
     let here = list.iter().find(|d| d.mine).unwrap();
     assert!(here.online && !here.phone && list.iter().any(|d| d.phone && d.id == id));
     assert_eq!(here.installed, told.games);
+    assert_eq!(here.last, told.last);
+    assert!(!here.pcs && here.lent.is_empty());
     let orders = format!("/profile/devices/{}/commands", here.id);
     let order =
         json!({ "id": "0123456789abcdef", "action": "launch", "shop": "steam", "objectId": "400" });
@@ -169,6 +177,7 @@ fn a_phone_asks_and_this_pc_answers() {
     choice.on = true;
     choice.allow(&id, true);
     remote::describe(&api, &choice, &told).unwrap();
+    let all = told;
     // turning it off takes a yes of its own
     let off = json!({ "id": "fedcba9876543210", "action": "power-off" });
     assert_eq!(phone.ask(post.clone(), &orders, off).0, 403);
@@ -196,6 +205,45 @@ fn a_phone_asks_and_this_pc_answers() {
         json!([])
     );
     wait("deviceWatch");
+
+    // another PC of the account asks for the game
+    let session: Value = http
+        .post(format!("{address}/auth/sign-in"))
+        .json(&json!({ "login": "marelle", "password": "correct horse" }))
+        .send()
+        .unwrap()
+        .json()
+        .unwrap();
+    let other = Arc::new(HydraApi::new(
+        Arc::new(Db::open(dir.join("other")).unwrap()),
+        http.clone(),
+    ));
+    other.sign_in(
+        session["accessToken"].as_str().unwrap(),
+        session["refreshToken"].as_str().unwrap(),
+        session["expiresIn"].as_f64().unwrap(),
+    );
+    other.register_device("ROG", "5.0.23").unwrap();
+    let portal = Game {
+        shop: "steam".into(),
+        object_id: "400".into(),
+    };
+    assert!(remote::ask(&other, &here.id, "share", &portal).is_err());
+    choice.pcs = true;
+    remote::describe(&api, &choice, &all).unwrap();
+    let seen = remote::devices(&other).unwrap();
+    let seen = seen.iter().find(|d| d.id == here.id).unwrap();
+    assert!(seen.pcs && seen.lent == all.lent);
+    let (to, asked) = (here.id.clone(), portal.clone());
+    let answer = std::thread::spawn(move || remote::ask(&other, &to, "share", &asked));
+    let told = wait("deviceCommand")["id"].as_str().unwrap().to_string();
+    let taken = remote::take(&api, &told).unwrap().unwrap();
+    assert!(taken.pc && choice.accepts(&taken));
+    assert_eq!(taken.action, Action::Share(portal));
+    remote::settle(&api, &told, &End::Done(Some("47660 x".into()))).unwrap();
+    let answer = answer.join().unwrap().unwrap();
+    assert_eq!(answer, Reply::Done(Some("47660 x".into())));
+
     remote::remove(&api, &id).unwrap();
     assert_eq!(phone.ask(get, "/profile/me", json!({})).0, 401);
     live.close();

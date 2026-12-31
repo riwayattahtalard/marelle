@@ -141,7 +141,11 @@ fn main() {
     });
     db.put_in(keys::GAMES, "launchbox:ext_longshot", &port)
         .expect("write");
-    let preferences = json!({ "language": "fr", "launchToTrayOnStartup": false });
+    let preferences = json!({
+        "language": "fr",
+        "launchToTrayOnStartup": false,
+        "downloadsPath": folder.join("Telechargements"),
+    });
     db.put(keys::USER_PREFERENCES, &preferences).expect("write");
     // The introductions were read
     for key in [

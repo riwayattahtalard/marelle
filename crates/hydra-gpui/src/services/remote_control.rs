@@ -10,7 +10,9 @@ use std::time::{Duration, Instant};
 
 use gpui::App;
 use hydra_core::library::LibraryGame;
-use hydra_core::remote_control::{self as remote, Action, Choice, Device, End, Game, Order, Told};
+use hydra_core::remote_control::{
+    self as remote, Action, Choice, Device, End, Game, Last, Order, Told,
+};
 use hydra_core::{own_server, test_mode};
 use hydra_downloads::layout;
 use hydra_emulators::recompilation as recomp;
@@ -38,6 +40,9 @@ struct State {
     devices: Vec<Device>,
     /// The ports a phone asked for, and how far they are
     installs: BTreeMap<String, (String, Option<f64>)>,
+    last: Option<Last>,
+    /// The last game was looked for in what is kept
+    looked: bool,
 }
 
 static STATE: Mutex<Option<State>> = Mutex::new(None);
@@ -161,6 +166,206 @@ fn playable() -> BTreeMap<String, u64> {
         .collect()
 }
 
+/// Those another PC may copy.
+fn lent() -> Vec<String> {
+    app::library()
+        .iter()
+        .flat_map(|group| group.members.iter())
+        .filter(|game| super::pc_copy::can_lend(game))
+        .map(|game| format!("{}:{}", game.shop(), game.object_id()))
+        .collect()
+}
+
+/// The last game played here.
+const LAST: &str = "remote-last";
+
+fn last() -> Option<Last> {
+    state(|s| {
+        if !s.looked {
+            s.looked = true;
+            s.last = app::storage_get(LAST)
+                .and_then(|text| serde_json::from_str::<Last>(&text).ok())
+                // Marelle was closed before the game was
+                .map(|last| Last {
+                    playing: false,
+                    ..last
+                });
+        }
+        s.last.clone()
+    })
+}
+
+/// The games that run changed: the other PCs can offer to go on.
+pub fn on_running(running: &std::collections::HashSet<String>, cx: &mut App) {
+    let before = last();
+    let now = chrono::Utc::now().timestamp_millis();
+    let next = match &before {
+        Some(last) if last.playing && running.contains(&last.game) => return,
+        Some(last) if last.playing => Last {
+            game: last.game.clone(),
+            at: now,
+            playing: false,
+        },
+        _ => match running.iter().next() {
+            Some(game) => Last {
+                game: game.clone(),
+                at: now,
+                playing: true,
+            },
+            None => return,
+        },
+    };
+    app::storage_set(LAST, &serde_json::to_string(&next).unwrap_or_default());
+    state(|s| s.last = Some(next));
+    if NAMED.load(Ordering::SeqCst) && !choice().hide_games {
+        describe(cx);
+    }
+}
+
+/// A game played on another PC after the last one here.
+#[derive(Clone, Debug, PartialEq)]
+pub struct GoOn {
+    pub pc: String,
+    pub title: String,
+    pub game: LibraryGame,
+    pub at: i64,
+}
+
+const DISMISSED: &str = "remote-go-on-dismissed";
+/// Older than this, it is no longer something to go on with.
+const RECENT_MS: i64 = 14 * 24 * 3_600_000;
+
+fn latest(devices: &[Device], here: i64, now: i64) -> Option<(String, Last)> {
+    devices
+        .iter()
+        .filter(|device| !device.phone && !device.mine)
+        .filter_map(|device| {
+            let last = device.last.clone()?;
+            // still being played there
+            let there = last.playing && device.online;
+            (!there && last.at > here && now - last.at < RECENT_MS)
+                .then(|| (device.name.clone(), last))
+        })
+        .max_by_key(|(_, last)| last.at)
+}
+
+pub fn go_on() -> Option<GoOn> {
+    let now = chrono::Utc::now().timestamp_millis();
+    let dismissed = app::storage_get(DISMISSED)
+        .and_then(|at| at.parse().ok())
+        .unwrap_or(0);
+    let here = last().map_or(0, |last| last.at).max(dismissed);
+    let (pc, last) = if std::env::var_os("HYDRA_DEV_PCS").is_some() {
+        let library = app::library();
+        let game = &library.first()?.game;
+        let last = Last {
+            game: format!("{}:{}", game.shop(), game.object_id()),
+            at: now - 26 * 3_600_000,
+            playing: false,
+        };
+        (last.at > dismissed).then(|| ("PC-SALON".to_string(), last))?
+    } else {
+        state(|s| latest(&s.devices, here, now))?
+    };
+    let (shop, object_id) = last.game.split_once(':')?;
+    let (game, title) = known(&Game {
+        shop: shop.into(),
+        object_id: object_id.into(),
+    })?;
+    Some(GoOn {
+        pc,
+        title,
+        game,
+        at: last.at,
+    })
+}
+
+impl GoOn {
+    /// "Joué hier sur PC-SALON"
+    pub fn line(&self) -> String {
+        use crate::marelle::{french, say};
+        use chrono::{Local, TimeZone};
+        let day = |ms| {
+            Local
+                .timestamp_millis_opt(ms)
+                .single()
+                .map(|at| at.date_naive())
+        };
+        let days = day(chrono::Utc::now().timestamp_millis())
+            .zip(day(self.at))
+            .map_or(0, |(now, then)| (now - then).num_days());
+        let when = match days {
+            ..=0 => say("today", "aujourd'hui").to_string(),
+            1 => say("yesterday", "hier").to_string(),
+            days if french() => format!("il y a {days} jours"),
+            days => format!("{days} days ago"),
+        };
+        if french() {
+            format!("Joué {when} sur {}", self.pc)
+        } else {
+            format!("Played {when} on {}", self.pc)
+        }
+    }
+
+    /// Its save doesn't come by itself.
+    pub fn save_stays(&self) -> bool {
+        use hydra_cloud_save::automatic::{Mode, read_mode};
+        read_mode(&app::db(), self.game.object_id(), self.game.shop()) == Mode::Disabled
+    }
+
+    fn copy(&self) -> Option<super::elsewhere::Offer> {
+        super::elsewhere::offers(&self.game).into_iter().find(|o| {
+            matches!(
+                o,
+                super::elsewhere::Offer::Copy(..) | super::elsewhere::Offer::Copying(..)
+            )
+        })
+    }
+
+    pub fn label(&self) -> String {
+        use crate::marelle::say;
+        if self.game.is_playable() {
+            return say("Go on here", "Reprendre ici").into();
+        }
+        self.copy().map_or_else(
+            || say("See the game", "Voir le jeu").into(),
+            |offer| offer.label(),
+        )
+    }
+
+    /// For a narrow cell: how far its copy is, else [`Self::line`].
+    pub fn short(&self) -> String {
+        let key = format!("{}:{}", self.game.shop(), self.game.object_id());
+        super::pc_copy::progress_label(&key).unwrap_or_else(|| self.line())
+    }
+
+    /// Starts it (its save is fetched on the way), or brings it here first.
+    pub fn take(self, cx: &mut App) {
+        if self.game.is_playable() {
+            return games::play(self.game.shop(), self.game.object_id(), cx);
+        }
+        if let Some(offer) = self.copy() {
+            return offer.take(cx);
+        }
+        let path = format!(
+            "/game/{}/{}?title={}",
+            self.game.shop(),
+            self.game.object_id(),
+            crate::nav::encode(&self.title)
+        );
+        if crate::big_picture::is_open() {
+            crate::big_picture::navigate(&path, cx);
+        } else {
+            crate::shell::navigate(&path, cx);
+        }
+    }
+
+    pub fn dismiss(&self, cx: &mut App) {
+        app::storage_set(DISMISSED, &self.at.to_string());
+        cx.refresh_windows();
+    }
+}
+
 /// Something is told of the games: to the phones, or to the other PCs.
 fn tells(choice: &Choice) -> bool {
     choice.on || !choice.hide_games
@@ -169,8 +374,12 @@ fn tells(choice: &Choice) -> bool {
 /// The library was read again: the phone learns what came and went.
 pub fn library_loaded(cx: &mut App) {
     if NAMED.load(Ordering::SeqCst) && tells(&choice()) {
-        let games = playable();
-        if state(|s| s.told.as_ref().is_none_or(|told| told.games != games)) {
+        let (games, lent) = (playable(), lent());
+        if state(|s| {
+            s.told
+                .as_ref()
+                .is_none_or(|told| told.games != games || told.lent != lent)
+        }) {
             describe(cx);
         }
     }
@@ -199,6 +408,8 @@ fn describe(_: &mut App) {
         games: playable(),
         stories: super::to_finish::known(),
         macs: Vec::new(),
+        lent: lent(),
+        last: last(),
     };
     ui_thread::spawn(
         "remote-describe",
@@ -222,6 +433,35 @@ fn describe(_: &mut App) {
 
 pub fn phones() -> Vec<Device> {
     state(|s| s.devices.iter().filter(|d| d.phone).cloned().collect())
+}
+
+/// The other PCs that are on.
+pub fn other_pcs() -> Vec<Device> {
+    if std::env::var_os("HYDRA_DEV_PCS").is_some() {
+        return vec![Device {
+            id: "sample".into(),
+            name: "PC-SALON".into(),
+            phone: false,
+            web: false,
+            online: true,
+            mine: false,
+            installed: BTreeMap::new(),
+            pcs: true,
+            lent: app::library()
+                .iter()
+                .flat_map(|group| group.members.iter())
+                .map(|game| format!("{}:{}", game.shop(), game.object_id()))
+                .collect(),
+            last: None,
+        }];
+    }
+    state(|s| {
+        s.devices
+            .iter()
+            .filter(|device| !device.phone && !device.mine && device.online)
+            .cloned()
+            .collect()
+    })
 }
 
 /// The player's other PCs that have the game: their names, its bytes there
@@ -386,13 +626,14 @@ fn known(game: &Game) -> Option<(LibraryGame, String)> {
 }
 
 fn follow(order: Order, cx: &mut App) {
-    let Order { id, from, action } = order;
+    let accepted = choice().accepts(&order);
+    let Order { id, action, .. } = order;
     log::info!("[remote] {action:?}");
     let refuse = |why| answer(id.clone(), End::Refused(why));
-    if !choice().allows(&from) {
+    if !accepted {
         return refuse("not-allowed");
     }
-    if test_mode::block("an order of the phone") {
+    if test_mode::block("an order of a phone or a PC") {
         return refuse("test");
     }
     match action {
@@ -521,6 +762,13 @@ fn follow(order: Order, cx: &mut App) {
             }
             port_updates::start_all(cx);
             answer(id, End::Done(None));
+        }
+        Action::Share(game) => {
+            let Some((found, title)) = known(&game) else {
+                return refuse("not-installed");
+            };
+            // on a thread of its own: a big folder takes a while to list
+            std::thread::spawn(move || answer(id, super::pc_copy::lend(&found, title)));
         }
         Action::Suspend | Action::PowerOff => {
             if !choice().power {
@@ -822,6 +1070,39 @@ fn now(cx: &mut App) -> Value {
 
 #[cfg(test)]
 mod tests {
+    use super::*;
+
+    #[test]
+    fn the_last_game_elsewhere_is_offered() {
+        let pc = |name: &str, at: i64, playing: bool, online: bool| Device {
+            id: name.into(),
+            name: name.into(),
+            phone: false,
+            web: false,
+            online,
+            mine: name == "ici",
+            installed: BTreeMap::new(),
+            pcs: false,
+            lent: Vec::new(),
+            last: Some(Last {
+                game: "steam:400".into(),
+                at,
+                playing,
+            }),
+        };
+        let now = 2 * RECENT_MS;
+        let offered = |devices: &[Device], here: i64| latest(devices, here, now).map(|(pc, _)| pc);
+        let tower = pc("tour", now - 10, false, true);
+        let both = [pc("ici", now - 1, false, true), tower.clone()];
+        assert_eq!(offered(&both, now - 20).as_deref(), Some("tour"));
+        // played here since
+        assert_eq!(offered(&both, now - 5), None);
+        assert_eq!(offered(&[pc("tour", now - 10, true, true)], 0), None);
+        // it was turned off in the middle of the game
+        assert!(offered(&[pc("tour", now - 10, true, false)], 0).is_some());
+        assert_eq!(offered(&[pc("tour", 5, false, true)], 0), None);
+    }
+
     #[test]
     fn the_drive_of_a_game() {
         assert_eq!(super::drive_of(r"d:\Jeux\a.exe").as_deref(), Some("D:"));

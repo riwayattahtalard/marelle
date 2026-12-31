@@ -263,6 +263,30 @@ impl SettingsPage {
                         remote::choose(|choice| choice.hide_games = !choice.hide_games, cx)
                     }),
                 )
+                .child(
+                    checkbox(
+                        "remote-control-pcs",
+                        choice.pcs,
+                        say(
+                            "Let my other PCs copy the games installed here, and install ports",
+                            "Laisser mes autres PC copier les jeux installés ici, et installer des ports sur ce PC",
+                        ),
+                        false,
+                    )
+                    .on_click(move |_, _, cx| {
+                        let on = !remote::choice().pcs;
+                        remote::choose(|choice| choice.pcs = on, cx);
+                        if on && !hydra_core::test_mode::block("the door of the copies") {
+                            hydra_downloads::home_copy::knock();
+                        }
+                    }),
+                )
+                .when(choice.pcs, |d| {
+                    d.child(muted(say(
+                        "A game goes from one PC to the other over your home network, without downloading it again. If Windows asks about the network, accept for private networks. The games of Steam, Epic, GOG, Xbox and the like stay with their store.",
+                        "Un jeu passe d'un PC à l'autre par le réseau de la maison, sans le retélécharger. Si Windows pose une question sur le réseau, acceptez pour les réseaux privés. Les jeux de Steam, Epic, GOG, Xbox et autres restent à leur boutique.",
+                    )))
+                })
                 .children(self.phone_addresses().map(|address| {
                     let words = if marelle::french() {
                         format!(
