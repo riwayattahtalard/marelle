@@ -642,3 +642,25 @@ Il faut un serveur en version 0.6.0 : celui de ce PC, ou le Pi une fois mis à j
 ## Mis de côté : le Raspberry Pi
 
 À tester quand le Pi sera prêt : installation du serveur, mémoire utilisée sur 1 Go, découverte sur le réseau, transfert depuis ce PC avec le code d'invitation, changement d'adresse, plusieurs appareils sur le même compte, amis et messages entre deux comptes, copies de nuit, accès hors de chez vous.
+
+## 18. Page du téléphone : ce soir, recomps, amis et succès
+
+Il faut un serveur en version 0.7.0. Les durées (« encore environ 3 h ») demandent aussi la version de Marelle qui suit la 5.0.21 sur le PC : sans elle, les idées s'affichent sans durée.
+
+- [ ] **18.1 · Ce soir (P1)**
+  - Faire : **Ce soir**, choisir 30 min puis 4 h, « D'autres idées », et lancer un des jeux.
+  - Attendu : seulement des jeux installés sur le PC, une raison qui a du sens, et le jeu démarre.
+  - Note :
+- [ ] **18.2 · Installer un recomp (P1)** — jamais essayé sur un vrai PC depuis cette page
+  - Faire : **Recomps**, chercher « zelda n64 » ou un autre, ouvrir une fiche, **Installer sur…**, puis suivre dans **Mon PC**.
+  - Attendu : l'installation avance dans **Mon PC**, puis le recomp est dans la bibliothèque du PC. Ses fichiers de jeu, s'il en demande, se donnent sur le PC.
+  - Note :
+- [ ] **18.3 · Succès (P2)**
+  - Faire : page d'un jeu Steam, **Voir les succès**.
+  - Attendu : les obtenus d'abord avec leur date, et la description des succès cachés reste secrète.
+  - Note :
+- [ ] **18.4 · Amis et messages (P2)**
+  - Avant : un second compte sur le même serveur.
+  - Faire : ajouter cet ami par son pseudo, accepter la demande de l'autre côté, s'écrire depuis le téléphone et depuis l'app.
+  - Attendu : les messages arrivent des deux côtés en quelques secondes, et l'onglet compte ceux qui ne sont pas lus.
+  - Note :

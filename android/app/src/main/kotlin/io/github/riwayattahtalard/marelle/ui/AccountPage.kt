@@ -46,7 +46,8 @@ fun AccountPage(account: Account, repository: Repository, me: Me?, waiting: Int,
                 Text(me?.displayName.orEmpty().ifEmpty { me?.username.orEmpty() }, style = MaterialTheme.typography.titleLarge)
                 Line(stringResource(R.string.account_server), account.address.substringAfter("://"))
                 Line(stringResource(R.string.account_version), account.version)
-                synced?.let { Line(stringResource(R.string.account_synced), ago(it)) }
+                // Always a line: read a moment later, it would push the button away from the finger
+                Line(stringResource(R.string.account_synced), synced?.let { ago(it) } ?: "–")
                 Line(stringResource(R.string.account_app), BuildConfig.VERSION_NAME)
                 if (waiting > 0) Text(pluralStringResource(R.plurals.account_waiting, waiting, waiting), color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodyMedium)
             }

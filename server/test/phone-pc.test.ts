@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { WebSocket } from "ws";
 import { startSession } from "../src/auth.ts";
+import { keep } from "../src/catalogue/games.ts";
 
 const ana = await account("ana");
 const bob = await account("bob");
@@ -27,11 +28,12 @@ async function browser(login: string, agent = "Mozilla/5.0 (iPhone; CPU iPhone O
   const send = (path: string, body: object, headers = {}) => go(path, { method: "POST", body: JSON.stringify(body), headers });
   return { jar, go, send, text: async (path: string) => (await go(path)).text() };
 }
+keep("ports", { dusk: { name: "Dusk", cover: null, game: "Twilight", origin: "GameCube", blurb: "", version: "1", size: "", needs: "", released: "2026-01-01", pc: true } });
 const order = { id: "a".repeat(32), action: "launch", shop: "steam", objectId: "400" };
 const phone = await browser("ana");
 
 test("an iPhone becomes a phone of the account, once, and the PC decides", async () => {
-  assert.match(await phone.text("/phone/game/steam/400"), /<a href="\/phone\/pc">Pour lancer/);
+  assert.match(await phone.text("/phone/game/steam/400"), /<a href="\/phone\/pc">Pour piloter/);
   const page = await phone.text("/phone/pc");
   assert.match(page, /Salon &#60;1&#62;/);
   assert.match(page, /cochez « iPhone »/);
@@ -72,6 +74,20 @@ test("a game started from the phone page", async () => {
   assert.match(page, new RegExp(`data-live="${named.id}"`));
   assert.match(page, /title="Portal"/);
 
+  // The catalog of the ports, and a port to install on the PC
+  const recomp = await phone.text("/phone/recomps/ext_dusk");
+  assert.match(recomp, /data-ask="[^"]*install[^"]*ext_dusk[^"]*">Installer sur Salon/);
+  await ok(pc, "PUT", "/profile/devices/mine", { games: ["steam:400", "launchbox:ext_dusk"], stories: { "steam:400": 4, "steam:620": 9 } });
+  assert.match(await phone.text("/phone/recomps/ext_dusk"), /Déjà installé sur Salon/);
+  assert.equal((await fetch(`${base}/profile/devices/mine`, { method: "PUT", headers: { Authorization: `Bearer ${pc.token}` }, body: JSON.stringify({ stories: { a: "9" } }) })).status, 400);
+
+  // What to play tonight: only what is on the PC, with its button and why
+  const tonight = await phone.text("/phone/tonight?hours=4");
+  assert.match(tonight, /<b>Portal<\/b><\/a><span class="meta">Se finit d&#39;une traite<\/span><div class="acts"><button[^>]*data-ask="[^"]*launch/);
+  assert.doesNotMatch(tonight, /Portal 2/);
+  await ok(ana, "PUT", "/profile/games/steam/620/status", { status: "todo" });
+  assert.match(await phone.text("/phone/tonight"), /À finir<\/h2>[\s\S]*Portal 2<\/b><\/a><span class="meta">Environ 9 h/);
+
   assert.equal((await phone.send(`/phone/pc/${named.id}/ask`, order, { origin: "http://elsewhere.example" })).status, 403);
   assert.equal((await phone.send(`/phone/pc/${named.id}/ask`, { ...order, action: "run" })).status, 400);
   assert.equal((await (await phone.send(`/phone/pc/${named.id}/ask`, order)).json()).state, "waiting");
@@ -92,6 +108,8 @@ test("signed out, it is a phone no more", async () => {
 
 test("the scripts of the page can be read by a browser", async () => {
   const again = await browser("ana");
-  const script = /<script nonce="[^"]+">([\s\S]*)<\/script>/.exec(await again.text("/phone/pc"))![1]!;
-  assert.doesNotThrow(() => new Function(script));
+  for (const path of ["/phone/pc", "/phone/tonight", "/phone/recomps/ext_dusk"]) {
+    const script = /<script nonce="[^"]+">([\s\S]*)<\/script>/.exec(await again.text(path))![1]!;
+    assert.doesNotThrow(() => new Function(script), path);
+  }
 });

@@ -84,8 +84,11 @@ class AccountTest : Screens() {
         press("Compte")
         picture("account")
         app.onNodeWithText("Se déconnecter").performClick()
+        val sure = hasText("Se déconnecter") and SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button) and hasAnyAncestor(isDialog())
+        // On a busy machine the dialog is there before what it holds
+        app.waitUntil(15_000) { app.onAllNodes(sure).fetchSemanticsNodes().isNotEmpty() }
         app.onNode(isDialog()).captureRoboImage("build/screens/sign-out.png")
-        app.onNode(hasText("Se déconnecter") and SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button) and hasAnyAncestor(isDialog())).performClick()
+        app.onNode(sure).performClick()
         appears("Adresse du serveur")
         assertNull(marelle.current.value)
     }

@@ -7,7 +7,7 @@ import { findRow, gameAssets } from "../library.ts";
 import { escape, localeOf } from "../page.ts";
 import { bePhone, phoneOf } from "../phone-device.ts";
 import { isDeviceOnline } from "../realtime.ts";
-import { lookOf, readyFor } from "../port-looks.ts";
+import { portOf, readyFor } from "../ports.ts";
 import { acting, cover, mine, named, pageOf, show, user } from "./phone.ts";
 import { WORDS, askScript, gamesOf, pcsOf } from "./phone-remote.ts";
 
@@ -50,7 +50,7 @@ mine("/phone/pc", async (ctx, userId, texts) => {
       const row = findRow(userId, shop, objectId);
       if (!row || row.concealed) return [];
       const assets = gameAssets(shop, objectId, row.title);
-      return [{ title: named(shop, objectId, assets.title), cover: assets.coverImageUrl ?? lookOf(objectId)?.cover ?? null, to: pageOf(shop, objectId) }];
+      return [{ title: named(shop, objectId, assets.title), cover: assets.coverImageUrl ?? portOf(objectId)?.cover ?? null, to: pageOf(shop, objectId) }];
     }).sort((a, b) => a.title.localeCompare(b.title, locale));
     const grid = games.map((game) => `<a class="game" title="${escape(game.title)}" href="${game.to}">${cover(game.cover, game.title)}<b>${escape(game.title)}</b></a>`).join("");
     return `${head}${online ? `<div data-live="${pc.id}"><p>${words.listening}</p></div>` : ""}${grid ? `<h2>${words.games}</h2><div class="grid">${grid}</div>` : ""}`;

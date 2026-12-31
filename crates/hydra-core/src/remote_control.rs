@@ -5,6 +5,7 @@
 //! for that phone, and only what [`Action`] names exists. The server gives an
 //! order once, within a minute.
 
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
@@ -164,12 +165,21 @@ pub fn settle(api: &HydraApi, id: &str, end: &End) -> Result<(), ApiError> {
     .map(drop)
 }
 
-/// Tells the server what the player chose, and the games that can be started.
-pub fn describe(api: &HydraApi, choice: &Choice, games: Option<&[String]>) -> Result<(), ApiError> {
+/// Tells the server what the player chose, the games that can be started and
+/// the hours their stories last (a server older than 0.7.0 leaves those aside).
+pub fn describe(
+    api: &HydraApi,
+    choice: &Choice,
+    games: Option<&[String]>,
+    stories: &BTreeMap<String, f64>,
+) -> Result<(), ApiError> {
     let mut body = json!({ "remote": choice.on, "allowed": choice.phones });
     if let Some(games) = games {
         // the names of the games are nobody's business while it is off
         body["games"] = if choice.on { json!(games) } else { json!([]) };
+        if choice.on && !stories.is_empty() {
+            body["stories"] = json!(stories);
+        }
     }
     api.put("/profile/devices/mine", &body, Options::default())
         .map(drop)

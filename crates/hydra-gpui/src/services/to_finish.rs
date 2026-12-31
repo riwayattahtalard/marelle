@@ -2,7 +2,7 @@
 //! ones to play, with how long the story still takes (HowLongToBeat). A
 //! length is asked for once per game and kept in the database.
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::sync::{LazyLock, Mutex};
 
 use gpui::App;
@@ -55,6 +55,15 @@ pub fn hours_left(group: &Presentation) -> Option<f64> {
     let stories = STORIES.lock().unwrap_or_else(|e| e.into_inner());
     let story = stories.get(&key(group)).copied().flatten();
     left(story, group.game.displayed_play_time())
+}
+
+/// The stories whose length is known, by game key, for the phone.
+pub fn known() -> BTreeMap<String, f64> {
+    let stories = STORIES.lock().unwrap_or_else(|e| e.into_inner());
+    stories
+        .iter()
+        .filter_map(|(key, hours)| Some((key.clone(), (*hours)?)))
+        .collect()
 }
 
 fn line(status: PlayStatus, story: Option<f64>, played_ms: f64) -> String {
@@ -187,7 +196,10 @@ pub fn library_loaded(groups: &[Presentation], _cx: &mut App) {
                     .insert(key, hours);
             }
         },
-        |(), cx| cx.refresh_windows(),
+        |(), cx| {
+            super::remote_control::stories_known(cx);
+            cx.refresh_windows();
+        },
     );
 }
 

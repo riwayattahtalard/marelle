@@ -150,7 +150,8 @@ fn a_phone_asks_and_this_pc_answers() {
     };
 
     let mut choice = Choice::default();
-    remote::describe(&api, &choice, Some(&["steam:400".into()])).unwrap();
+    let stories = [("steam:400".to_string(), 3.5)].into();
+    remote::describe(&api, &choice, Some(&["steam:400".into()]), &stories).unwrap();
     let list = remote::devices(&api).unwrap();
     let here = list.iter().find(|d| d.mine).unwrap();
     assert!(here.online && !here.phone && list.iter().any(|d| d.phone && d.id == id));
@@ -162,7 +163,7 @@ fn a_phone_asks_and_this_pc_answers() {
 
     choice.on = true;
     choice.allow(&id, true);
-    remote::describe(&api, &choice, Some(&["steam:400".into()])).unwrap();
+    remote::describe(&api, &choice, Some(&["steam:400".into()]), &stories).unwrap();
     assert_eq!(phone.ask(post, &orders, order).0, 200);
     let told = wait("deviceCommand")["id"].as_str().unwrap().to_string();
     let taken = remote::take(&api, &told).unwrap().unwrap();

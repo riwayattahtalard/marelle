@@ -181,7 +181,7 @@ route("GET", "/users/:id/friends", (ctx) => {
 });
 route("GET", "/users/:id/reviews", (ctx) => reviewsOf(ctx, openUser(ctx.userId, ctx.params.id!).id));
 
-const unlocks = (userId: string, shop: string, objectId: string) =>
+export const unlocks = (userId: string, shop: string, objectId: string) =>
   new Map(
     db.all("SELECT name, unlock_time FROM unlocks WHERE user_id = ? AND shop = ? AND object_id = ?", userId, shop, objectId)
       .map((row) => [String(row.name).toUpperCase(), row.unlock_time as number]),

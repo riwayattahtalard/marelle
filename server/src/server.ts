@@ -29,6 +29,10 @@ import "./routes/phone.ts";
 import "./routes/devices.ts";
 import "./routes/phone-pc.ts";
 import "./routes/phone-wishes.ts";
+import "./routes/phone-tonight.ts";
+import "./routes/phone-recomps.ts";
+import "./routes/phone-achievements.ts";
+import "./routes/phone-friends.ts";
 import "./routes/wishlist.ts";
 import "./routes/goals.ts";
 

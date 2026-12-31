@@ -33,6 +33,8 @@ struct State {
     choice: Option<Choice>,
     /// The games last told to the server
     games: Option<Vec<String>>,
+    /// The lengths of stories last told
+    stories: BTreeMap<String, f64>,
     watched: Option<Instant>,
     devices: Vec<Device>,
     /// The ports a phone asked for, and how far they are
@@ -163,20 +165,34 @@ pub fn library_loaded(cx: &mut App) {
     }
 }
 
+/// The lengths of the stories came in.
+pub fn stories_known(cx: &mut App) {
+    if NAMED.load(Ordering::SeqCst)
+        && choice().on
+        && state(|s| s.stories != super::to_finish::known())
+    {
+        describe(cx);
+    }
+}
+
 fn describe(_: &mut App) {
     if !possible() || !app::api().is_device() || test_mode::skip("this PC's games for the phone") {
         return;
     }
     let choice = choice();
     let games = playable();
+    let stories = super::to_finish::known();
     ui_thread::spawn(
         "remote-describe",
         move || {
             // one at a time, or an older one could come last
             static TURN: Mutex<()> = Mutex::new(());
             let _turn = TURN.lock().unwrap_or_else(|e| e.into_inner());
-            match remote::describe(&app::api(), &choice, Some(&games)) {
-                Ok(()) => state(|s| s.games = Some(games)),
+            match remote::describe(&app::api(), &choice, Some(&games), &stories) {
+                Ok(()) => state(|s| {
+                    s.games = Some(games);
+                    s.stories = stories;
+                }),
                 Err(error) => log::info!("[remote] the server wasn't told: {error}"),
             }
         },

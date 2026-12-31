@@ -27,12 +27,11 @@ route("GET", "/profile/friends/search", (ctx) => {
 // ---- requests
 
 const REQUESTS = "/profile/friend-requests";
-route("GET", REQUESTS, (ctx) => {
-  const userId = requireUser(ctx);
-  return db
+export const requestsOf = (base: string, userId: string) =>
+  db
     .all("SELECT a, u.* FROM friendships f JOIN users u ON u.id = CASE WHEN f.a = ? THEN f.b ELSE f.a END WHERE f.status = 'PENDING' AND (f.a = ? OR f.b = ?) ORDER BY f.created_at DESC", userId, userId, userId)
-    .map((row) => ({ ...card(ctx.base, row), type: row.a === userId ? "SENT" : "RECEIVED" }));
-});
+    .map((row) => ({ ...card(base, row), type: row.a === userId ? "SENT" : "RECEIVED" }));
+route("GET", REQUESTS, (ctx) => requestsOf(ctx.base, requireUser(ctx)));
 function accept(sender: string, receiver: string) {
   db.run("UPDATE friendships SET status = 'ACCEPTED' WHERE a = ? AND b = ?", sender, receiver);
   const user = findUser(receiver)!;
@@ -41,10 +40,8 @@ function accept(sender: string, receiver: string) {
   publish(receiver, "friendPresence", { friendId: sender, isOnline: isOnline(sender) });
   for (const id of [sender, receiver]) giveBadges(id);
 }
-route("POST", REQUESTS, async (ctx) => {
-  const userId = requireUser(ctx);
+export function askFriend(userId: string, code: string) {
   rateLimit(`friend:${userId}`, 30, 60 * 60_000);
-  const code = String((await ctx.json()).friendCode ?? "").trim();
   // The app gives the 8-character code; a username works too
   const friend = findUser(code) ?? db.get("SELECT * FROM users WHERE username = ?", code);
   if (!friend || friend.id === userId || hasBlocked(friend.id, userId)) throw new ApiError(404, "user/not-found");
@@ -61,17 +58,17 @@ route("POST", REQUESTS, async (ctx) => {
   notify(friend.id, "FRIEND_REQUEST_RECEIVED", { senderDisplayName: me.display_name, senderId: userId }, me.profile_image, `/profile/${userId}`);
   publish(friend.id, "friendRequest", { senderId: userId });
   return {};
-});
-route("PATCH", `${REQUESTS}/:id`, async (ctx) => {
-  const userId = requireUser(ctx);
-  const { requestState } = await ctx.json();
-  const request = db.get("SELECT * FROM friendships WHERE a = ? AND b = ? AND status = 'PENDING'", ctx.params.id, userId);
+}
+route("POST", REQUESTS, async (ctx) => askFriend(requireUser(ctx), String((await ctx.json()).friendCode ?? "").trim()));
+export function answerFriend(userId: string, sender: string, requestState: unknown) {
+  const request = db.get("SELECT * FROM friendships WHERE a = ? AND b = ? AND status = 'PENDING'", sender, userId);
   if (!request) throw new ApiError(404, "friend-request/not-found");
   if (requestState === "ACCEPTED") accept(request.a, userId);
   else if (requestState === "REFUSED") db.run("DELETE FROM friendships WHERE a = ? AND b = ?", request.a, userId);
   else throw new ApiError(400, "friend-request/bad-state");
   return {};
-});
+}
+route("PATCH", `${REQUESTS}/:id`, async (ctx) => answerFriend(requireUser(ctx), ctx.params.id!, (await ctx.json()).requestState));
 /** Takes back a request, refuses one, or ends a friendship. */
 const undo = (ctx: Ctx) => {
   const userId = requireUser(ctx);
@@ -89,9 +86,9 @@ const chatOf = (a: string, b: string) => [a, b].sort().join(":");
 const canSend = (userId: string, friendId: string) => areFriends(userId, friendId) && !hasBlocked(userId, friendId) && !hasBlocked(friendId, userId);
 
 /** The other person of a chat: a friend, or somebody a chat exists with. */
-function partner(ctx: Ctx) {
-  const userId = requireUser(ctx);
-  const friend = findUser(ctx.params.friend!);
+const partner = (ctx: Ctx) => partnerOf(requireUser(ctx), ctx.params.friend!);
+export function partnerOf(userId: string, friendId: string) {
+  const friend = findUser(friendId);
   if (!friend) throw new ApiError(404, "user/not-found");
   const chat = chatOf(userId, friend.id);
   if (!areFriends(userId, friend.id) && !db.get("SELECT 1 FROM messages WHERE chat = ? LIMIT 1", chat)) throw new ApiError(403, "chat/not-friends");
@@ -128,8 +125,7 @@ const conversations = (userId: string) =>
     .map((row) => ({ row, friendId: row.chat.split(":").find((id: string) => id !== userId) as string }))
     .filter(({ friendId }) => findUser(friendId));
 
-route("GET", CHATS, (ctx) => {
-  const userId = requireUser(ctx);
+export function chatsOf(ctx: Ctx, userId: string) {
   const all = conversations(userId);
   const from = Math.max(0, Number(ctx.query.get("cursor")) || 0);
   const size = take(ctx, 20, 100);
@@ -141,7 +137,9 @@ route("GET", CHATS, (ctx) => {
     })),
     nextCursor: from + size < all.length ? String(from + size) : null,
   };
-});
+}
+route("GET", CHATS, (ctx) => chatsOf(ctx, requireUser(ctx)));
+export const unreadTotal = (userId: string) => conversations(userId).reduce((sum, { row }) => sum + unread(row.chat, userId), 0);
 route("GET", `${CHATS}/unread`, (ctx) => {
   const userId = requireUser(ctx);
   const list = conversations(userId)
@@ -149,8 +147,7 @@ route("GET", `${CHATS}/unread`, (ctx) => {
     .filter((entry) => entry.unreadCount > 0);
   return { totalUnread: list.reduce((sum, entry) => sum + entry.unreadCount, 0), conversations: list };
 });
-route("GET", `${CHATS}/:friend/messages`, (ctx) => {
-  const { userId, friend, chat } = partner(ctx);
+export function messagesOf(ctx: Ctx, { userId, friend, chat }: ReturnType<typeof partnerOf>) {
   const size = take(ctx, 50, 200);
   const after = ctx.query.get("after");
   const before = Number(ctx.query.get("before")) || Number.MAX_SAFE_INTEGER;
@@ -163,7 +160,8 @@ route("GET", `${CHATS}/:friend/messages`, (ctx) => {
     messages: page.map((row) => message(ctx.base, row)), hasMore: rows.length > size, canSend: canSend(userId, friend.id), lastReadSeq: readSeq(chat, userId),
     unreadCount: unread(chat, userId), pendingMessages: [],
   };
-});
+}
+route("GET", `${CHATS}/:friend/messages`, (ctx) => messagesOf(ctx, partner(ctx)));
 const MB = 1024 * 1024;
 const MAX_FILES = 4;
 const maxSize = (type: string) => (type === "image/gif" ? 8 : 2) * MB;
@@ -193,8 +191,7 @@ async function attached(userId: string, chat: string, given: unknown) {
   }
   return found;
 }
-route("POST", `${CHATS}/:friend/messages`, async (ctx) => {
-  const { userId, friend, chat } = partner(ctx);
+export async function sendMessage(ctx: Ctx, { userId, friend, chat }: ReturnType<typeof partnerOf>) {
   const body = await ctx.json();
   const text = typeof body.body === "string" ? body.body.trim() : "";
   const nonce = String(body.clientNonce ?? "").slice(0, 100);
@@ -227,7 +224,8 @@ route("POST", `${CHATS}/:friend/messages`, async (ctx) => {
   const out = message(ctx.base, row);
   for (const id of [friend.id, userId]) publish(id, "chatMessage", { ...out, recipientId: friend.id });
   return out;
-});
+}
+route("POST", `${CHATS}/:friend/messages`, async (ctx) => sendMessage(ctx, partner(ctx)));
 route("GET", `${CHATS}/:friend/pending/:nonce`, (ctx) => {
   const { userId, chat } = partner(ctx);
   const row = db.get("SELECT * FROM messages WHERE chat = ? AND sender_id = ? AND nonce = ?", chat, userId, ctx.params.nonce);
@@ -239,14 +237,14 @@ route("POST", `${CHATS}/:friend/typing`, (ctx) => {
   if (canSend(userId, friend.id)) publish(friend.id, "chatTyping", { senderId: userId });
   return {};
 });
-route("POST", `${CHATS}/:friend/read`, async (ctx) => {
-  const { userId, chat } = partner(ctx);
+export async function markRead(ctx: Ctx, { userId, chat }: ReturnType<typeof partnerOf>) {
   const last = db.get("SELECT COALESCE(MAX(seq), 0) AS seq FROM messages WHERE chat = ?", chat)!.seq as number;
   const body = await ctx.json();
   const seq = Math.min(last, Math.max(0, Math.trunc(Number(body.seq ?? body.upToSeq) || 0)));
   db.run("INSERT INTO chat_reads VALUES (?, ?, ?) ON CONFLICT DO UPDATE SET seq = MAX(seq, excluded.seq)", chat, userId, seq);
   return { unreadCount: unread(chat, userId) };
-});
+}
+route("POST", `${CHATS}/:friend/read`, async (ctx) => markRead(ctx, partner(ctx)));
 async function react(ctx: Ctx, emoji: string | null) {
   const { userId, friend, chat } = partner(ctx);
   const seq = Number(ctx.params.seq);

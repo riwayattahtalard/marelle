@@ -18,7 +18,8 @@ export const WORDS = {
     asking: "Demandé…", done: "C'est fait.", started: "C'est lancé. L'avancement s'affiche plus bas.", failed: "Le PC n'a pas pu le faire.", refused: "Le PC a refusé.", expired: "Le PC n'a pas répondu à temps.", lost: "Pas de réponse du serveur.",
     "not-allowed": "Le PC ne l'autorise plus.", "device/not-allowed": "Le PC ne l'autorise plus.", "device/away": "Le PC est éteint, ou Marelle y est fermée.", "not-installed": "Ce jeu n'est plus installé sur ce PC.", busy: "Un autre jeu tourne déjà.",
     "on-pc": "À faire sur le PC.", "not-seen": "Demandé, mais le jeu ne s'est pas montré.", "still-running": "Le jeu tourne encore.", "not-running": "Ce jeu ne tourne plus.", "no-download": "Ce téléchargement n'existe plus.", "already": "Il tourne déjà.",
-    toAllow: "Pour lancer un jeu de votre PC d'ici, commencez par « Mon PC ».", pcOff: "{pc} est éteint, ou Marelle y est fermée : impossible de le lancer d'ici.", notThere: "Pas installé sur {pc} : impossible de le lancer d'ici.",
+    installing: "L'installation a commencé. Suivez-la dans « Mon PC ».", installed: "Déjà installé, ou en cours d'installation.", "not-in-catalog": "Le catalogue de ce PC ne le connaît pas encore. Réessayez plus tard.", "not-for-pc": "Il ne tourne pas sur ce PC.", pcAway: "{pc} est éteint, ou Marelle y est fermée.",
+    toAllow: "Pour piloter votre PC d'ici, commencez par « Mon PC ».", pcOff: "{pc} est éteint, ou Marelle y est fermée : impossible de le lancer d'ici.", notThere: "Pas installé sur {pc} : impossible de le lancer d'ici.",
     none: "Aucun PC pour l'instant. Ouvrez Marelle sur votre PC, à jour et connectée à ce serveur.",
     allow: "Sur ce PC, ouvrez Marelle : Réglages, Général, Téléphone. Allumez le pilotage, puis cochez « {phone} ». Revenez ensuite sur cette page.",
   },
@@ -30,7 +31,8 @@ export const WORDS = {
     asking: "Asked…", done: "Done.", started: "Started. Its progress shows below.", failed: "The PC couldn't do it.", refused: "The PC refused.", expired: "The PC didn't answer in time.", lost: "No answer from the server.",
     "not-allowed": "The PC no longer allows it.", "device/not-allowed": "The PC no longer allows it.", "device/away": "The PC is off, or Marelle is closed there.", "not-installed": "This game is no longer installed on that PC.", busy: "Another game is running.",
     "on-pc": "To do on the PC.", "not-seen": "Asked, but the game didn't show up.", "still-running": "The game is still running.", "not-running": "This game is no longer running.", "no-download": "This download is gone.", "already": "It is running already.",
-    toAllow: "To start your PC's games from here, begin with \"My PC\".", pcOff: "{pc} is off, or Marelle is closed there: it can't be started from here.", notThere: "Not installed on {pc}: it can't be started from here.",
+    installing: "The installation has started. Follow it in \"My PC\".", installed: "Installed already, or being installed.", "not-in-catalog": "That PC's catalog doesn't know it yet. Try again later.", "not-for-pc": "It doesn't run on that PC.", pcAway: "{pc} is off, or Marelle is closed there.",
+    toAllow: "To control your PC from here, begin with \"My PC\".", pcOff: "{pc} is off, or Marelle is closed there: it can't be started from here.", notThere: "Not installed on {pc}: it can't be started from here.",
     none: "No PC yet. Open Marelle on your PC, up to date and connected to this server.",
     allow: "On that PC, open Marelle: Settings, General, Phone. Turn the control on, then tick \"{phone}\". Then come back to this page.",
   },
@@ -48,7 +50,7 @@ const said=document.getElementById("said");let busy=false;
 async function ask(pc,order){if(busy)return;busy=true;said.textContent=W.asking;
 const id=newId();let a=await json("/phone/pc/"+pc+"/ask",{...order,id});const end=Date.now()+75000;
 while((a.state==="waiting"||a.state==="taken")&&Date.now()<end){await wait(1000);a=await json("/phone/order/"+id)}
-said.textContent=a.state==="done"?order.action.startsWith("update")?W.started:W.done:a.reason==="running"?W.already:Object.hasOwn(W,a.reason??"")?W[a.reason]:W[a.state]??W.lost;busy=false}
+said.textContent=a.state==="done"?order.action==="install"?W.installing:order.action.startsWith("update")?W.started:W.done:a.reason==="running"?W.already:Object.hasOwn(W,a.reason??"")?W[a.reason]:W[a.state]??W.lost;busy=false}
 document.addEventListener("click",e=>{const b=e.target.closest("button[data-ask]");if(!b)return;
 const calm=()=>{if(b.classList.contains("sure")){b.textContent=b.dataset.was;b.classList.remove("sure")}};
 if(b.dataset.sure&&!b.classList.contains("sure")){b.dataset.was=b.textContent;b.textContent=b.dataset.sure;b.classList.add("sure");setTimeout(calm,5000);return}
@@ -82,13 +84,24 @@ export function pcButtons(ctx: Ctx, userId: string, shop: string, objectId: stri
   const all = pcsOf(userId);
   const pcs = phone ? all.filter((pc) => allows(pc, phone.id) && isDeviceOnline(pc.id) && gamesOf(pc).includes(`${shop}:${objectId}`)) : [];
   if (!pcs.length) return { html: whyNot(ctx, phone, all, `${shop}:${objectId}`), script: "" };
-  const locale = localeOf(ctx);
-  const words = WORDS[locale];
   // Asked now, so that the PC has answered when the page looks
   for (const pc of pcs) stateFor(phone!, pc.id);
+  const locale = localeOf(ctx);
+  return { html: `${buttonsOn(pcs, locale, shop, objectId)}<p id="said" class="said" role="status"></p>`, script: `${askScript(locale)}\n${PLAYING}` };
+}
+
+/** The same without the live part, for a page of several games. */
+export function launchButtons(ctx: Ctx, userId: string, shop: string, objectId: string): string {
+  const phone = phoneOf(ctx, userId);
+  const pcs = phone ? pcsOf(userId).filter((pc) => allows(pc, phone.id) && isDeviceOnline(pc.id) && gamesOf(pc).includes(`${shop}:${objectId}`)) : [];
+  return pcs.length ? buttonsOn(pcs, localeOf(ctx), shop, objectId) : "";
+}
+
+function buttonsOn(pcs: Row[], locale: "fr" | "en", shop: string, objectId: string): string {
+  const words = WORDS[locale];
   // With several PCs, the button to close says on which one
   const close = (name: string) => (pcs.length > 1 ? `${words.close} (${name})` : words.close);
   const order = escape(JSON.stringify({ action: "launch", shop, objectId }));
   const buttons = pcs.map((pc) => `<button type="button" data-pc="${pc.id}" data-game="${escape(`${shop}:${objectId}`)}" data-close="${escape(close(pc.name))}" data-ask="${order}">${escape(words.launch.replace("{pc}", () => pc.name))}</button>`).join("");
-  return { html: `<div class="acts">${buttons}</div><p id="said" class="said" role="status"></p>`, script: `${askScript(locale)}\n${PLAYING}` };
+  return `<div class="acts">${buttons}</div>`;
 }

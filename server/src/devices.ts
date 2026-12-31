@@ -7,6 +7,7 @@ import { ACCESS_SECONDS, deviceOf, endSession, requireUser, signToken, startSess
 import { db, type Row } from "./db.ts";
 import { ApiError, rateLimit, str, type Ctx } from "./http.ts";
 import { isDeviceOnline, publish, publishTo } from "./realtime.ts";
+import { tellStories } from "./stories.ts";
 import { longId, parseJson, sha256, shortId } from "./util.ts";
 
 const COMMAND_MS = 60_000;
@@ -128,6 +129,7 @@ export async function describe(ctx: Ctx) {
   if (body.remote !== undefined) db.run("UPDATE devices SET remote = ? WHERE id = ?", body.remote === true ? 1 : 0, pc.id);
   if (body.allowed !== undefined) db.run("UPDATE devices SET allowed = ? WHERE id = ?", JSON.stringify(words(body.allowed, 100, 40, "device/bad-allowed")), pc.id);
   if (body.games !== undefined) db.run("UPDATE devices SET games = ? WHERE id = ?", JSON.stringify(words(body.games, MAX_GAMES, 300, "device/bad-games")), pc.id);
+  if (body.stories !== undefined) tellStories(pc.user_id, body.stories);
   changed(pc.user_id);
   return {};
 }

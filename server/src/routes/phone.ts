@@ -15,18 +15,19 @@ import { findRow, gameAssets, resolveRows, userGames } from "../library.ts";
 import { noteOf, writeNote } from "../notes.ts";
 import { escape, localeOf, page, redirect } from "../page.ts";
 import { findUser } from "../people.ts";
-import { lookOf, readyFor } from "../port-looks.ts";
+import { portOf, readyFor } from "../ports.ts";
 import { currentSession } from "../realtime.ts";
 import { readForm } from "../upload.ts";
 import { nowIso } from "../util.ts";
 import { forgetPhone } from "../phone-device.ts";
 import { webSession } from "../web-session.ts";
 import { bilan } from "./bilan.ts";
+import { unreadTotal } from "./friends.ts";
 import { PC_STYLE, pcButtons } from "./phone-remote.ts";
 
 const TEXTS = {
   fr: {
-    library: "Bibliothèque", pc: "Mon PC", wishes: "Envies", bilan: "Bilan", saves: "Copies", goals: "Objectifs", goalOf: "sur", goalFinished: "jeux terminés", goalHours: "heures de jeu", goalDays: "jours joués", signIn: "Se connecter", signOut: "Se déconnecter", login: "Pseudo ou e-mail", password: "Mot de passe",
+    library: "Bibliothèque", gamesTab: "Jeux", tonight: "Ce soir", recomps: "Recomps", friends: "Amis", allAchievements: "Voir les succès", pc: "Mon PC", wishes: "Envies", bilan: "Bilan", saves: "Copies", goals: "Objectifs", goalOf: "sur", goalFinished: "jeux terminés", goalHours: "heures de jeu", goalDays: "jours joués", signIn: "Se connecter", signOut: "Se déconnecter", login: "Pseudo ou e-mail", password: "Mot de passe",
     wrong: "Pseudo ou mot de passe incorrect.", tooMany: "Trop d'essais. Réessayez dans quelques minutes.", find: "Chercher un jeu", none: "Aucun jeu ici.",
     all: "Tout", todo: "À faire", playing: "En cours", finished: "Terminé", abandoned: "Abandonné", noStatus: "Sans statut", status: "Statut", note: "Note", noteHint: "Où j'en suis, un code, une idée…",
     save: "Enregistrer", played: "Temps de jeu", last: "Dernière partie", never: "Jamais lancé", achievements: "Succès", savedNote: "Enregistré.", now: "En ce moment",
@@ -34,7 +35,7 @@ const TEXTS = {
     copies: "Copies du serveur", copiesText: "Une copie par jour, les sept dernières sont gardées.", noCopies: "Aucune copie pour l'instant.", cloud: "Sauvegardes des jeux", noCloud: "Aucune sauvegarde pour l'instant.", used: "utilisés sur le serveur", files: "fichiers", file: "fichier", back: "Bibliothèque",
   },
   en: {
-    library: "Library", pc: "My PC", wishes: "Wishlist", bilan: "Look back", saves: "Copies", goals: "Goals", goalOf: "of", goalFinished: "games finished", goalHours: "hours played", goalDays: "days with a game", signIn: "Sign in", signOut: "Sign out", login: "Username or email", password: "Password",
+    library: "Library", gamesTab: "Games", tonight: "Tonight", recomps: "Ports", friends: "Friends", allAchievements: "See the achievements", pc: "My PC", wishes: "Wishlist", bilan: "Look back", saves: "Copies", goals: "Goals", goalOf: "of", goalFinished: "games finished", goalHours: "hours played", goalDays: "days with a game", signIn: "Sign in", signOut: "Sign out", login: "Username or email", password: "Password",
     wrong: "Wrong username or password.", tooMany: "Too many tries. Try again in a few minutes.", find: "Find a game", none: "No game here.",
     all: "All", todo: "To play", playing: "Playing", finished: "Finished", abandoned: "Given up", noStatus: "No status", status: "Status", note: "Note", noteHint: "Where I stopped, a code, an idea…",
     save: "Save", played: "Time played", last: "Last played", never: "Never launched", achievements: "Achievements", savedNote: "Saved.", now: "Right now",
@@ -50,6 +51,10 @@ body{display:block;padding:0 0 40px}main{max-width:720px;margin:0 auto;backgroun
 h2{font:700 19px/1.3 Gabarito,"Segoe UI",system-ui,sans-serif;margin:28px 0 12px}
 nav{display:flex;gap:8px;margin:0 0 18px;overflow-x:auto;scrollbar-width:none}nav a{flex:none;padding:9px 14px;border-radius:11px;background:#281a2e;color:#f6effa;text-decoration:none;font-size:15px;font-weight:500}
 nav a[aria-current]{background:#e8f15b;color:#1b1120;font-weight:600}nav.small a{padding:7px 12px;font-size:14px}nav.small a[aria-current]{background:#f6effa}
+nav.tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;overflow:visible}nav.tabs a{padding:10px 2px;text-align:center;font-size:14px;white-space:nowrap}nav.turn{align-items:center;justify-content:center;margin-top:20px}
+.pick{display:flex;gap:14px;align-items:flex-start}.pick .game{flex:none;width:72px}.pick .game .art{font-size:12px;padding:8px}.pick>div{min-width:0;flex:1}.pick>div>a{color:inherit;text-decoration:none}.pick .meta,.ach .meta{display:block;margin-top:3px}.button.soft{background:#38253f;color:#f6effa}
+.person{color:inherit;text-decoration:none}.last{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.new{background:#e8f15b;color:#1b1120;border-radius:7px;padding:1px 7px;font-size:13px}.bubble{width:fit-content;max-width:85%;background:#281a2e;border-radius:14px;padding:10px 13px;margin:0 0 8px;overflow-wrap:anywhere}.bubble.mine{margin-left:auto;background:#4a3553}.bubble p{margin:0;color:#f6effa;font-size:16px;white-space:pre-wrap}.bubble img{display:block;max-width:100%;height:auto;border-radius:11px;margin-bottom:6px}.quote{display:block;border-left:3px solid #e8f15b;padding-left:8px;margin-bottom:6px}textarea.short{min-height:84px}
+.ach{display:flex;gap:14px;align-items:flex-start}.ach img,.ach i{flex:none;width:48px;height:48px;border-radius:11px;background:#38253f}.ach>div{min-width:0;overflow-wrap:anywhere}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(100px,1fr));gap:16px 12px}
 .game{color:inherit;text-decoration:none;min-width:0}.game img,.game .art{display:block;width:100%;aspect-ratio:3/4;object-fit:cover;border-radius:12px;background:#281a2e}.game .art{box-sizing:border-box;padding:12px 10px;font:700 16px/1.2 Gabarito,"Segoe UI",system-ui,sans-serif;color:#cdbdd5;overflow:hidden;overflow-wrap:anywhere}
 .game b{display:block;margin-top:7px;font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.game small,.meta{color:#cdbdd5;font-size:13px}
@@ -66,12 +71,15 @@ const HEAD = `<link rel="manifest" href="/phone/app.webmanifest"><link rel="appl
 
 export const { user, acting, start, stop } = webSession("phone", "/phone");
 
-type Tab = "library" | "pc" | "wishes" | "bilan" | "saves";
+type Tab = "library" | "pc" | "tonight" | "recomps" | "friends" | "wishes" | "bilan" | "saves";
 export function show(ctx: Ctx, tab: Tab, title: string, body: string, script = "") {
   const locale = localeOf(ctx);
   const texts = TEXTS[locale];
-  const link = (to: string, name: Tab) => `<a href="${to}"${tab === name ? ' aria-current="page"' : ""}>${texts[name]}</a>`;
-  const nav = `<nav>${link("/phone", "library")}${link("/phone/pc", "pc")}${link("/phone/wishes", "wishes")}${link("/phone/bilan", "bilan")}${link("/phone/saves", "saves")}</nav>`;
+  const me = user(ctx);
+  const unread = me ? unreadTotal(me) : 0;
+  const link = (to: string, name: Tab, words = texts[name]) => `<a href="${to}"${tab === name ? ' aria-current="page"' : ""}>${words}</a>`;
+  // All in sight: a row that scrolls sideways hid half of them
+  const nav = `<nav class="tabs">${link("/phone", "library", texts.gamesTab)}${link("/phone/pc", "pc")}${link("/phone/tonight", "tonight")}${link("/phone/recomps", "recomps")}${link("/phone/friends", "friends", unread ? `${texts.friends} (${Math.min(unread, 99)})` : texts.friends)}${link("/phone/wishes", "wishes")}${link("/phone/bilan", "bilan")}${link("/phone/saves", "saves")}</nav>`;
   return page(ctx, locale, title, `${nav}${body}`, { style: STYLE, head: HEAD, pictures: true, script });
 }
 /** The page of whoever is signed in, else the sign-in page. */
@@ -111,9 +119,9 @@ route("POST", "/phone/sign-out", (ctx) => {
 /** A port the catalog doesn't tell: its id is made of its name. */
 export const named = (shop: string, objectId: string, title: string) =>
   title === objectId && objectId.startsWith("ext_")
-    ? lookOf(objectId)?.name ?? objectId.slice(4).split(/[-_]+/).filter(Boolean).map((word) => word[0]!.toUpperCase() + word.slice(1)).join(" ")
+    ? portOf(objectId)?.name ?? objectId.slice(4).split(/[-_]+/).filter(Boolean).map((word) => word[0]!.toUpperCase() + word.slice(1)).join(" ")
     : title;
-const time = (seconds: number) => {
+export const time = (seconds: number) => {
   const minutes = Math.round(seconds / 60);
   return minutes < 60 ? `${minutes} min` : minutes < 600 ? `${Math.floor(minutes / 60)} h${minutes % 60 ? ` ${String(minutes % 60).padStart(2, "0")}` : ""}` : `${Math.round(minutes / 60)} h`;
 };
@@ -140,7 +148,7 @@ mine("/phone", async (ctx, userId, texts) => {
   const grid = games.map((game) => {
     const name = named(game.shop, game.objectId, game.title);
     const title = escape(name);
-    return `<a class="game" title="${title}" href="${pageOf(game.shop, game.objectId)}">${cover(game.customLibraryImageUrl ?? game.coverImageUrl ?? lookOf(game.objectId)?.cover ?? null, name)}<b>${title}</b><small>${game.playTimeInSeconds ? time(game.playTimeInSeconds) : texts.never}</small></a>`;
+    return `<a class="game" title="${title}" href="${pageOf(game.shop, game.objectId)}">${cover(game.customLibraryImageUrl ?? game.coverImageUrl ?? portOf(game.objectId)?.cover ?? null, name)}<b>${title}</b><small>${game.playTimeInSeconds ? time(game.playTimeInSeconds) : texts.never}</small></a>`;
   }).join("");
   const list = games.length ? `<label>${texts.find}<input id="find" type="search"></label>${filters}<div class="grid">${grid}</div>` : `${filters}<p>${texts.none}</p>`;
   const out = `<form class="out" method="post" action="/phone/sign-out"><button>${texts.signOut} (${escape(findUser(userId)!.display_name)})</button></form>`;
@@ -161,11 +169,11 @@ mine("/phone/game/:shop/:objectId", async (ctx, userId, texts) => {
   const fact = (name: string, value: string) => `<p class="panel row"><span>${name}</span><b>${escape(value)}</b></p>`;
   const picked = (status: string) => (status === (game!.playStatus ?? "none") ? " selected" : "");
   const pcs = pcButtons(ctx, userId, shop, objectId);
-  const picture = game!.customLibraryImageUrl ?? game!.coverImageUrl ?? lookOf(objectId)?.cover;
+  const picture = game!.customLibraryImageUrl ?? game!.coverImageUrl ?? portOf(objectId)?.cover;
   const body = `<div class="head">${picture ? cover(picture) : ""}</div>
 ${ctx.query.has("saved") ? `<p class="done" role="status">${texts.savedNote}</p>` : ""}${pcs.html}
 <form method="post" action="${pageOf(shop, objectId)}"><label>${texts.status}<select name="status">${["none", ...STATUSES].map((status) => `<option value="${status}"${picked(status)}>${status === "none" ? texts.noStatus : texts[status as "todo"]}</option>`).join("")}</select></label><label>${texts.note}<textarea name="text" placeholder="${escape(texts.noteHint)}">${escape(noteOf(userId, shop, objectId).text)}</textarea></label><button>${texts.save}</button></form>
-<h2>${texts.played}</h2>${fact(texts.played, game!.playTimeInSeconds ? time(game!.playTimeInSeconds) : texts.never)}${game!.lastTimePlayed ? fact(texts.last, day(locale, game!.lastTimePlayed)) : ""}${game!.achievementCount ? fact(texts.achievements, `${game!.unlockedAchievementCount} / ${game!.achievementCount}`) : ""}`;
+<h2>${texts.played}</h2>${fact(texts.played, game!.playTimeInSeconds ? time(game!.playTimeInSeconds) : texts.never)}${game!.lastTimePlayed ? fact(texts.last, day(locale, game!.lastTimePlayed)) : ""}${game!.achievementCount ? fact(texts.achievements, `${game!.unlockedAchievementCount} / ${game!.achievementCount}`) + `<p><a href="${pageOf(shop, objectId)}/achievements">${texts.allAchievements}</a></p>` : ""}`;
   return show(ctx, "library", title, body, pcs.script);
 });
 route("POST", "/phone/game/:shop/:objectId", async (ctx) => {
