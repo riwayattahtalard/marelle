@@ -8,7 +8,7 @@ Préparé le 24 décembre 2026, pour la ROG Xbox Ally X. Tout ce qui demande le 
 - **P1** : doit marcher avant de publier la 5.0.8. **P2** : important. **P3** : confort, ou demande un compte ou du matériel en plus.
 - En cas de problème, notez l'heure : elle permet de retrouver l'erreur dans les journaux (**Réglages > Général > Affichage et diagnostic > Ouvrir le dossier des logs**).
 - Suivez l'ordre des parties : la partie 3 change de serveur, et les suivantes se font dessus.
-- **Prochains tests : parties 15 à 18.** La 18 vérifie les nouveautés de la 5.0.22.
+- **Prochains tests : parties 15 à 19.** La 18 vérifie les nouveautés de la 5.0.22, la 19 celles de la 5.0.23.
 
 ---
 
@@ -671,7 +671,7 @@ Il faut un serveur en version 0.7.0. Les durées (« encore environ 3 h ») dema
 
 ## 19. Deux PC et leur alimentation
 
-Il faut le serveur en version 0.8.0, et la version de Marelle qui suit la 5.0.22 sur les deux PC, connectés au même compte.
+Il faut le serveur en version 0.8.0, et Marelle 5.0.23 sur les deux PC, connectés au même compte.
 
 - [ ] **19.1 · Aussi sur l'autre PC (P1)**
   - Faire : ouvrir sur un PC la page d'un jeu installé sur l'autre.
@@ -690,4 +690,26 @@ Il faut le serveur en version 0.8.0, et la version de Marelle qui suit la 5.0.22
   - Avant : le PC gamer est relié par câble, et « Wake on LAN » est permis dans son BIOS.
   - Faire : le PC en veille, puis éteint, toucher **Allumer** sur le téléphone.
   - Attendu : il s'allume et apparaît dans **Mon PC** en deux minutes au plus, si Marelle s'ouvre avec Windows.
+  - Note :
+- [ ] **19.5 · Copier un jeu d'un PC à l'autre (P1)** — jamais essayé entre deux vrais PC
+  - Avant : sur le PC qui a le jeu, **Réglages > Général > Téléphone et autres PC**, cocher « Laisser mes autres PC copier les jeux installés ici… ». Si Windows pose une question sur le réseau, accepter pour les réseaux privés. Commencer par un petit jeu qui ne vient ni de Steam, ni d'Epic, ni de GOG.
+  - Faire : sur l'autre PC, ouvrir la page du jeu, **Copier depuis** ce PC.
+  - Attendu : le bouton montre l'avancement et le temps restant, puis le jeu est prêt et se lance. Un jeu qui a besoin de son installateur (pilotes, registre) peut ne pas démarrer : le noter.
+  - Note :
+- [ ] **19.6 · Arrêter et reprendre la copie (P1)**
+  - Faire : arrêter une copie au milieu, puis **Reprendre la copie**. Une autre fois, couper le Wi-Fi 30 secondes. Une autre fois, lancer le jeu sur le PC qui l'envoie.
+  - Attendu : la copie reprend où elle en était. Après la coupure, elle continue seule. Si le jeu est lancé, elle s'arrête et le dit.
+  - Note :
+- [ ] **19.7 · Copier un recomp (P2)**
+  - Faire : la même chose depuis la page d'un recomp.
+  - Attendu : il est installé, avec sa version, et se met à jour comme avant.
+  - Note :
+- [ ] **19.8 · Installer un recomp sur l'autre PC (P2)**
+  - Faire : depuis la ROG, page d'un recomp, **Installer sur** le PC gamer (dans **Options** en Big Picture).
+  - Attendu : l'autre PC l'installe. S'il demande votre copie du jeu, c'est à faire là-bas.
+  - Note :
+- [ ] **19.9 · Reprendre sur l'autre PC (P1)**
+  - Avant : un jeu installé sur les deux PC, avec la sauvegarde automatique.
+  - Faire : jouer sur un PC, fermer le jeu, attendre l'envoi de la sauvegarde, puis ouvrir Marelle sur l'autre.
+  - Attendu : l'accueil montre le jeu, « Joué aujourd'hui sur … ». **Reprendre ici** ramène la sauvegarde puis lance le jeu. « Pas maintenant » cache la proposition. En Big Picture, c'est la première case de **À finir**.
   - Note :
