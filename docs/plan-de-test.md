@@ -8,7 +8,7 @@ Préparé le 24 décembre 2026, pour la ROG Xbox Ally X. Tout ce qui demande le 
 - **P1** : doit marcher avant de publier la 5.0.8. **P2** : important. **P3** : confort, ou demande un compte ou du matériel en plus.
 - En cas de problème, notez l'heure : elle permet de retrouver l'erreur dans les journaux (**Réglages > Général > Affichage et diagnostic > Ouvrir le dossier des logs**).
 - Suivez l'ordre des parties : la partie 3 change de serveur, et les suivantes se font dessus.
-- **Prochains tests : parties 15 et 16.** La 16 vérifie les nouveautés de la 5.0.20.
+- **Prochains tests : parties 15 à 17.** La 17 vérifie les nouveautés de la 5.0.21.
 
 ---
 
@@ -546,6 +546,16 @@ Chaque test demande un compte ou un second appareil. Ne notez jamais un mot de p
   - Faire : ouvrir l'adresse que donne **Réglages > Général > Mon serveur** sur le téléphone, se connecter, écrire une note et changer le statut d'un jeu.
   - Attendu : bibliothèque, Bilan et copies s'affichent. La note et le statut arrivent dans l'app, et une note écrite dans l'app arrive sur le téléphone.
   - Note :
+- [ ] **16.3 bis · Piloter le PC depuis l'app Android (P1)**
+  - Avant : serveur en 0.5.0, et Marelle à jour sur le PC.
+  - Faire : sur le PC, **Réglages > Général > Téléphone**, associer le téléphone avec le code, allumer le pilotage et cocher ce téléphone. Sur le téléphone, page d'un jeu installé, **Lancer**, puis **Fermer le jeu**. Suivre un téléchargement dans **Mon PC** et le mettre en pause. Poser le widget sur l'écran d'accueil.
+  - Attendu : le jeu démarre sur le PC et le téléphone le dit ; fermer demande deux appuis. Une fois le téléphone décoché, plus rien ne lui obéit. Marelle fermée sur le PC, le téléphone dit que le PC est éteint, et rien ne se lance à son retour.
+  - Note :
+- [ ] **16.3 ter · Jouer ici avec Moonlight (P2)**
+  - Avant : Sunshine réglé sur le PC (12.6), Moonlight installé, associé et ouvert une fois sur le téléphone.
+  - Faire : page d'un jeu, **Jouer ici**.
+  - Attendu : Moonlight s'ouvre directement sur ce jeu.
+  - Note :
 - [ ] **16.4 · Une note par jeu (P2)**
   - Faire : menu d'un jeu > **Note**, dans les deux modes. Lancer ce jeu, ouvrir l'overlay.
   - Attendu : la note est sur la page du jeu, et l'overlay la montre.
@@ -586,6 +596,39 @@ Chaque test demande un compte ou un second appareil. Ne notez jamais un mot de p
 - [ ] **16.13 · Processeur au repos (P3)**
   - Faire : laisser Marelle réduite dix minutes, regarder le Gestionnaire des tâches.
   - Attendu : presque 0 % du processeur.
+  - Note :
+
+## 17. Nouveautés de la 5.0.21 : envies, objectifs, recherche, pause et iPhone
+
+Il faut un serveur en version 0.6.0 : celui de ce PC, ou le Pi une fois mis à jour.
+
+- [ ] **17.1 · Piloter le PC depuis l'iPhone (P1)** — jamais essayé avec un vrai téléphone
+  - Faire : dans Safari, ouvrir l'adresse du serveur suivie de `/phone`, se connecter, puis **Mon PC**. Sur le PC, **Réglages > Général > Téléphone** : activer, cocher « iPhone ». Lancer un jeu, le fermer, mettre un téléchargement en pause et le reprendre.
+  - Attendu : rien n'est possible avant la case cochée. Ensuite chaque ordre se fait en quelques secondes et la page dit ce qui s'est passé. Case décochée : plus rien ne passe.
+  - Note :
+- [ ] **17.2 · Ajouter la page à l'écran d'accueil (P2)**
+  - Faire : Safari > Partager > « Sur l'écran d'accueil », ouvrir l'icône, fermer, rouvrir le lendemain.
+  - Attendu : toujours connecté, et toujours autorisé sur le PC.
+  - Note :
+- [ ] **17.3 · Suivre un prix (P1)**
+  - Faire : ouvrir la page d'un jeu Steam absent de la bibliothèque, **Suivre le prix**. Ouvrir **Vos envies** (menu du profil), changer l'alerte, retirer le jeu. Recommencer en Big Picture (X et Y).
+  - Attendu : le prix est celui de Steam en France. Une notification arrive quand le prix baisse jusqu'à l'alerte, une seule fois par baisse.
+  - Note :
+- [ ] **17.4 · Jeux gratuits (P2)**
+  - Faire : regarder « Gratuits en ce moment » sur les deux accueils, comparer avec le site d'Epic, en ouvrir un.
+  - Attendu : les mêmes jeux, la bonne date de fin, et la page officielle de la boutique dans le navigateur.
+  - Note :
+- [ ] **17.5 · Objectifs (P2)**
+  - Faire : **Bilan > Mois**, régler « Jeux terminés » avec + et −, marquer un jeu comme terminé, revenir. Même chose à la manette.
+  - Attendu : la barre avance, l'objectif est encore là après un redémarrage et dans le bilan du téléphone.
+  - Note :
+- [ ] **17.6 · Rechercher partout (P1)**
+  - Faire : **Ctrl+K**, taper un jeu, « oled », « iphone » ; flèches puis Entrée. En Big Picture, bouton **View** (les deux carrés) depuis plusieurs pages, puis pendant un jeu.
+  - Attendu : le bon résultat en premier, la bonne page s'ouvre. Pendant un jeu, View reste au jeu et View+Menu quitte toujours le jeu.
+  - Note :
+- [ ] **17.7 · Rappel de pause (P2)**
+  - Faire : **Réglages > Général > Affichage et diagnostic**, « Toutes les 30 min », jouer 35 minutes.
+  - Attendu : un seul message par-dessus le jeu, sans perdre la manette ni le plein écran.
   - Note :
 
 ---
