@@ -18,6 +18,7 @@ export const WORDS = {
     asking: "Demandé…", done: "C'est fait.", started: "C'est lancé. L'avancement s'affiche plus bas.", failed: "Le PC n'a pas pu le faire.", refused: "Le PC a refusé.", expired: "Le PC n'a pas répondu à temps.", lost: "Pas de réponse du serveur.",
     "not-allowed": "Le PC ne l'autorise plus.", "device/not-allowed": "Le PC ne l'autorise plus.", "device/away": "Le PC est éteint, ou Marelle y est fermée.", "not-installed": "Ce jeu n'est plus installé sur ce PC.", busy: "Un autre jeu tourne déjà.",
     "on-pc": "À faire sur le PC.", "not-seen": "Demandé, mais le jeu ne s'est pas montré.", "still-running": "Le jeu tourne encore.", "not-running": "Ce jeu ne tourne plus.", "no-download": "Ce téléchargement n'existe plus.", "already": "Il tourne déjà.",
+    toAllow: "Pour lancer un jeu de votre PC d'ici, commencez par « Mon PC ».", pcOff: "{pc} est éteint, ou Marelle y est fermée : impossible de le lancer d'ici.", notThere: "Pas installé sur {pc} : impossible de le lancer d'ici.",
     none: "Aucun PC pour l'instant. Ouvrez Marelle sur votre PC, à jour et connectée à ce serveur.",
     allow: "Sur ce PC, ouvrez Marelle : Réglages, Général, Téléphone. Allumez le pilotage, puis cochez « {phone} ». Revenez ensuite sur cette page.",
   },
@@ -29,6 +30,7 @@ export const WORDS = {
     asking: "Asked…", done: "Done.", started: "Started. Its progress shows below.", failed: "The PC couldn't do it.", refused: "The PC refused.", expired: "The PC didn't answer in time.", lost: "No answer from the server.",
     "not-allowed": "The PC no longer allows it.", "device/not-allowed": "The PC no longer allows it.", "device/away": "The PC is off, or Marelle is closed there.", "not-installed": "This game is no longer installed on that PC.", busy: "Another game is running.",
     "on-pc": "To do on the PC.", "not-seen": "Asked, but the game didn't show up.", "still-running": "The game is still running.", "not-running": "This game is no longer running.", "no-download": "This download is gone.", "already": "It is running already.",
+    toAllow: "To start your PC's games from here, begin with \"My PC\".", pcOff: "{pc} is off, or Marelle is closed there: it can't be started from here.", notThere: "Not installed on {pc}: it can't be started from here.",
     none: "No PC yet. Open Marelle on your PC, up to date and connected to this server.",
     allow: "On that PC, open Marelle: Settings, General, Phone. Turn the control on, then tick \"{phone}\". Then come back to this page.",
   },
@@ -63,11 +65,23 @@ if(a.state&&typeof a.state==="object")turn(p,(a.state.running??[]).some(g=>g.key
 export const pcsOf = (userId: string) => db.all("SELECT * FROM devices WHERE user_id = ? AND kind = 'pc' ORDER BY seen_at DESC", userId);
 export const gamesOf = (pc: Row) => parseJson<string[]>(pc.games, []);
 
+/** Why a game's page has no button: silence looks like a missing feature. */
+function whyNot(ctx: Ctx, phone: Row | undefined, pcs: Row[], key: string): string {
+  if (!pcs.length) return "";
+  const words = WORDS[localeOf(ctx)];
+  const mine = phone ? pcs.filter((pc) => allows(pc, phone.id)) : [];
+  if (!mine.length) return `<p class="meta"><a href="/phone/pc">${escape(words.toAllow)}</a></p>`;
+  const holders = mine.filter((pc) => gamesOf(pc).includes(key));
+  const names = (holders.length ? holders : mine).map((pc) => pc.name).join(", ");
+  return `<p class="meta">${escape((holders.length ? words.pcOff : words.notThere).replace("{pc}", () => names))}</p>`;
+}
+
 /** On a game's page: one button for each PC that has it and said yes. */
 export function pcButtons(ctx: Ctx, userId: string, shop: string, objectId: string): { html: string; script: string } {
   const phone = phoneOf(ctx, userId);
-  const pcs = phone ? pcsOf(userId).filter((pc) => allows(pc, phone.id) && isDeviceOnline(pc.id) && gamesOf(pc).includes(`${shop}:${objectId}`)) : [];
-  if (!pcs.length) return { html: "", script: "" };
+  const all = pcsOf(userId);
+  const pcs = phone ? all.filter((pc) => allows(pc, phone.id) && isDeviceOnline(pc.id) && gamesOf(pc).includes(`${shop}:${objectId}`)) : [];
+  if (!pcs.length) return { html: whyNot(ctx, phone, all, `${shop}:${objectId}`), script: "" };
   const locale = localeOf(ctx);
   const words = WORDS[locale];
   // Asked now, so that the PC has answered when the page looks

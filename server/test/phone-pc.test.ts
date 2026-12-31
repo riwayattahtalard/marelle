@@ -31,6 +31,7 @@ const order = { id: "a".repeat(32), action: "launch", shop: "steam", objectId: "
 const phone = await browser("ana");
 
 test("an iPhone becomes a phone of the account, once, and the PC decides", async () => {
+  assert.match(await phone.text("/phone/game/steam/400"), /<a href="\/phone\/pc">Pour lancer/);
   const page = await phone.text("/phone/pc");
   assert.match(page, /Salon &#60;1&#62;/);
   assert.match(page, /cochez « iPhone »/);
@@ -55,7 +56,11 @@ test("its cookie opens nothing but this page", async () => {
 test("a game started from the phone page", async () => {
   const [{ id }] = (await ok(pc, "GET", "/profile/devices")).filter((one: any) => one.kind === "phone");
   await ok(pc, "PUT", "/profile/devices/mine", { remote: true, allowed: [id], games: ["steam:400", "steam:999"] });
-  assert.doesNotMatch(await phone.text("/phone/game/steam/400"), /Lancer sur/);
+  const off = await phone.text("/phone/game/steam/400");
+  assert.doesNotMatch(off, /Lancer sur/);
+  assert.match(off, /Salon &#60;1&#62; est éteint, ou Marelle/);
+  await ok(ana, "POST", "/profile/games", { shop: "steam", objectId: "620" });
+  assert.match(await phone.text("/phone/game/steam/620"), /Pas installé sur Salon &#60;1&#62;/);
   const { token } = await ok(pc, "POST", "/auth/realtime");
   const line = new WebSocket(`${base.replace("http", "ws")}/realtime`, { headers: { Authorization: `Bearer ${token}` } });
   await new Promise((done) => line.once("open", done));

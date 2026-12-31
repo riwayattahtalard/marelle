@@ -15,6 +15,7 @@ import { findRow, gameAssets, resolveRows, userGames } from "../library.ts";
 import { noteOf, writeNote } from "../notes.ts";
 import { escape, localeOf, page, redirect } from "../page.ts";
 import { findUser } from "../people.ts";
+import { lookOf, readyFor } from "../port-looks.ts";
 import { currentSession } from "../realtime.ts";
 import { readForm } from "../upload.ts";
 import { nowIso } from "../util.ts";
@@ -50,7 +51,7 @@ h2{font:700 19px/1.3 Gabarito,"Segoe UI",system-ui,sans-serif;margin:28px 0 12px
 nav{display:flex;gap:8px;margin:0 0 18px;overflow-x:auto;scrollbar-width:none}nav a{flex:none;padding:9px 14px;border-radius:11px;background:#281a2e;color:#f6effa;text-decoration:none;font-size:15px;font-weight:500}
 nav a[aria-current]{background:#e8f15b;color:#1b1120;font-weight:600}nav.small a{padding:7px 12px;font-size:14px}nav.small a[aria-current]{background:#f6effa}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(100px,1fr));gap:16px 12px}
-.game{color:inherit;text-decoration:none;min-width:0}.game img,.game .art{display:block;width:100%;aspect-ratio:3/4;object-fit:cover;border-radius:12px;background:#281a2e}
+.game{color:inherit;text-decoration:none;min-width:0}.game img,.game .art{display:block;width:100%;aspect-ratio:3/4;object-fit:cover;border-radius:12px;background:#281a2e}.game .art{box-sizing:border-box;padding:12px 10px;font:700 16px/1.2 Gabarito,"Segoe UI",system-ui,sans-serif;color:#cdbdd5;overflow:hidden;overflow-wrap:anywhere}
 .game b{display:block;margin-top:7px;font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.game small,.meta{color:#cdbdd5;font-size:13px}
 .panel{background:#281a2e;border-radius:14px;padding:14px 16px;margin:0 0 10px}.row{display:flex;gap:12px;justify-content:space-between;align-items:baseline;min-width:0}.row>:first-child{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .tiles{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}.tiles .panel{margin:0}.tiles strong{display:block;font:700 24px/1.2 Gabarito,"Segoe UI",system-ui,sans-serif}
@@ -107,10 +108,10 @@ route("POST", "/phone/sign-out", (ctx) => {
 
 // ---- words
 
-/** No server knows a port: its id is made of its name. */
+/** A port the catalog doesn't tell: its id is made of its name. */
 export const named = (shop: string, objectId: string, title: string) =>
   title === objectId && objectId.startsWith("ext_")
-    ? objectId.slice(4).split(/[-_]+/).filter(Boolean).map((word) => word[0]!.toUpperCase() + word.slice(1)).join(" ")
+    ? lookOf(objectId)?.name ?? objectId.slice(4).split(/[-_]+/).filter(Boolean).map((word) => word[0]!.toUpperCase() + word.slice(1)).join(" ")
     : title;
 const time = (seconds: number) => {
   const minutes = Math.round(seconds / 60);
@@ -122,7 +123,8 @@ const size = (locale: string, bytes: number) => {
   const [value, unit] = bytes >= 1024 ** 3 ? [bytes / 1024 ** 3, "G"] : bytes >= 1024 ** 2 ? [bytes / 1024 ** 2, "M"] : [Math.ceil(bytes / 1024), "K"];
   return `${value.toLocaleString(locale, { maximumFractionDigits: 1 })} ${unit}${locale === "fr" ? "o" : "B"}`;
 };
-export const cover = (url: string | null) => (url && URL.canParse(url) ? `<img src="${escape(url)}" alt="" loading="lazy">` : `<span class="art"></span>`);
+/** Without a picture, the tile shows the name. */
+export const cover = (url: string | null, title = "") => (url && URL.canParse(url) ? `<img src="${escape(url)}" alt="" loading="lazy">` : `<span class="art" aria-hidden="true">${escape(title)}</span>`);
 export const pageOf = (shop: string, objectId: string) => `/phone/game/${encodeURIComponent(shop)}/${encodeURIComponent(objectId)}`;
 
 // ---- the library
@@ -130,13 +132,15 @@ export const pageOf = (shop: string, objectId: string) => `/phone/game/${encodeU
 mine("/phone", async (ctx, userId, texts) => {
   const wanted = STATUSES.find((status) => status === ctx.query.get("status"));
   const rows = db.all("SELECT * FROM library WHERE user_id = ? AND concealed = 0 ORDER BY MAX(COALESCE(last_played, ''), COALESCE(import_last, '')) DESC, title", userId);
+  await readyFor(rows.map((row) => row.object_id));
   const games = userGames(ctx.base, userId, await resolveRows(rows)).filter((game) => !wanted || game.playStatus === wanted);
   const now = currentSession(userId);
   const live = now ? `<a class="game" href="${pageOf(now.shop, now.objectId)}"><p class="panel row"><span>${texts.now} : <b>${escape(titleOf(userId, now.shop, now.objectId))}</b></span><span>${time(now.seconds)}</span></p></a>` : "";
   const filters = `<nav class="small">${[undefined, ...STATUSES].map((status) => `<a href="/phone${status ? `?status=${status}` : ""}"${status === wanted ? ' aria-current="true"' : ""}>${texts[status ?? "all"]}</a>`).join("")}</nav>`;
   const grid = games.map((game) => {
-    const title = escape(named(game.shop, game.objectId, game.title));
-    return `<a class="game" title="${title}" href="${pageOf(game.shop, game.objectId)}">${cover(game.customLibraryImageUrl ?? game.coverImageUrl)}<b>${title}</b><small>${game.playTimeInSeconds ? time(game.playTimeInSeconds) : texts.never}</small></a>`;
+    const name = named(game.shop, game.objectId, game.title);
+    const title = escape(name);
+    return `<a class="game" title="${title}" href="${pageOf(game.shop, game.objectId)}">${cover(game.customLibraryImageUrl ?? game.coverImageUrl ?? lookOf(game.objectId)?.cover ?? null, name)}<b>${title}</b><small>${game.playTimeInSeconds ? time(game.playTimeInSeconds) : texts.never}</small></a>`;
   }).join("");
   const list = games.length ? `<label>${texts.find}<input id="find" type="search"></label>${filters}<div class="grid">${grid}</div>` : `${filters}<p>${texts.none}</p>`;
   const out = `<form class="out" method="post" action="/phone/sign-out"><button>${texts.signOut} (${escape(findUser(userId)!.display_name)})</button></form>`;
@@ -151,12 +155,14 @@ mine("/phone/game/:shop/:objectId", async (ctx, userId, texts) => {
   const row = findRow(userId, shop, objectId);
   if (!row) return redirect(ctx, "/phone");
   const locale = localeOf(ctx);
+  await readyFor([objectId]);
   const [game] = userGames(ctx.base, userId, await resolveRows([row]));
   const title = named(shop, objectId, game!.title);
   const fact = (name: string, value: string) => `<p class="panel row"><span>${name}</span><b>${escape(value)}</b></p>`;
   const picked = (status: string) => (status === (game!.playStatus ?? "none") ? " selected" : "");
   const pcs = pcButtons(ctx, userId, shop, objectId);
-  const body = `<div class="head">${game!.customLibraryImageUrl ?? game!.coverImageUrl ? cover(game!.customLibraryImageUrl ?? game!.coverImageUrl) : ""}</div>
+  const picture = game!.customLibraryImageUrl ?? game!.coverImageUrl ?? lookOf(objectId)?.cover;
+  const body = `<div class="head">${picture ? cover(picture) : ""}</div>
 ${ctx.query.has("saved") ? `<p class="done" role="status">${texts.savedNote}</p>` : ""}${pcs.html}
 <form method="post" action="${pageOf(shop, objectId)}"><label>${texts.status}<select name="status">${["none", ...STATUSES].map((status) => `<option value="${status}"${picked(status)}>${status === "none" ? texts.noStatus : texts[status as "todo"]}</option>`).join("")}</select></label><label>${texts.note}<textarea name="text" placeholder="${escape(texts.noteHint)}">${escape(noteOf(userId, shop, objectId).text)}</textarea></label><button>${texts.save}</button></form>
 <h2>${texts.played}</h2>${fact(texts.played, game!.playTimeInSeconds ? time(game!.playTimeInSeconds) : texts.never)}${game!.lastTimePlayed ? fact(texts.last, day(locale, game!.lastTimePlayed)) : ""}${game!.achievementCount ? fact(texts.achievements, `${game!.unlockedAchievementCount} / ${game!.achievementCount}`) : ""}`;

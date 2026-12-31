@@ -7,6 +7,7 @@ import { findRow, gameAssets } from "../library.ts";
 import { escape, localeOf } from "../page.ts";
 import { bePhone, phoneOf } from "../phone-device.ts";
 import { isDeviceOnline } from "../realtime.ts";
+import { lookOf, readyFor } from "../port-looks.ts";
 import { acting, cover, mine, named, pageOf, show, user } from "./phone.ts";
 import { WORDS, askScript, gamesOf, pcsOf } from "./phone-remote.ts";
 
@@ -33,11 +34,12 @@ if(a.state&&typeof a.state==="object")draw(box,box.dataset.live,{running:[],down
 else if(a.online===false)box.replaceChildren(el("p","",W.off));else if(typeof a.state==="string")box.replaceChildren(el("p","",W[a.reason]??W.lost))}}
 (async()=>{for(;;){await look();await wait(3000)}})();`;
 
-mine("/phone/pc", (ctx, userId, texts) => {
+mine("/phone/pc", async (ctx, userId, texts) => {
   const locale = localeOf(ctx);
   const words = WORDS[locale];
   const phone = bePhone(ctx, userId);
   const pcs = pcsOf(userId);
+  await readyFor(pcs.flatMap(gamesOf).map((key) => key.slice(key.indexOf(":") + 1)));
   const body = pcs.map((pc) => {
     const online = isDeviceOnline(pc.id);
     const head = `<h2>${escape(pc.name)}</h2><p class="meta">${online ? words.on : words.off}</p>`;
@@ -48,9 +50,9 @@ mine("/phone/pc", (ctx, userId, texts) => {
       const row = findRow(userId, shop, objectId);
       if (!row || row.concealed) return [];
       const assets = gameAssets(shop, objectId, row.title);
-      return [{ title: named(shop, objectId, assets.title), cover: assets.coverImageUrl, to: pageOf(shop, objectId) }];
+      return [{ title: named(shop, objectId, assets.title), cover: assets.coverImageUrl ?? lookOf(objectId)?.cover ?? null, to: pageOf(shop, objectId) }];
     }).sort((a, b) => a.title.localeCompare(b.title, locale));
-    const grid = games.map((game) => `<a class="game" title="${escape(game.title)}" href="${game.to}">${cover(game.cover)}<b>${escape(game.title)}</b></a>`).join("");
+    const grid = games.map((game) => `<a class="game" title="${escape(game.title)}" href="${game.to}">${cover(game.cover, game.title)}<b>${escape(game.title)}</b></a>`).join("");
     return `${head}${online ? `<div data-live="${pc.id}"><p>${words.listening}</p></div>` : ""}${grid ? `<h2>${words.games}</h2><div class="grid">${grid}</div>` : ""}`;
   }).join("") || `<p>${words.none}</p>`;
   const octet = `W.octet=${JSON.stringify(locale === "fr" ? "o" : "B")};`;
