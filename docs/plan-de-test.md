@@ -668,3 +668,26 @@ Il faut un serveur en version 0.7.0. Les durées (« encore environ 3 h ») dema
   - Faire : **Réglages > Général > Mon serveur** et **Téléphone**, puis ouvrir l'adresse « à la maison » dans le navigateur du téléphone, en Wi-Fi.
   - Attendu : la page s'ouvre. L'adresse en `100.` est annoncée comme demandant Tailscale sur le téléphone.
   - Note :
+
+## 19. Deux PC et leur alimentation
+
+Il faut le serveur en version 0.8.0, et la version de Marelle qui suit la 5.0.22 sur les deux PC, connectés au même compte.
+
+- [ ] **19.1 · Aussi sur l'autre PC (P1)**
+  - Faire : ouvrir sur un PC la page d'un jeu installé sur l'autre.
+  - Attendu : « Aussi sur » ou « Installé sur », le nom de l'autre PC et la taille. La ligne disparaît si l'autre PC décoche « Montrer à mes autres PC les jeux installés ici ».
+  - Note :
+- [ ] **19.2 · État du PC (P2)**
+  - Faire : sur le téléphone, **Mon PC**.
+  - Attendu : la batterie de la ROG et la place libre de chaque disque où il y a des jeux.
+  - Note :
+- [ ] **19.3 · Veille et arrêt (P1)** — jamais essayé pour de vrai
+  - Avant : **Réglages > Général > Téléphone et autres PC**, cocher « Ils peuvent aussi mettre ce PC en veille… ». Enregistrer son travail.
+  - Faire : depuis le téléphone, **Mettre en veille**, puis une autre fois **Éteindre**. Essayer aussi **Éteindre** pendant un jeu.
+  - Attendu : une seconde touche confirme, le PC prévient, puis agit après 5 secondes. Pendant un jeu, il refuse de s'éteindre.
+  - Note :
+- [ ] **19.4 · Allumer (P2)** — jamais essayé pour de vrai
+  - Avant : le PC gamer est relié par câble, et « Wake on LAN » est permis dans son BIOS.
+  - Faire : le PC en veille, puis éteint, toucher **Allumer** sur le téléphone.
+  - Attendu : il s'allume et apparaît dans **Mon PC** en deux minutes au plus, si Marelle s'ouvre avec Windows.
+  - Note :

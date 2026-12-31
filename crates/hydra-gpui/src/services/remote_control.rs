@@ -10,7 +10,7 @@ use std::time::{Duration, Instant};
 
 use gpui::App;
 use hydra_core::library::LibraryGame;
-use hydra_core::remote_control::{self as remote, Action, Choice, Device, End, Game, Order};
+use hydra_core::remote_control::{self as remote, Action, Choice, Device, End, Game, Order, Told};
 use hydra_core::{own_server, test_mode};
 use hydra_downloads::layout;
 use hydra_emulators::recompilation as recomp;
@@ -27,14 +27,13 @@ const AGAIN: Duration = Duration::from_secs(20);
 /// A game can take a while to show up: redistributables, its store.
 const STARTS: Duration = Duration::from_secs(50);
 const CLOSES: Duration = Duration::from_secs(15);
+const DISKS_AGAIN: Duration = Duration::from_secs(60);
 
 #[derive(Default)]
 struct State {
     choice: Option<Choice>,
-    /// The games last told to the server
-    games: Option<Vec<String>>,
-    /// The lengths of stories last told
-    stories: BTreeMap<String, f64>,
+    /// What the server was last told
+    told: Option<Told>,
     watched: Option<Instant>,
     devices: Vec<Device>,
     /// The ports a phone asked for, and how far they are
@@ -126,7 +125,7 @@ pub fn on_connected(_: &mut App) {
             if !was && app::api().is_device() {
                 super::realtime::reopen();
             }
-            state(|s| s.games = None);
+            state(|s| s.told = None);
             describe(cx);
             refresh_devices();
         },
@@ -137,29 +136,41 @@ pub fn on_connected(_: &mut App) {
 pub fn on_sign_out() {
     NAMED.store(false, Ordering::SeqCst);
     state(|s| {
-        s.games = None;
+        s.told = None;
         s.devices.clear();
         s.watched = None;
     });
 }
 
-fn playable() -> Vec<String> {
-    let mut keys: Vec<String> = app::library()
+fn playable() -> BTreeMap<String, u64> {
+    app::library()
         .iter()
         .flat_map(|group| group.members.iter())
         .filter(|game| game.is_playable())
-        .map(|game| format!("{}:{}", game.shop(), game.object_id()))
-        .collect();
-    keys.sort();
-    keys.dedup();
-    keys
+        .map(|game| {
+            let bytes = game
+                .get("installedSizeInBytes")
+                .and_then(Value::as_f64)
+                .filter(|bytes| bytes.is_finite() && *bytes > 0. && *bytes < 1e15)
+                .unwrap_or(0.);
+            (
+                format!("{}:{}", game.shop(), game.object_id()),
+                bytes as u64,
+            )
+        })
+        .collect()
+}
+
+/// Something is told of the games: to the phones, or to the other PCs.
+fn tells(choice: &Choice) -> bool {
+    choice.on || !choice.hide_games
 }
 
 /// The library was read again: the phone learns what came and went.
 pub fn library_loaded(cx: &mut App) {
-    if NAMED.load(Ordering::SeqCst) && choice().on {
+    if NAMED.load(Ordering::SeqCst) && tells(&choice()) {
         let games = playable();
-        if state(|s| s.games.as_ref() != Some(&games)) {
+        if state(|s| s.told.as_ref().is_none_or(|told| told.games != games)) {
             describe(cx);
         }
     }
@@ -169,7 +180,11 @@ pub fn library_loaded(cx: &mut App) {
 pub fn stories_known(cx: &mut App) {
     if NAMED.load(Ordering::SeqCst)
         && choice().on
-        && state(|s| s.stories != super::to_finish::known())
+        && state(|s| {
+            s.told
+                .as_ref()
+                .is_none_or(|told| told.stories != super::to_finish::known())
+        })
     {
         describe(cx);
     }
@@ -180,19 +195,22 @@ fn describe(_: &mut App) {
         return;
     }
     let choice = choice();
-    let games = playable();
-    let stories = super::to_finish::known();
+    let mut told = Told {
+        games: playable(),
+        stories: super::to_finish::known(),
+        macs: Vec::new(),
+    };
     ui_thread::spawn(
         "remote-describe",
         move || {
             // one at a time, or an older one could come last
             static TURN: Mutex<()> = Mutex::new(());
             let _turn = TURN.lock().unwrap_or_else(|e| e.into_inner());
-            match remote::describe(&app::api(), &choice, Some(&games), &stories) {
-                Ok(()) => state(|s| {
-                    s.games = Some(games);
-                    s.stories = stories;
-                }),
+            if choice.on && choice.power {
+                told.macs = super::network_cards::macs();
+            }
+            match remote::describe(&app::api(), &choice, &told) {
+                Ok(()) => state(|s| s.told = Some(told)),
                 Err(error) => log::info!("[remote] the server wasn't told: {error}"),
             }
         },
@@ -204,6 +222,42 @@ fn describe(_: &mut App) {
 
 pub fn phones() -> Vec<Device> {
     state(|s| s.devices.iter().filter(|d| d.phone).cloned().collect())
+}
+
+/// The player's other PCs that have the game: their names, its bytes there
+/// (0: unknown), and whether they are on.
+pub fn elsewhere(game: &LibraryGame) -> Vec<(String, u64, bool)> {
+    let key = format!("{}:{}", game.shop(), game.object_id());
+    if std::env::var_os("HYDRA_DEV_PCS").is_some() {
+        return vec![("PC-SALON".into(), 48_318_382_080, true)];
+    }
+    state(|s| {
+        s.devices
+            .iter()
+            .filter(|device| !device.phone && !device.mine)
+            .filter_map(|device| {
+                let bytes = *device.installed.get(&key)?;
+                Some((device.name.clone(), bytes, device.online))
+            })
+            .collect()
+    })
+}
+
+/// The row of a game's page: "PC-SALON · 45 GB".
+pub fn elsewhere_row(game: &LibraryGame) -> Option<(&'static str, String)> {
+    let pcs: Vec<String> = elsewhere(game)
+        .into_iter()
+        .map(|(name, bytes, _)| match bytes {
+            0 => name,
+            bytes => format!("{name} · {}", crate::downloads_face::size(bytes as f64)),
+        })
+        .collect();
+    let label = if game.is_playable() {
+        crate::marelle::say("Also on", "Aussi sur")
+    } else {
+        crate::marelle::say("Installed on", "Installé sur")
+    };
+    (!pcs.is_empty()).then(|| (label, pcs.join(", ")))
 }
 
 pub fn refresh_devices() {
@@ -468,7 +522,74 @@ fn follow(order: Order, cx: &mut App) {
             port_updates::start_all(cx);
             answer(id, End::Done(None));
         }
+        Action::Suspend | Action::PowerOff => {
+            if !choice().power {
+                return refuse("no-power");
+            }
+            let off = action == Action::PowerOff;
+            // what the game didn't save would be lost
+            if off && games::running_or_starting() {
+                return refuse("playing");
+            }
+            power(id, off);
+        }
     }
+}
+
+/// Answers first: a PC that sleeps can't. Whoever sits in front of it sees
+/// why. Windows still lets a program with unsaved work stop it.
+fn power(id: String, off: bool) {
+    use crate::marelle::say;
+    use hydra_core::system_power::{SystemPower, SystemPowerAction};
+    super::notify::show_silent(
+        if off {
+            say("This PC is turning off", "Ce PC va s'éteindre")
+        } else {
+            say("This PC is going to sleep", "Ce PC va se mettre en veille")
+        }
+        .into(),
+        say("Asked from your phone.", "Demandé depuis votre téléphone.").into(),
+    );
+    std::thread::spawn(move || {
+        if let Err(error) = remote::settle(&app::api(), &id, &End::Done(None)) {
+            log::info!("[remote] the answer was lost: {error}");
+        }
+        std::thread::sleep(Duration::from_secs(5));
+        let action = if off {
+            SystemPowerAction::PowerOff
+        } else {
+            SystemPowerAction::Suspend
+        };
+        // a game may have been started meanwhile; the action logs its failure
+        if off && games::running_or_starting() {
+            log::info!("[remote] a game was started: this PC stays on");
+        } else {
+            let _ = SystemPower::new().execute(action);
+        }
+    });
+}
+
+/// The free room of the drives the games are on. Not on the UI thread: a
+/// drive that sleeps takes seconds to answer.
+fn disks(drives: &Value) -> Value {
+    drives
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(Value::as_str)
+        .filter_map(|drive| {
+            let root = format!("{drive}\\");
+            let usage = hydra_downloads::manager::disk_usage(std::path::Path::new(&root))?;
+            Some(json!({ "name": drive, "free": usage.free, "total": usage.total }))
+        })
+        .collect()
+}
+
+/// `D:` of `d:\Games\a.exe`; nothing of a network folder.
+fn drive_of(path: &str) -> Option<String> {
+    let (letter, rest) = path.split_at_checked(1)?;
+    (letter.as_bytes()[0].is_ascii_alphabetic() && rest.starts_with(':'))
+        .then(|| format!("{}:", letter.to_ascii_uppercase()))
 }
 
 /// A port of the catalog, in the folder Marelle puts them in. The player's
@@ -538,14 +659,26 @@ fn watch() {
     }
     std::thread::spawn(|| {
         let mut last: Option<(Value, Instant)> = None;
+        let mut room: Option<(Value, Value, Instant)> = None;
         while state(|s| s.watched.is_some_and(|at| at.elapsed() < WATCHED)) && choice().on {
             let (send, receive) = std::sync::mpsc::channel();
             ui_thread::invoke(move |cx| {
                 let _ = send.send(now(cx));
             });
-            let Ok(now) = receive.recv_timeout(Duration::from_secs(10)) else {
+            let Ok(mut now) = receive.recv_timeout(Duration::from_secs(10)) else {
                 break;
             };
+            let drives = now["disks"].take();
+            if room
+                .as_ref()
+                .is_none_or(|(of, _, at)| *of != drives || at.elapsed() > DISKS_AGAIN)
+            {
+                room = Some((drives.clone(), disks(&drives), Instant::now()));
+            }
+            now["disks"] = room
+                .as_ref()
+                .map(|(_, room, _)| room.clone())
+                .unwrap_or_default();
             let known = last
                 .as_ref()
                 .is_some_and(|(told, at)| *told == now && at.elapsed() < AGAIN);
@@ -670,10 +803,30 @@ fn now(cx: &mut App) -> Value {
             .map(|(slug, (name, done))| json!({ "id": slug, "name": name, "progress": done.map(round) }))
             .collect()
     });
+    let drives: std::collections::BTreeSet<String> = library
+        .iter()
+        .flat_map(|group| group.members.iter())
+        .filter_map(|game| drive_of(game.executable_path()?))
+        .collect();
     json!({
         "running": running,
         "downloads": rows.into_iter().map(|(_, row)| row).take(100).collect::<Vec<_>>(),
         "updates": updates,
         "installs": installs,
+        "battery": super::battery::charge()
+            .map(|(percent, plugged)| json!({ "percent": percent, "plugged": plugged })),
+        // their free room is read by the thread that tells
+        "disks": drives,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn the_drive_of_a_game() {
+        assert_eq!(super::drive_of(r"d:\Jeux\a.exe").as_deref(), Some("D:"));
+        for none in [r"\\nas\Jeux\a.exe", "/games/a", "", "é:"] {
+            assert_eq!(super::drive_of(none), None, "{none}");
+        }
+    }
 }

@@ -9,7 +9,7 @@ use std::time::Duration;
 
 use hydra_core::api::HydraApi;
 use hydra_core::realtime::Realtime;
-use hydra_core::remote_control::{self as remote, Action, Choice, End, Game};
+use hydra_core::remote_control::{self as remote, Action, Choice, End, Game, Told};
 use hydra_db::Db;
 use reqwest::blocking::Client;
 use serde_json::{Value, json};
@@ -150,11 +150,16 @@ fn a_phone_asks_and_this_pc_answers() {
     };
 
     let mut choice = Choice::default();
-    let stories = [("steam:400".to_string(), 3.5)].into();
-    remote::describe(&api, &choice, Some(&["steam:400".into()]), &stories).unwrap();
+    let told = Told {
+        games: [("steam:400".to_string(), 5_000_000_000)].into(),
+        stories: [("steam:400".to_string(), 3.5)].into(),
+        macs: vec!["02:00:00:00:00:01".into()],
+    };
+    remote::describe(&api, &choice, &told).unwrap();
     let list = remote::devices(&api).unwrap();
     let here = list.iter().find(|d| d.mine).unwrap();
     assert!(here.online && !here.phone && list.iter().any(|d| d.phone && d.id == id));
+    assert_eq!(here.installed, told.games);
     let orders = format!("/profile/devices/{}/commands", here.id);
     let order =
         json!({ "id": "0123456789abcdef", "action": "launch", "shop": "steam", "objectId": "400" });
@@ -163,7 +168,10 @@ fn a_phone_asks_and_this_pc_answers() {
 
     choice.on = true;
     choice.allow(&id, true);
-    remote::describe(&api, &choice, Some(&["steam:400".into()]), &stories).unwrap();
+    remote::describe(&api, &choice, &told).unwrap();
+    // turning it off takes a yes of its own
+    let off = json!({ "id": "fedcba9876543210", "action": "power-off" });
+    assert_eq!(phone.ask(post.clone(), &orders, off).0, 403);
     assert_eq!(phone.ask(post, &orders, order).0, 200);
     let told = wait("deviceCommand")["id"].as_str().unwrap().to_string();
     let taken = remote::take(&api, &told).unwrap().unwrap();

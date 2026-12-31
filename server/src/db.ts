@@ -477,6 +477,11 @@ addColumn("unlocks", "origin", "TEXT NOT NULL DEFAULT ''");
 // To play, playing, finished, given up; NULL as long as nobody said, 'none' once taken back
 addColumn("library", "play_status", "TEXT");
 addColumn("library", "play_status_at", "TEXT");
+// What is installed on a PC and its size, for the account's other PCs; whether
+// its phones may turn it off and on, and the network cards to wake it by
+addColumn("devices", "installed", "TEXT NOT NULL DEFAULT '{}'");
+addColumn("devices", "power", "INTEGER NOT NULL DEFAULT 0");
+addColumn("devices", "macs", "TEXT NOT NULL DEFAULT '[]'");
 
 export const catalogue = new Db(
   join(config.dataDir, "catalogue.db"),

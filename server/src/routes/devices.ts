@@ -1,6 +1,6 @@
 // The devices of an account, and what a phone asks of a PC.
 
-import { answerOf, ask, describe, devices, finishPairing, register, remove, settle, startPairing, stateOf, takeOrder, tellState } from "../devices.ts";
+import { answerOf, ask, describe, devices, finishPairing, register, remove, settle, startPairing, stateOf, takeOrder, tellState, wakeOf } from "../devices.ts";
 import { rateLimit, route, str } from "../http.ts";
 
 route("POST", "/auth/device", async (ctx) => {
@@ -17,6 +17,8 @@ route("PUT", "/profile/devices/mine/state", tellState);
 route("DELETE", "/profile/devices/:id", (ctx) => remove(ctx, ctx.params.id!));
 route("GET", "/profile/devices/:id/state", (ctx) => stateOf(ctx, ctx.params.id!));
 route("POST", "/profile/devices/:id/commands", (ctx) => ask(ctx, ctx.params.id!));
+
+route("POST", "/profile/devices/:id/wake", (ctx) => wakeOf(ctx, ctx.params.id!));
 
 route("GET", "/profile/commands/:id", (ctx) => answerOf(ctx, ctx.params.id!));
 route("POST", "/profile/commands/:id/take", (ctx) => takeOrder(ctx, ctx.params.id!));

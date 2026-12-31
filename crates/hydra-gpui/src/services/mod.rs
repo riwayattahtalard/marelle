@@ -74,6 +74,7 @@ pub mod library_stores; // Dev-OS fork
 pub mod library_sync;
 pub mod main_window;
 pub mod mem_stats;
+pub mod network_cards; // Dev-OS fork
 pub mod network_watch;
 pub mod news; // Dev-OS fork
 pub mod notification_store;

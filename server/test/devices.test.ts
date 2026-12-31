@@ -1,5 +1,6 @@
 import { account, base, call, db, ok, type Account } from "./setup.ts";
 import assert from "node:assert/strict";
+import { createSocket } from "node:dgram";
 import { mock, test } from "node:test";
 import { WebSocket } from "ws";
 import { startSession } from "../src/auth.ts";
@@ -129,6 +130,50 @@ test("an order too old is not followed", async () => {
     mock.timers.reset();
   }
   await line.close();
+});
+
+test("off, asleep and on again only with a second yes", async () => {
+  const wakes = `/profile/devices/${pc.device}/wake`;
+  const line = await listen(pc);
+  assert.equal((await call(phone, "POST", commands, order({ action: "power-off" }))).body.code, "device/no-power");
+  await ok(pc, "PUT", "/profile/devices/mine", { power: true });
+  const sent = order({ action: "suspend", shop: undefined, objectId: undefined });
+  await ok(phone, "POST", commands, sent);
+  assert.deepEqual((({ action, shop }) => [action, shop])(await ok(pc, "POST", `/profile/commands/${sent.id}/take`)), ["suspend", null]);
+  assert.equal((await call(phone, "POST", wakes)).body.code, "device/on");
+  await line.close();
+  assert.equal((await call(phone, "POST", wakes)).body.code, "device/no-card");
+  for (const macs of [["192.168.1.20"], ["AA:BB:CC:DD:EE:FF"], "aa:bb:cc:dd:ee:ff"]) assert.equal((await call(pc, "PUT", "/profile/devices/mine", { macs })).status, 400);
+  await ok(pc, "PUT", "/profile/devices/mine", { macs: ["02:00:00:00:00:01"] });
+  const seen = (await ok(phone, "GET", "/profile/devices")).find((one: any) => one.id === pc.device);
+  assert.deepEqual([seen.power, seen.wake, seen.macs], [true, true, undefined]);
+  const his = await device(bob, "phone", "Hers");
+  assert.equal((await call(his, "POST", wakes)).status, 404);
+  assert.equal((await call(pc, "POST", wakes)).status, 403);
+  await ok(pc, "PUT", "/profile/devices/mine", { power: false });
+  assert.equal((await call(phone, "POST", wakes)).body.code, "device/no-power");
+});
+
+test("the packet that wakes a PC", async () => {
+  const { broadcastOf, wake } = await import("../src/wake.ts");
+  assert.equal(broadcastOf("192.168.1.20", "255.255.255.0"), "192.168.1.255");
+  assert.equal(broadcastOf("10.1.2.3", "255.255.0.0"), "10.1.255.255");
+  const socket = createSocket("udp4");
+  await new Promise<void>((done) => socket.bind(0, "127.0.0.1", done));
+  const heard = new Promise<Buffer>((done) => socket.once("message", done));
+  await wake(["02:00:00:00:00:01"], ["127.0.0.1"], socket.address().port);
+  const packet = (await heard).toString("hex");
+  socket.close();
+  assert.equal(packet, "ff".repeat(6) + "020000000001".repeat(16));
+});
+
+test("what is installed shows on the other PCs", async () => {
+  await ok(pc, "PUT", "/profile/devices/mine", { installed: { "steam:400": 5_000_000_000, "steam:620": 0 } });
+  const here = await device(ana, "pc", "Portable");
+  const seen = (await ok(here, "GET", "/profile/devices")).find((one: any) => one.id === pc.device);
+  assert.deepEqual(seen.installed, { "steam:400": 5_000_000_000, "steam:620": 0 });
+  for (const installed of [[], { "steam:400": -1 }, { "steam:400": "5" }, { "": 1 }]) assert.equal((await call(pc, "PUT", "/profile/devices/mine", { installed })).status, 400);
+  await ok(here, "DELETE", `/profile/devices/${here.device}`);
 });
 
 test("the PC tells what it does while a phone looks", async () => {

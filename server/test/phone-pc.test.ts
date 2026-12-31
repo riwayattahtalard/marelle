@@ -95,9 +95,18 @@ test("a game started from the phone page", async () => {
   await ok(pc, "PUT", `/profile/commands/${order.id}`, { state: "done" });
   assert.equal((await (await phone.go(`/phone/order/${order.id}`)).json()).state, "done");
 
+  // Turned off and on from the page, once the PC said yes to that too
+  assert.doesNotMatch(page, /power-off/);
+  await ok(pc, "PUT", "/profile/devices/mine", { power: true, macs: ["02:00:00:00:00:01"] });
+  assert.match(await phone.text("/phone/pc"), /data-sure="Éteindre le PC \?" data-ask="[^"]*power-off[^"]*">Éteindre</);
+  assert.equal((await phone.send(`/phone/pc/${named.id}/wake`, {})).status, 409);
+  assert.equal((await phone.send(`/phone/pc/${named.id}/wake`, {}, { origin: "http://elsewhere.example" })).status, 403);
+
   await ok(pc, "PUT", "/profile/devices/mine/state", { running: [], downloads: [] });
   assert.deepEqual(await (await phone.go(`/phone/pc/${named.id}/state`)).json(), { online: true, state: { running: [], downloads: [] } });
-  line.close();
+  await new Promise((done) => { line.once("close", done); line.close(); });
+  await new Promise((done) => setTimeout(done, 60));
+  assert.match(await phone.text("/phone/pc"), new RegExp(`data-wake="${named.id}">Allumer<`));
 });
 
 test("signed out, it is a phone no more", async () => {

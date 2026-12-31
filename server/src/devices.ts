@@ -9,6 +9,7 @@ import { ApiError, rateLimit, str, type Ctx } from "./http.ts";
 import { isDeviceOnline, publish, publishTo } from "./realtime.ts";
 import { tellStories } from "./stories.ts";
 import { longId, parseJson, sha256, shortId } from "./util.ts";
+import { MAC, wake } from "./wake.ts";
 
 const COMMAND_MS = 60_000;
 const KEPT_MS = 10 * 60_000;
@@ -29,7 +30,11 @@ const ACTIONS: Record<string, boolean> = {
   install: true,
   update: true,
   "update-all": false,
+  suspend: false,
+  "power-off": false,
 };
+/** These ask for a second yes from the PC. */
+const POWER = ["suspend", "power-off"];
 const ENDS = ["done", "refused", "failed"];
 
 interface Command {
@@ -88,6 +93,9 @@ function other(userId: string, id: string): Row {
   return device;
 }
 export const allows = (pc: Row, phone: string) => !!pc.remote && parseJson<string[]>(pc.allowed, []).includes(phone);
+/** Whether this phone may put the PC to sleep, turn it off and wake it. */
+export const allowsPower = (pc: Row, phone: string) => allows(pc, phone) && !!pc.power;
+export const canWake = (pc: Row, phone: string) => allowsPower(pc, phone) && parseJson<string[]>(pc.macs, []).length > 0;
 
 export function devices(ctx: Ctx) {
   const userId = requireUser(ctx);
@@ -102,7 +110,10 @@ export function devices(ctx: Ctx) {
     mine: device.id === me,
     remote: !!device.remote,
     allowed: !!me && allows(device, me),
+    power: !!me && allowsPower(device, me),
+    wake: !!me && canWake(device, me),
     games: parseJson<string[]>(device.games, []),
+    installed: parseJson<Record<string, number>>(device.installed, {}),
   }));
 }
 
@@ -122,6 +133,13 @@ const words = (value: unknown, max: number, length: number, code: string): strin
   return [...new Set(value as string[])];
 };
 
+/** The games of a PC and their bytes, 0 when it doesn't know. */
+function sizes(value: unknown): Record<string, number> {
+  const all = Object.entries(value && typeof value === "object" && !Array.isArray(value) ? value : { "": 0 });
+  if (all.length > MAX_GAMES || all.some(([key, bytes]) => !key || key.length > 300 || !Number.isSafeInteger(bytes) || bytes < 0)) throw new ApiError(400, "device/bad-installed");
+  return Object.fromEntries(all);
+}
+
 /** What the PC says of itself; only what it gives changes. */
 export async function describe(ctx: Ctx) {
   const pc = mine(ctx, "pc");
@@ -129,6 +147,13 @@ export async function describe(ctx: Ctx) {
   if (body.remote !== undefined) db.run("UPDATE devices SET remote = ? WHERE id = ?", body.remote === true ? 1 : 0, pc.id);
   if (body.allowed !== undefined) db.run("UPDATE devices SET allowed = ? WHERE id = ?", JSON.stringify(words(body.allowed, 100, 40, "device/bad-allowed")), pc.id);
   if (body.games !== undefined) db.run("UPDATE devices SET games = ? WHERE id = ?", JSON.stringify(words(body.games, MAX_GAMES, 300, "device/bad-games")), pc.id);
+  if (body.installed !== undefined) db.run("UPDATE devices SET installed = ? WHERE id = ?", JSON.stringify(sizes(body.installed)), pc.id);
+  if (body.power !== undefined) db.run("UPDATE devices SET power = ? WHERE id = ?", body.power === true ? 1 : 0, pc.id);
+  if (body.macs !== undefined) {
+    const macs = words(body.macs, 8, 17, "device/bad-macs");
+    if (!macs.every((mac) => MAC.test(mac))) throw new ApiError(400, "device/bad-macs");
+    db.run("UPDATE devices SET macs = ? WHERE id = ?", JSON.stringify(macs), pc.id);
+  }
   if (body.stories !== undefined) tellStories(pc.user_id, body.stories);
   changed(pc.user_id);
   return {};
@@ -181,6 +206,7 @@ export function order(phone: Row, to: string, body: Row) {
   const pc = other(phone.user_id, to);
   if (pc.kind !== "pc") throw new ApiError(400, "command/not-a-pc");
   if (!allows(pc, phone.id)) throw new ApiError(403, "device/not-allowed");
+  if (POWER.includes(action) && !allowsPower(pc, phone.id)) throw new ApiError(403, "device/no-power");
   if (!isDeviceOnline(to)) throw new ApiError(409, "device/away");
   const command: Command = { id, userId: phone.user_id, from: phone.id, to, action, at: Date.now(), state: "waiting", reason: null };
   if (ACTIONS[action]) {
@@ -190,6 +216,18 @@ export function order(phone: Row, to: string, body: Row) {
   commands.set(id, command);
   publishTo(to, "deviceCommand", { id });
   return shown(command);
+}
+
+/** Not an order: a PC that is off can't take one. */
+export const wakeOf = (ctx: Ctx, id: string) => wakeFor(mine(ctx, "phone"), id);
+export async function wakeFor(phone: Row, id: string) {
+  const pc = other(phone.user_id, id);
+  if (!allowsPower(pc, phone.id)) throw new ApiError(403, "device/no-power");
+  if (isDeviceOnline(id)) throw new ApiError(409, "device/on");
+  if (!canWake(pc, phone.id)) throw new ApiError(409, "device/no-card");
+  rateLimit(`wake:${phone.id}`, 10, 60_000);
+  await wake(parseJson<string[]>(pc.macs, []));
+  return {};
 }
 
 export const answerOf = (ctx: Ctx, id: string) => answerFor(mine(ctx), id);

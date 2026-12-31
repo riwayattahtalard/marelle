@@ -209,7 +209,7 @@ impl SettingsPage {
         });
         let shown = code();
         Some(
-            group(say("Phone", "Téléphone").into())
+            group(say("Phone and other PCs", "Téléphone et autres PC").into())
                 .child(muted(say(
                     "With Marelle on your phone, start this PC's games, follow its downloads and update your ports from the sofa.",
                     "Avec Marelle sur votre téléphone, lancez les jeux de ce PC, suivez ses téléchargements et mettez vos ports à jour depuis le canapé.",
@@ -227,6 +227,42 @@ impl SettingsPage {
                     .on_click(move |_, _, cx| remote::choose(|choice| choice.on = !on, cx)),
                 )
                 .children(rows)
+                .child(
+                    checkbox(
+                        "remote-control-power",
+                        choice.power,
+                        say(
+                            "They may also put this PC to sleep, turn it off and turn it on",
+                            "Ils peuvent aussi mettre ce PC en veille, l'éteindre et l'allumer",
+                        ),
+                        !on,
+                    )
+                    .when(on, |d| {
+                        d.on_click(move |_, _, cx| {
+                            remote::choose(|choice| choice.power = !choice.power, cx)
+                        })
+                    }),
+                )
+                .when(on && choice.power, |d| {
+                    d.child(muted(say(
+                        "Turning it on works best by network cable, and has to be allowed in the PC's BIOS (\"Wake on LAN\"). Your server sends the signal, so it must stay on.",
+                        "L'allumer marche surtout avec un câble réseau, et doit être permis dans le BIOS du PC (« Wake on LAN »). C'est votre serveur qui envoie le signal : il doit rester allumé.",
+                    )))
+                })
+                .child(
+                    checkbox(
+                        "remote-control-share",
+                        !choice.hide_games,
+                        say(
+                            "Show my other PCs which games are installed here",
+                            "Montrer à mes autres PC les jeux installés ici",
+                        ),
+                        false,
+                    )
+                    .on_click(move |_, _, cx| {
+                        remote::choose(|choice| choice.hide_games = !choice.hide_games, cx)
+                    }),
+                )
                 .children(self.phone_addresses().map(|address| {
                     let words = if marelle::french() {
                         format!(

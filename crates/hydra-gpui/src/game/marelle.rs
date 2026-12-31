@@ -135,6 +135,10 @@ impl GamePage {
             {
                 rows.push((crate::services::game_notes::label().into(), note.into()));
             }
+            if let Some((label, pcs)) = crate::services::remote_control::elsewhere_row(&entry.game)
+            {
+                rows.push((label.into(), pcs.into()));
+            }
             if let Some((label, time)) = crate::services::battery::row(&entry.game) {
                 rows.push((label.into(), time.into()));
             }

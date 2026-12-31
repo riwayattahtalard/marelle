@@ -22,6 +22,10 @@ pub struct Choice {
     pub on: bool,
     /// The ids of the phones that may
     pub phones: Vec<String>,
+    /// They may also put this PC to sleep, turn it off and wake it
+    pub power: bool,
+    /// The player's other PCs aren't told what is installed here
+    pub hide_games: bool,
 }
 
 impl Choice {
@@ -82,6 +86,8 @@ pub enum Action {
     /// Of "Updates ready": its slug
     Update(String),
     UpdateAll,
+    Suspend,
+    PowerOff,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -116,6 +122,8 @@ fn order(answer: &Value) -> Option<Order> {
         "install" => Action::Install(game()?),
         "update" => Action::Update(game()?.object_id),
         "update-all" => Action::UpdateAll,
+        "suspend" => Action::Suspend,
+        "power-off" => Action::PowerOff,
         _ => return None,
     };
     Some(Order {
@@ -165,21 +173,31 @@ pub fn settle(api: &HydraApi, id: &str, end: &End) -> Result<(), ApiError> {
     .map(drop)
 }
 
-/// Tells the server what the player chose, the games that can be started and
-/// the hours their stories last (a server older than 0.7.0 leaves those aside).
-pub fn describe(
-    api: &HydraApi,
-    choice: &Choice,
-    games: Option<&[String]>,
-    stories: &BTreeMap<String, f64>,
-) -> Result<(), ApiError> {
-    let mut body = json!({ "remote": choice.on, "allowed": choice.phones });
-    if let Some(games) = games {
-        // the names of the games are nobody's business while it is off
-        body["games"] = if choice.on { json!(games) } else { json!([]) };
-        if choice.on && !stories.is_empty() {
-            body["stories"] = json!(stories);
-        }
+/// What this PC says of itself. An older server leaves aside what it doesn't
+/// know: the stories before 0.7.0, the sizes and the cards before 0.8.0.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Told {
+    /// The games that can be started and their bytes, 0 when unknown
+    pub games: BTreeMap<String, u64>,
+    /// The hours their stories last
+    pub stories: BTreeMap<String, f64>,
+    /// The network cards that can wake it: `aa:bb:cc:dd:ee:ff`
+    pub macs: Vec<String>,
+}
+
+pub fn describe(api: &HydraApi, choice: &Choice, told: &Told) -> Result<(), ApiError> {
+    let power = choice.on && choice.power;
+    let mut body = json!({
+        "remote": choice.on,
+        "allowed": choice.phones,
+        // the phones learn the games only while they may do something with them
+        "games": if choice.on { told.games.keys().collect() } else { Vec::new() },
+        "installed": if choice.hide_games { json!({}) } else { json!(told.games) },
+        "power": power,
+        "macs": if power { told.macs.as_slice() } else { &[] },
+    });
+    if choice.on && !told.stories.is_empty() {
+        body["stories"] = json!(told.stories);
     }
     api.put("/profile/devices/mine", &body, Options::default())
         .map(drop)
@@ -200,6 +218,8 @@ pub struct Device {
     pub web: bool,
     pub online: bool,
     pub mine: bool,
+    /// The games of a PC, by `shop:id`, and their bytes (0: unknown)
+    pub installed: BTreeMap<String, u64>,
 }
 
 pub fn devices(api: &HydraApi) -> Result<Vec<Device>, ApiError> {
@@ -223,6 +243,13 @@ pub fn devices(api: &HydraApi) -> Result<Vec<Device>, ApiError> {
             web: text(device, "version") == "web",
             online: flag(device, "online"),
             mine: flag(device, "mine"),
+            installed: device
+                .get("installed")
+                .and_then(Value::as_object)
+                .into_iter()
+                .flatten()
+                .map(|(key, bytes)| (key.clone(), bytes.as_u64().unwrap_or(0)))
+                .collect(),
         })
         .collect())
 }
@@ -262,6 +289,7 @@ mod tests {
             Some(Action::Update("dusk".into()))
         );
         assert_eq!(said("update-all", Value::Null), Some(Action::UpdateAll));
+        assert_eq!(said("power-off", Value::Null), Some(Action::PowerOff));
         for (action, id) in [
             ("run", json!("400")),
             ("launch", Value::Null),
@@ -279,7 +307,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&folder);
         std::fs::create_dir_all(&folder).unwrap();
         let mut choice = Choice::load(&folder);
-        assert!(!choice.on && choice.phones.is_empty());
+        assert!(!choice.on && !choice.power && choice.phones.is_empty());
         choice.allow("p1", true);
         choice.allow("p1", true);
         assert!(!choice.allows("p1"));
