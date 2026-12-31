@@ -8,7 +8,7 @@ Préparé le 24 décembre 2026, pour la ROG Xbox Ally X. Tout ce qui demande le 
 - **P1** : doit marcher avant de publier la 5.0.8. **P2** : important. **P3** : confort, ou demande un compte ou du matériel en plus.
 - En cas de problème, notez l'heure : elle permet de retrouver l'erreur dans les journaux (**Réglages > Général > Affichage et diagnostic > Ouvrir le dossier des logs**).
 - Suivez l'ordre des parties : la partie 3 change de serveur, et les suivantes se font dessus.
-- **Prochains tests : parties 15 à 17.** La 17 vérifie les nouveautés de la 5.0.21.
+- **Prochains tests : parties 15 à 18.** La 18 vérifie les nouveautés de la 5.0.22.
 
 ---
 
@@ -645,13 +645,13 @@ Il faut un serveur en version 0.6.0 : celui de ce PC, ou le Pi une fois mis à j
 
 ## 18. Page du téléphone : ce soir, recomps, amis et succès
 
-Il faut un serveur en version 0.7.0. Les durées (« encore environ 3 h ») demandent aussi la version de Marelle qui suit la 5.0.21 sur le PC : sans elle, les idées s'affichent sans durée.
+Il faut un serveur en version 0.7.0. Les durées (« encore environ 3 h ») demandent aussi Marelle 5.0.22 sur le PC : sans elle, les idées s'affichent sans durée.
 
 - [ ] **18.1 · Ce soir (P1)**
   - Faire : **Ce soir**, choisir 30 min puis 4 h, « D'autres idées », et lancer un des jeux.
   - Attendu : seulement des jeux installés sur le PC, une raison qui a du sens, et le jeu démarre.
   - Note :
-- [ ] **18.2 · Installer un recomp (P1)** — jamais essayé sur un vrai PC depuis cette page
+- [x] **18.2 · Installer un recomp (P1)**
   - Faire : **Recomps**, chercher « zelda n64 » ou un autre, ouvrir une fiche, **Installer sur…**, puis suivre dans **Mon PC**.
   - Attendu : l'installation avance dans **Mon PC**, puis le recomp est dans la bibliothèque du PC. Ses fichiers de jeu, s'il en demande, se donnent sur le PC.
   - Note :
@@ -663,4 +663,8 @@ Il faut un serveur en version 0.7.0. Les durées (« encore environ 3 h ») dema
   - Avant : un second compte sur le même serveur.
   - Faire : ajouter cet ami par son pseudo, accepter la demande de l'autre côté, s'écrire depuis le téléphone et depuis l'app.
   - Attendu : les messages arrivent des deux côtés en quelques secondes, et l'onglet compte ceux qui ne sont pas lus.
+  - Note :
+- [ ] **18.5 · Adresse à la maison (P2)**
+  - Faire : **Réglages > Général > Mon serveur** et **Téléphone**, puis ouvrir l'adresse « à la maison » dans le navigateur du téléphone, en Wi-Fi.
+  - Attendu : la page s'ouvre. L'adresse en `100.` est annoncée comme demandant Tailscale sur le téléphone.
   - Note :
