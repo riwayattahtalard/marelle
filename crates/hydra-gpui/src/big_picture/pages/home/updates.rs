@@ -18,6 +18,7 @@ use crate::theme::hex;
 
 pub const REGION_ID: &str = "home-updates";
 pub const FINISH_REGION_ID: &str = "home-finish";
+pub const FREE_REGION_ID: &str = "home-free";
 const ALL_ID: &str = "home-updates-all";
 /// The cells of a row, "all" among them.
 const CELLS: usize = 5;
@@ -168,6 +169,49 @@ pub fn to_finish(
         row(
             FINISH_REGION_ID,
             say("To finish", "À finir"),
+            cells,
+            up,
+            down,
+            width,
+        )
+    })
+}
+
+/// The games given away (services/wishes.rs), then the wishlist.
+pub fn free_games(
+    up: &FocusOverrideTarget,
+    down: Option<FocusOverrideTarget>,
+    width: f32,
+) -> Option<AnyElement> {
+    let mut cells: Vec<Cell> = crate::services::wishes::free_now()
+        .iter()
+        .take(CELLS - 1)
+        .map(|game| {
+            let shop = game.clone();
+            Cell {
+                id: format!("{FREE_REGION_ID}-{}-{}", game.store, game.id),
+                title: game.title.clone(),
+                line: game.line(),
+                citron: false,
+                failed: false,
+                go: Handler::new(move |_, cx| shop.open(cx)),
+            }
+        })
+        .collect();
+    (!cells.is_empty()).then(|| {
+        cells.push(Cell {
+            id: format!("{FREE_REGION_ID}-wishlist"),
+            title: crate::wishes_face::wishes_title().into(),
+            line: say("The prices you follow", "Les prix que vous suivez").into(),
+            citron: false,
+            failed: false,
+            go: Handler::new(|_, cx| {
+                crate::big_picture::navigate("/wishlist", cx);
+            }),
+        });
+        row(
+            FREE_REGION_ID,
+            crate::wishes_face::free_title(),
             cells,
             up,
             down,

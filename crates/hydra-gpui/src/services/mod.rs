@@ -16,6 +16,7 @@ pub mod auth_window;
 pub mod autolaunch;
 pub mod battery; // Dev-OS fork
 pub mod bilan; // Dev-OS fork
+pub mod break_reminder;
 pub mod chat;
 pub mod checkout;
 pub mod classics;
@@ -48,6 +49,7 @@ pub mod features;
 pub mod feedback;
 pub mod file_dialog;
 pub mod file_icon;
+pub mod find; // Dev-OS fork
 pub mod game_assets;
 pub mod game_menu;
 pub mod game_notes; // Dev-OS fork
@@ -87,6 +89,7 @@ pub mod prefs;
 pub mod ps4_pkg;
 pub mod screen_rate;
 pub mod tonight; // Dev-OS fork // Dev-OS fork
+pub mod wishes; // Dev-OS fork // Dev-OS fork
 // Dev-OS fork
 pub mod pad_support;
 pub mod pc_stores; // Dev-OS fork
@@ -94,6 +97,7 @@ pub mod play_status;
 pub mod quit;
 pub mod realtime;
 pub mod redist_install; // Dev-OS fork
+pub mod remote_control; // Dev-OS fork
 pub mod rendering;
 pub mod run_as_admin;
 pub mod save_stats;

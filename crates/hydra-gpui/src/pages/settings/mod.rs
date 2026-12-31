@@ -10,6 +10,7 @@ mod appearance;
 mod backups;
 #[cfg(windows)]
 mod home_app; // Dev-OS fork
+pub mod phones; // Dev-OS fork
 // Dev-OS fork: video clips of the last seconds of a game
 mod clips;
 pub(crate) mod compat;
@@ -1248,6 +1249,8 @@ impl SettingsPage {
             .child(self.offline_cache_section(cx))
             // Dev-OS fork: the user's own server
             .when_some(self.own_server_section(cx), |d, section| d.child(section))
+            // Dev-OS fork: the player's phone
+            .when_some(self.phones_section(cx), |d, section| d.child(section))
             // Dev-OS fork: this PC's games on another device
             .when_some(self.streaming_section(cx), |d, section| d.child(section))
             // Dev-OS fork: Marelle's own updates

@@ -15,6 +15,8 @@ use serde_json::{Value, json};
 use crate::api_rows::Rows;
 use crate::{config, log_payload};
 
+mod device; // Dev-OS fork
+
 /// A dev-only stand-in for some API calls (`HYDRA_SCREENSHOTS_MOCK`): given
 /// the method, the path (with its query) and the body, it answers the call
 /// from memory, or returns None to let it go out.

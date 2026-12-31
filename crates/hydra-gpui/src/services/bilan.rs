@@ -2,10 +2,10 @@
 //! the own server), kept while the app runs. Both modes draw it with
 //! bilan_face.rs.
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::rc::Rc;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use gpui::App;
 use serde::Deserialize;
@@ -14,6 +14,8 @@ use crate::marelle::{french, say};
 
 /// A bilan of a period still running is asked again after this.
 const FRESH_SECS: u64 = 60;
+/// The presses on a goal stopped.
+const SEND_AFTER: Duration = Duration::from_millis(800);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct Period {
@@ -156,6 +158,65 @@ pub struct LongestDay {
     pub seconds: f64,
 }
 
+/// What the player wants to reach each month, or each year.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum GoalKind {
+    Finished,
+    Hours,
+    Days,
+}
+
+impl GoalKind {
+    pub const ALL: [GoalKind; 3] = [GoalKind::Finished, GoalKind::Hours, GoalKind::Days];
+
+    pub fn id(self) -> &'static str {
+        match self {
+            GoalKind::Finished => "finished",
+            GoalKind::Hours => "hours",
+            GoalKind::Days => "days",
+        }
+    }
+
+    pub fn name(self) -> &'static str {
+        match self {
+            GoalKind::Finished => say("Games finished", "Jeux terminés"),
+            GoalKind::Hours => say("Hours played", "Heures de jeu"),
+            GoalKind::Days => say("Days with a game", "Jours joués"),
+        }
+    }
+
+    /// One press more, and the most the server takes.
+    fn step(self, monthly: bool) -> (u32, u32) {
+        match (self, monthly) {
+            (GoalKind::Finished, true) => (1, 100),
+            (GoalKind::Finished, false) => (1, 1000),
+            (GoalKind::Hours, true) => (5, 744),
+            (GoalKind::Hours, false) => (25, 8784),
+            (GoalKind::Days, true) => (1, 31),
+            (GoalKind::Days, false) => (10, 366),
+        }
+    }
+
+    /// The target after a press on + or -.
+    pub fn after(self, target: u32, more: bool, monthly: bool) -> u32 {
+        let (step, most) = self.step(monthly);
+        if more {
+            (target / step * step + step).min(most)
+        } else {
+            target.saturating_sub(1) / step * step
+        }
+    }
+}
+
+#[derive(Clone, Debug, Deserialize)]
+pub struct Goal {
+    pub kind: GoalKind,
+    pub target: u32,
+    #[serde(default)]
+    pub done: u32,
+}
+
 #[derive(Clone, Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Bilan {
@@ -170,6 +231,100 @@ pub struct Bilan {
     pub bars: Vec<f64>,
     pub top: Vec<BilanGame>,
     pub finished: Vec<BilanGame>,
+    /// None: the server is older than the goals.
+    pub goals: Option<Vec<Goal>>,
+}
+
+impl Bilan {
+    /// The goal of that kind, 0 without one, and how far it is.
+    pub fn goal(&self, kind: GoalKind) -> (u32, u32) {
+        let kept = self.goals.iter().flatten().find(|g| g.kind == kind);
+        let done = match kind {
+            GoalKind::Finished => self.finished.len() as u32,
+            GoalKind::Hours => (self.seconds / 3600.) as u32,
+            GoalKind::Days => self.days,
+        };
+        kept.map_or((0, done), |goal| (goal.target, goal.done.max(done)))
+    }
+
+    fn aim(&mut self, kind: GoalKind, target: u32) {
+        let done = self.goal(kind).1;
+        if let Some(goals) = &mut self.goals {
+            goals.retain(|g| g.kind != kind);
+            if target > 0 {
+                goals.push(Goal { kind, target, done });
+            }
+        }
+    }
+}
+
+/// The targets being changed, by scale: sent once the presses stop.
+type Aims = HashMap<(bool, GoalKind), u32>;
+
+/// Sets the target of every month (or year); 0 takes it away.
+pub fn aim(monthly: bool, kind: GoalKind, target: u32, cx: &mut App) {
+    AIMS.with(|a| a.borrow_mut().insert((monthly, kind), target));
+    KEPT.with(|k| {
+        for (period, (load, _)) in k.borrow_mut().iter_mut() {
+            if (period.month > 0) == monthly
+                && let Load::Ready(bilan) = load
+            {
+                Rc::make_mut(bilan).aim(kind, target);
+            }
+        }
+    });
+    cx.refresh_windows();
+    let turn = TURN.with(|t| {
+        t.set(t.get() + 1);
+        t.get()
+    });
+    cx.spawn(async move |cx| {
+        cx.background_executor().timer(SEND_AFTER).await;
+        if TURN.with(|t| t.get()) == turn {
+            send_aims();
+        }
+    })
+    .detach();
+}
+
+fn send_aims() {
+    let aims = AIMS.with(|a| a.borrow().clone());
+    if aims.is_empty() || std::env::var_os("HYDRA_DEV_BILAN").is_some() {
+        return;
+    }
+    let (api, sent) = (crate::app::api(), aims.clone());
+    crate::ui_thread::spawn(
+        "goals",
+        move || {
+            aims.iter().all(|((monthly, kind), target)| {
+                let body = serde_json::json!({
+                    "scale": if *monthly { "month" } else { "year" },
+                    "kind": kind.id(),
+                    "target": target,
+                });
+                api.put("/profile/goals", &body, hydra_core::api::Options::default())
+                    .map_err(|error| log::error!("[goals] {error}"))
+                    .is_ok()
+            })
+        },
+        move |ok, cx| {
+            // one changed meanwhile goes with the next round
+            AIMS.with(|a| a.borrow_mut().retain(|key, now| sent.get(key) != Some(now)));
+            if !ok {
+                forget();
+                super::server_away::tell(
+                    crate::components::toast::Kind::Warning,
+                    say(
+                        "The goal could not be saved",
+                        "L’objectif n’a pas pu être enregistré",
+                    ),
+                    say("The server didn’t answer.", "Le serveur n’a pas répondu.").to_string(),
+                    cx,
+                );
+            }
+            cx.refresh_windows();
+        },
+    );
 }
 
 #[derive(Clone)]
@@ -182,6 +337,8 @@ pub enum Load {
 
 thread_local! {
     static KEPT: RefCell<HashMap<Period, (Load, Instant)>> = RefCell::new(HashMap::new());
+    static AIMS: RefCell<Aims> = RefCell::default();
+    static TURN: Cell<u32> = const { Cell::new(0) };
 }
 
 /// Another account signed in, or another server was picked.
@@ -191,7 +348,14 @@ pub fn forget() {
 
 /// What is known of `period`; asks the server the first time.
 pub fn get(period: Period, _cx: &mut App) -> Load {
-    if let Some(sample) = sample(period) {
+    if let Some(mut sample) = sample(period) {
+        AIMS.with(|a| {
+            for ((monthly, kind), target) in a.borrow().iter() {
+                if *monthly == (period.month > 0) {
+                    sample.aim(*kind, *target);
+                }
+            }
+        });
         return Load::Ready(Rc::new(sample));
     }
     if !crate::app::api().is_logged_in() {
@@ -259,7 +423,17 @@ fn ask(period: Period) {
                 return;
             }
             let load = match answer {
-                Ok(bilan) => Load::Ready(Rc::new(bilan)),
+                Ok(mut bilan) => {
+                    // a goal still on its way to the server
+                    AIMS.with(|a| {
+                        for ((monthly, kind), target) in a.borrow().iter() {
+                            if *monthly == (period.month > 0) {
+                                bilan.aim(*kind, *target);
+                            }
+                        }
+                    });
+                    Load::Ready(Rc::new(bilan))
+                }
                 Err(true) => Load::Missing(say(
                     "This needs your own server, up to date: Settings > General > My server.",
                     "Il faut votre propre serveur, à jour : Réglages > Général > Mon serveur.",
@@ -317,12 +491,30 @@ fn sample(period: Period) -> Option<Bilan> {
             game("504230", "Celeste", 0., 0),
             game("620", "Portal 2", 0., 0),
         ],
+        goals: Some(vec![Goal {
+            kind: GoalKind::Finished,
+            target: 5,
+            done: 3,
+        }]),
     })
 }
 
 #[cfg(test)]
 mod tests {
-    use super::Period;
+    use super::{GoalKind, Period};
+
+    #[test]
+    fn a_goal_goes_by_steps_down_to_none() {
+        let hours = |target, more| GoalKind::Hours.after(target, more, true);
+        assert_eq!(hours(0, true), 5);
+        assert_eq!(hours(7, true), 10);
+        assert_eq!(hours(7, false), 5);
+        assert_eq!(hours(5, false), 0);
+        assert_eq!(hours(0, false), 0);
+        assert_eq!(hours(744, true), 744);
+        assert_eq!(GoalKind::Days.after(31, true, true), 31);
+        assert_eq!(GoalKind::Days.after(0, true, false), 10);
+    }
 
     #[test]
     fn periods_step_over_the_years() {

@@ -60,6 +60,8 @@ pub(super) mod ids {
     pub const HERO_DOWNLOAD_OPTIONS_ID: &str = "game-hero-download-options";
     /// Dev-OS fork: playing the game from a PC
     pub const HERO_STREAM_ID: &str = "game-hero-stream";
+    /// Dev-OS fork: following the price
+    pub const HERO_WISH_ID: &str = "game-hero-wish";
     pub const HERO_OPEN_SETTINGS_ID: &str = "game-hero-open-settings";
     pub const HERO_OPEN_CLOUD_SAVE_ID: &str = "game-hero-open-cloud-save";
     pub const HERO_TOGGLE_FAVORITE_ID: &str = "game-hero-toggle-favorite";

@@ -16,7 +16,9 @@ pub mod profile;
 pub mod recompilation;
 // Dev-OS fork: the RecompLauncher catalog
 pub mod catalogue_recomp;
+pub mod find; // Dev-OS fork
 pub mod home_finish;
+pub mod home_free; // Dev-OS fork
 pub mod home_recomp;
 pub mod home_resume;
 pub mod home_updates;
@@ -29,3 +31,4 @@ pub mod recomp_words;
 pub mod settings;
 pub mod shop;
 pub mod tonight; // Dev-OS fork
+pub mod wishlist; // Dev-OS fork

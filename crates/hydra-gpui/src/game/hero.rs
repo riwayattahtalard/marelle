@@ -957,6 +957,12 @@ impl GamePage {
                             .on_click(move |_, _, cx| offer.clone().take(cx))
                         }),
                 )
+                // Dev-OS fork: a Steam game to wait for
+                .children(
+                    (!playable && !running)
+                        .then(|| self.wish_button(border))
+                        .flatten(),
+                )
                 .when(!super::marelle::on(), |d| {
                     d.child(
                         // div.hero-panel-actions__separator
@@ -1066,6 +1072,7 @@ impl GamePage {
                     )
                     .on_click(cx.listener(|page: &mut GamePage, _, _, cx| page.add_to_library(cx))),
                 )
+                .children(self.wish_button(border)) // Dev-OS fork
                 .when(has_repacks, |d| {
                     d.child(
                         outline_button_in(

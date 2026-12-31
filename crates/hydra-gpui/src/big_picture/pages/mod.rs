@@ -14,6 +14,7 @@ mod cleanup; // Dev-OS fork
 mod component_lab;
 mod downloads;
 mod emulators;
+mod find; // Dev-OS fork
 mod game;
 mod game_achievements;
 pub mod home;
@@ -28,6 +29,7 @@ mod recomp_detail;
 pub(in crate::big_picture) mod screenshots;
 pub(in crate::big_picture) mod settings;
 mod tonight; // Dev-OS fork
+mod wishlist; // Dev-OS fork
 pub(in crate::big_picture) use game::assets_record as game_assets_record;
 pub(crate) use game::dev_open as game_dev_open;
 pub(in crate::big_picture) use game::ids::HERO_PRIMARY_ACTION_ID as GAME_PRIMARY_ACTION_ID;
@@ -59,6 +61,8 @@ pub struct Pages {
     news: news::NewsPage,
     note: note::NotePage,
     tonight: tonight::TonightPage,
+    wishlist: wishlist::WishlistPage,
+    find: find::FindPage,
     performance: performance::PerformancePage,
     mods: mods::ModsPage,
     settings: settings::SettingsPage,
@@ -111,6 +115,8 @@ impl Pages {
             news: news::NewsPage::new(),
             note: note::NotePage::new(cx),
             tonight: tonight::TonightPage::new(),
+            wishlist: wishlist::WishlistPage::new(),
+            find: find::FindPage::new(cx),
             performance: performance::PerformancePage::new(),
             mods: mods::ModsPage::default(),
             settings: settings::SettingsPage::new(root.clone()),
@@ -233,6 +239,9 @@ impl Pages {
             _ => {}
         }
         self.note.left(cx); // Dev-OS fork
+        if location.route() != Route::Find {
+            self.find.left(cx);
+        }
         self.news.left();
         self.cleanup.left();
         self.mods.left();
@@ -244,6 +253,7 @@ impl Pages {
             Route::Catalogue | Route::EmulationGames => self.catalogue.restored_focus(),
             // Dev-OS fork: on a game, on a news, before the choices above
             Route::Tonight => self.tonight.first(),
+            Route::Wishlist => self.wishlist.first(),
             Route::News { .. } => self.news.first(),
             _ => None,
         }
@@ -291,6 +301,8 @@ impl Pages {
             }
             Route::News { shop, object_id } => return Some(self.news.render(shop, object_id)),
             Route::Tonight => return Some(self.tonight.render(window)),
+            Route::Wishlist => return Some(self.wishlist.render(window)),
+            Route::Find => return Some(self.find.render(window, cx)),
             Route::Note { shop, object_id } => {
                 return Some(self.note.render(shop, object_id, window, cx));
             }

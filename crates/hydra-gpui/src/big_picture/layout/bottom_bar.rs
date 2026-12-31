@@ -129,6 +129,12 @@ fn hints(route: &Route) -> Vec<(&'static str, &'static str)> {
             ("X", t("Game page", "Page du jeu")),
             back,
         ],
+        Route::Wishlist => vec![
+            ("A", t("Open", "Ouvrir")),
+            ("X", t("Price to wait for", "Prix à attendre")),
+            ("Y", t("Stop following", "Ne plus suivre")),
+            back,
+        ],
         Route::News { .. } => vec![
             ("A", t("Read on", "Lire la suite")),
             ("X", t("Open in the browser", "Ouvrir dans le navigateur")),
@@ -168,6 +174,10 @@ pub fn render(route: &Route) -> AnyElement {
             hints(route)
                 .into_iter()
                 .map(|(button, label)| hint(button, label)),
+        )
+        .when(
+            is_top_level && crate::big_picture::nav::page_layer_active(),
+            |d| d.child(hint("View", t("Search", "Rechercher"))),
         )
         // behind a panel LB and RB do nothing
         .when(

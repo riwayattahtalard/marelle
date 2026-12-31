@@ -110,6 +110,27 @@ impl SettingsPage {
                     cx.notify();
                 }))
             })
+            .child({
+                use crate::services::break_reminder as pause;
+                let minutes = pause::minutes();
+                div()
+                    .flex()
+                    .items_center()
+                    .gap(px(12.))
+                    .child(pause::title())
+                    .child(
+                        super::ally_back_buttons::value_button(
+                            "settings-break-reminder".into(),
+                            pause::label(minutes),
+                        )
+                        .on_click(cx.listener(
+                            move |_, _, _, cx| {
+                                pause::set(pause::next(minutes), cx);
+                                cx.notify();
+                            },
+                        )),
+                    )
+            })
             .child(self.diagnostics_buttons())
             .into_any_element()
     }

@@ -82,9 +82,38 @@ fn card(rows: Vec<(SharedString, SharedString)>) -> AnyElement {
 }
 
 impl GamePage {
+    /// "Follow the price" (services/wishes.rs), for a game of Steam.
+    pub(super) fn wish_button(&self, border: gpui::Rgba) -> Option<AnyElement> {
+        use crate::services::wishes;
+        use gpui::StatefulInteractiveElement;
+        let (shop, id) = (self.route.shop.clone(), self.route.object_id.clone());
+        if !wishes::offered(&shop, &id) {
+            return None;
+        }
+        let title = self.route.title.clone();
+        Some(
+            super::widgets::outline_button_in(
+                crate::custom_theme::slot::HERO_PANEL_ACTION,
+                "hero-wish",
+                Some("bell"),
+                Some(wishes::button_label(&shop, &id).into()),
+                border,
+                true,
+            )
+            .on_click(move |_, _, cx| wishes::toggle(&shop, &id, &title, cx))
+            .into_any_element(),
+        )
+    }
+
     /// The player's figures, then who made the game and when.
     pub(super) fn marelle_facts(&self, running: bool) -> Option<AnyElement> {
         let mut rows: Vec<(SharedString, SharedString)> = Vec::new();
+        if let Some(wish) = crate::services::wishes::of(&self.route.shop, &self.route.object_id) {
+            rows.push((
+                marelle::say("Price", "Prix").into(),
+                wish.price_words().into(),
+            ));
+        }
         if let Some(entry) = &self.entry {
             let played = entry.game.displayed_play_time();
             rows.push((

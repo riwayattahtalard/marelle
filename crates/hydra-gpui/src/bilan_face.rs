@@ -7,7 +7,7 @@ use gpui::{
 };
 
 use crate::marelle::{self, say};
-use crate::services::bilan::{Bilan, BilanGame, Period, month_name};
+use crate::services::bilan::{Bilan, BilanGame, GoalKind, Period, month_name};
 use crate::theme::hex;
 
 /// The sizes of a mode.
@@ -42,6 +42,15 @@ pub const BIG_PICTURE: Sizes = Sizes {
 pub trait Host {
     fn picture(&mut self, url: &str, width: f32, height: f32) -> Option<AnyElement>;
     fn game(&mut self, id: String, game: &BilanGame, row: gpui::Div) -> AnyElement;
+    /// The + or - of a goal, which sets it to `target` (none: it can't go
+    /// further).
+    fn goal_button(
+        &mut self,
+        kind: GoalKind,
+        more: bool,
+        target: Option<u32>,
+        face: gpui::Div,
+    ) -> AnyElement;
 }
 
 fn hours(seconds: f64) -> String {
@@ -421,6 +430,145 @@ fn finished_card(index: usize, game: &BilanGame, s: Sizes, host: &mut impl Host)
     host.game(format!("bilan-finished-{index}"), game, card)
 }
 
+/// The ids of a goal's buttons.
+pub fn goal_id(kind: GoalKind, more: bool) -> String {
+    format!(
+        "bilan-goal-{}-{}",
+        kind.id(),
+        if more { "more" } else { "less" }
+    )
+}
+
+/// Whether the goals can be changed there: those of now.
+pub fn goals_open(bilan: &Bilan, period: Period) -> bool {
+    bilan.goals.is_some() && !period.has_next()
+}
+
+fn goals(bilan: &Bilan, period: Period, s: Sizes, host: &mut impl Host) -> Option<AnyElement> {
+    let open = goals_open(bilan, period);
+    let monthly = period.month > 0;
+    let rows: Vec<AnyElement> = GoalKind::ALL
+        .into_iter()
+        .map(|kind| (kind, bilan.goal(kind)))
+        .filter(|(_, (target, _))| open || *target > 0)
+        .map(|(kind, (target, done))| goal_row(kind, target, done, open, monthly, s, host))
+        .collect();
+    (!rows.is_empty() && bilan.goals.is_some()).then(|| {
+        panel(
+            if monthly {
+                say("Goals of the month", "Objectifs du mois")
+            } else {
+                say("Goals of the year", "Objectifs de l’année")
+            },
+            s,
+        )
+        .children(rows)
+        .into_any_element()
+    })
+}
+
+fn goal_row(
+    kind: GoalKind,
+    target: u32,
+    done: u32,
+    open: bool,
+    monthly: bool,
+    s: Sizes,
+    host: &mut impl Host,
+) -> AnyElement {
+    let reached = target > 0 && done >= target;
+    let share = if target > 0 {
+        (done as f32 / target as f32).clamp(0., 1.)
+    } else {
+        0.
+    };
+    let words = match target {
+        0 => say("No goal", "Pas d’objectif").to_string(),
+        _ if reached => format!("{done} / {target} · {}", say("reached", "atteint")),
+        _ => format!("{done} / {target}"),
+    };
+    let buttons: Vec<AnyElement> = if open {
+        [false, true]
+            .into_iter()
+            .map(|more| {
+                let next = kind.after(target, more, monthly);
+                let side = s.text * 2. + 6.;
+                let face = div()
+                    .relative()
+                    .size(px(side))
+                    .flex_none()
+                    .rounded(px(11.))
+                    .bg(hex(marelle::RAISED))
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .text_size(px(s.text + 4.))
+                    .font_weight(FontWeight::BOLD)
+                    .text_color(hex(marelle::INK))
+                    .when(next == target, |d| d.opacity(0.35))
+                    .child(if more { "+" } else { "−" });
+                host.goal_button(kind, more, (next != target).then_some(next), face)
+            })
+            .collect()
+    } else {
+        Vec::new()
+    };
+    div()
+        .w_full()
+        .flex()
+        .items_center()
+        .gap(px(s.gap))
+        .child(
+            div()
+                .flex_1()
+                .min_w_0()
+                .flex()
+                .flex_col()
+                .gap(px(7.))
+                .child(
+                    div()
+                        .flex()
+                        .justify_between()
+                        .gap(px(12.))
+                        .text_size(px(s.text))
+                        .line_height(px(s.text + 6.))
+                        .child(
+                            div()
+                                .font_weight(FontWeight::SEMIBOLD)
+                                .text_color(hex(marelle::INK))
+                                .child(kind.name()),
+                        )
+                        .child(
+                            div()
+                                .text_color(hex(if reached {
+                                    marelle::CITRON
+                                } else {
+                                    marelle::MUTE
+                                }))
+                                .child(words),
+                        ),
+                )
+                .child(
+                    div()
+                        .w_full()
+                        .h(px(6.))
+                        .rounded(px(3.))
+                        .bg(hex(marelle::RAISED))
+                        .when(share > 0., |d| {
+                            d.child(
+                                div()
+                                    .h_full()
+                                    .w(gpui::relative(share.max(0.01)))
+                                    .rounded(px(3.))
+                                    .bg(hex(marelle::CITRON)),
+                            )
+                        }),
+                ),
+        )
+        .children(buttons)
+        .into_any_element()
+}
+
 /// Everything under the title. `finished` fit in the row.
 pub fn body(
     bilan: &Bilan,
@@ -430,14 +578,22 @@ pub fn body(
     tips: bool,
     host: &mut impl Host,
 ) -> AnyElement {
+    let goals = goals(bilan, period, s, host);
     if bilan.seconds <= 0. && bilan.finished.is_empty() {
-        return message(
+        let nothing = message(
             say(
                 "Nothing was played then.",
                 "Aucune partie sur cette période.",
             ),
             s,
         );
+        return div()
+            .w_full()
+            .flex()
+            .flex_col()
+            .children(goals)
+            .child(nothing)
+            .into_any_element();
     }
     let most = bilan.top.first().map_or(0., |g| g.seconds);
     let top: Vec<AnyElement> = bilan
@@ -459,6 +615,7 @@ pub fn body(
         .flex_col()
         .gap(px(s.gap))
         .child(figures(bilan, s))
+        .children(goals)
         .child(chart(bilan, period, s, tips))
         .when(!top.is_empty(), |d| {
             d.child(

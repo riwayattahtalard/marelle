@@ -53,6 +53,10 @@ pub enum Route {
     },
     /// Dev-OS fork: `tonight`, what to play with the time there is.
     Tonight,
+    /// Dev-OS fork: `wishlist`, the followed games and the ones given away.
+    Wishlist,
+    /// Dev-OS fork: `find`, the search of everything.
+    Find,
     /// Dev-OS fork: `note/:shop/:objectId`, what the player wrote about a game.
     Note {
         shop: String,
@@ -97,6 +101,8 @@ impl Route {
                 object_id: object_id.to_string(),
             },
             ["tonight"] => Route::Tonight,
+            ["wishlist"] => Route::Wishlist,
+            ["find"] => Route::Find,
             ["news", shop, object_id] => Route::News {
                 shop: shop.to_string(),
                 object_id: object_id.to_string(),

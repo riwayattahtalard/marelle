@@ -54,6 +54,7 @@ pub fn init(cx: &mut App) {
         |envelope| ui_thread::invoke(move |cx| handle(envelope, cx)),
         |reconnected| {
             ui_thread::invoke(move |cx| {
+                super::remote_control::on_connected(cx); // Dev-OS fork
                 if reconnected {
                     resync(cx);
                 } else if ONLINE_COUNT_STALE.with(Cell::get) {
@@ -85,6 +86,14 @@ pub fn connect(cx: &mut App) {
     }
 }
 
+/// Dev-OS fork: opened again with a new token.
+pub fn reopen() {
+    if let Some(client) = CLIENT.get() {
+        client.close();
+        client.connect();
+    }
+}
+
 /// Reconnect now (the system resumed).
 pub fn reconnect_now() {
     if let Some(client) = CLIENT.get() {
@@ -97,6 +106,7 @@ pub fn close() {
     if let Some(client) = CLIENT.get() {
         client.close();
     }
+    super::remote_control::on_sign_out(); // Dev-OS fork
     // a catch-up still running belongs to the previous account
     super::chat::cancel_catch_up();
 }
@@ -162,6 +172,8 @@ fn handle(envelope: Envelope, cx: &mut App) {
         "screenshotModerated" => {
             crate::screenshots::on_moderated(&payload);
         }
+        // Dev-OS fork: the phone
+        other if super::remote_control::on_event(other, &payload, cx) => {}
         other => log::warn!(target: "realtime", "unhandled event {other}"),
     }
 }

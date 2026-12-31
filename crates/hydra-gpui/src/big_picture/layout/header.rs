@@ -374,6 +374,12 @@ impl BigPicture {
                 },
             )));
         }
+        // Dev-OS fork: View searches everything
+        else if nav::page_layer_active() {
+            actions.press.select = Some(ScreenActionDefinition::Handler(Handler::new(|_, cx| {
+                crate::big_picture::open_page("/find", cx);
+            })));
+        }
         nav::screen_actions("header", actions);
     }
 

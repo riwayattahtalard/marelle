@@ -81,6 +81,8 @@ enum Section {
     Updates,
     /// Dev-OS fork: the games being played and to play
     Finish,
+    /// Dev-OS fork: the games the shops give away
+    Free,
     Weekly,
     Trending,
     Challenge,
@@ -335,7 +337,7 @@ impl HomePage {
         });
     }
 
-    fn available_sections(&self, updates: bool, finish: bool) -> Vec<Section> {
+    fn available_sections(&self, updates: bool, finish: bool, free: bool) -> Vec<Section> {
         let mut sections = Vec::new();
         if self.featured.is_some() || !self.court.games().is_empty() {
             sections.push(Section::Hero);
@@ -345,6 +347,9 @@ impl HomePage {
         }
         if finish {
             sections.push(Section::Finish);
+        }
+        if free {
+            sections.push(Section::Free);
         }
         if !self.weekly.is_empty() {
             sections.push(Section::Weekly);
@@ -678,13 +683,15 @@ impl HomePage {
             .is_some_and(|u| shelves::on() && !u.read(cx).items.is_empty());
         let has_finish = shelves::on()
             && !crate::services::to_finish::list(&crate::app::library(), 1).is_empty();
-        let sections = self.available_sections(has_updates, has_finish);
+        let has_free = shelves::on() && !crate::services::wishes::free_now().is_empty();
+        let sections = self.available_sections(has_updates, has_finish, has_free);
         let region_target =
             |section: Section, entry: FocusDirection| -> Option<FocusOverrideTarget> {
                 let region = match section {
                     Section::Hero => return None,
                     Section::Updates => updates::REGION_ID,
                     Section::Finish => updates::FINISH_REGION_ID,
+                    Section::Free => updates::FREE_REGION_ID,
                     Section::Weekly => WEEKLY_GAMES_CAROUSEL_REGION_ID,
                     Section::Trending => TRENDING_GAMES_CAROUSEL_REGION_ID,
                     Section::Challenge => HARD_PLATINUMS_GRID_REGION_ID,
@@ -857,6 +864,15 @@ impl HomePage {
                         )
                     })
                     .flatten();
+                let free_row = has_free
+                    .then(|| {
+                        updates::free_games(
+                            &previous_above(Section::Free),
+                            next_below(Section::Free),
+                            inner_w,
+                        )
+                    })
+                    .flatten();
                 let weekly = self.render_carousel(
                     crate::marelle::say("Popular this week", "Populaire cette semaine"),
                     CardVariant::Vertical,
@@ -913,6 +929,7 @@ impl HomePage {
                     .when(has_court, |d| d.child(div().h(px(theme::spacing(8.)))))
                     .children(updates_row)
                     .children(finish_row)
+                    .children(free_row)
                     .children(weekly)
                     .children(trending)
                     .children(challenge)

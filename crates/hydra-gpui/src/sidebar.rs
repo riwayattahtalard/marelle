@@ -39,7 +39,7 @@ use crate::theme::{self, black, ease, hex, white};
 const ROW_PITCH: f32 = 42.0;
 /// The profile dropdown's items at most (See profile, Notifications, Friends,
 /// Need help for subscribers, Sign out).
-const MENU_ITEMS: usize = 6; // Dev-OS fork: and the bilan
+const MENU_ITEMS: usize = 7; // Dev-OS fork: and the bilan, the wishlist
 const ROW_HEIGHT: f32 = 36.0;
 const LABEL_LINE_HEIGHT: f32 = 1.35;
 const LABEL_VERTICAL_OFFSET: f32 = 1.;
@@ -2103,13 +2103,27 @@ impl Sidebar {
             )
             .child(
                 item(
+                    "menu-wishlist",
+                    "gift",
+                    crate::wishes_face::wishes_title().into(),
+                    false,
+                    [None, None],
+                )
+                .map(|el| self.menu_item_keys(el, 2, cx))
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    close(this, cx);
+                    cx.emit(NavEvent::Navigate("/wishlist".into()));
+                })),
+            )
+            .child(
+                item(
                     "menu-notifications",
                     "bell",
                     self.shared.tr("sidebar.notifications"),
                     false,
                     [count(unread).map(|c| (c, hex(theme::SUCCESS))), None],
                 )
-                .map(|el| self.menu_item_keys(el, 2, cx))
+                .map(|el| self.menu_item_keys(el, 3, cx))
                 .on_click(cx.listener(move |this, _, _, cx| {
                     close(this, cx);
                     cx.emit(NavEvent::Navigate("/notifications".into()));
@@ -2126,7 +2140,7 @@ impl Sidebar {
                         count(chat).map(|c| (c, hex(theme::ERROR))),
                     ],
                 )
-                .map(|el| self.menu_item_keys(el, 3, cx))
+                .map(|el| self.menu_item_keys(el, 4, cx))
                 .on_click(cx.listener(move |this, _, _, cx| {
                     close(this, cx);
                     crate::friends_window::open(false, cx);
@@ -2143,7 +2157,7 @@ impl Sidebar {
                         false,
                         [None, None],
                     )
-                    .map(|el| self.menu_item_keys(el, 4, cx))
+                    .map(|el| self.menu_item_keys(el, 5, cx))
                     .on_click(cx.listener(move |this, _, _, cx| {
                         close(this, cx);
                         crate::services::support::open(cx);

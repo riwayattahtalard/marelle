@@ -72,6 +72,7 @@ pub mod process;
 pub mod profile;
 pub mod profile_image;
 pub mod realtime;
+pub mod remote_control; // Dev-OS fork
 pub mod repacks;
 pub mod reviews;
 pub mod rich_text;

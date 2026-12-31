@@ -73,6 +73,8 @@ pub struct Shell {
     performance: Option<Entity<crate::pages::performance::PerformancePage>>,
     news: Option<Entity<crate::pages::news::NewsPage>>,
     tonight: Option<Entity<crate::pages::tonight::TonightPage>>,
+    wishlist: Option<Entity<crate::pages::wishlist::WishlistPage>>,
+    find: Option<Entity<crate::pages::find::FindPage>>,
     mods: Option<Entity<crate::pages::mods::ModsPage>>,
     shop: Option<Entity<crate::pages::shop::ShopPage>>,
     achievements: Option<Entity<crate::pages::achievements::AchievementsPage>>,
@@ -616,6 +618,8 @@ impl Shell {
             performance: None,
             news: None,
             tonight: None,
+            wishlist: None,
+            find: None,
             mods: None,
             shop: None,
             achievements: None,
@@ -683,6 +687,7 @@ impl Shell {
         crate::services::gog::follow_library();
         crate::services::pc_stores::follow_library();
         crate::services::to_finish::library_loaded(&groups, cx);
+        crate::services::remote_control::library_loaded(cx);
         let library_shown = self.location().route() == RouteName::Library;
         self.page.update(cx, |p, cx| {
             p.set_library(groups, loaded.library_len, cx);
@@ -1097,6 +1102,20 @@ impl Shell {
                 .get_or_insert_with(|| cx.new(crate::pages::tonight::TonightPage::new))
                 .clone();
             page.update(cx, |p, cx| p.open(cx));
+        }
+        if route == RouteName::Wishlist {
+            let page = self
+                .wishlist
+                .get_or_insert_with(|| cx.new(crate::pages::wishlist::WishlistPage::new))
+                .clone();
+            page.update(cx, |p, cx| p.open(cx));
+        }
+        if route == RouteName::Find {
+            let page = self
+                .find
+                .get_or_insert_with(|| cx.new(crate::pages::find::FindPage::new))
+                .clone();
+            page.update(cx, |p, cx| p.open(window, cx));
         }
         if route == RouteName::Mods {
             let page = self
@@ -1547,6 +1566,12 @@ impl Render for Shell {
             }
             (RouteName::Tonight, _) if self.tonight.is_some() => {
                 self.tonight.clone().unwrap().into_any_element()
+            }
+            (RouteName::Wishlist, _) if self.wishlist.is_some() => {
+                self.wishlist.clone().unwrap().into_any_element()
+            }
+            (RouteName::Find, _) if self.find.is_some() => {
+                self.find.clone().unwrap().into_any_element()
             }
             (RouteName::Mods, _) if self.mods.is_some() => {
                 self.mods.clone().unwrap().into_any_element()

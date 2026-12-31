@@ -526,6 +526,15 @@ fn api_content(n: &Value, badges: &[Value]) -> (String, String, &'static str, bo
             let (title, description) = crate::ours::support_notification(var(n, "displayName"));
             (title, description, "comment", false)
         }
+        // Dev-OS fork: a followed game's price
+        "WISH_PRICE" => {
+            let (title, description) = crate::services::wishes::notification(
+                var(n, "gameTitle"),
+                var(n, "price"),
+                &var(n, "discount"),
+            );
+            (title, description, "gift", false)
+        }
         _ => (
             tw("notification", &[]),
             tw("unknown_description", &[]),

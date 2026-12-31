@@ -136,6 +136,8 @@ pub struct HomePage {
     updates: gpui::Entity<super::home_updates::HomeUpdates>,
     // Dev-OS fork: "To finish"
     finish: gpui::Entity<super::home_finish::HomeFinish>,
+    // Dev-OS fork: "Free right now"
+    free: gpui::Entity<super::home_free::HomeFree>,
     scroll: ScrollArea,
     category: &'static str,
     loading: bool,
@@ -169,6 +171,7 @@ impl HomePage {
             resume: cx.new(super::home_resume::HomeResume::new),
             updates: cx.new(super::home_updates::HomeUpdates::new),
             finish: cx.new(super::home_finish::HomeFinish::new),
+            free: cx.new(super::home_free::HomeFree::new),
             scroll: ScrollArea::new(),
             category: "hot",
             loading: true,

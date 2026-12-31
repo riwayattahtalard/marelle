@@ -22,7 +22,7 @@ use crate::big_picture::nav::{
 use crate::big_picture::theme;
 use crate::bilan_face::{self, BIG_PICTURE, Host};
 use crate::marelle::say;
-use crate::services::bilan::{self, BilanGame, Load, Period};
+use crate::services::bilan::{self, BilanGame, GoalKind, Load, Period};
 
 const SCROLL_ID: &str = "bilan-page-scroll";
 
@@ -45,6 +45,10 @@ struct Pictures {
     scale: f32,
     /// The first game drawn: up from it, the choices
     first: Option<String>,
+    /// The first game there is, and whether the goals stand above it
+    below: Option<&'static str>,
+    goals: bool,
+    monthly: bool,
 }
 
 impl Host for Pictures {
@@ -72,7 +76,11 @@ impl Host for Pictures {
             self.first = Some(id.clone());
             overrides.set(
                 FocusDirection::Up,
-                Some(FocusOverrideTarget::item("bilan-year")),
+                Some(if self.goals {
+                    FocusOverrideTarget::item(bilan_face::goal_id(GoalKind::Days, true))
+                } else {
+                    FocusOverrideTarget::item("bilan-year")
+                }),
             );
         }
         FocusItem::new(id.clone())
@@ -83,6 +91,57 @@ impl Host for Pictures {
             .wrap(
                 row.id(SharedString::from(id))
                     .children(focused.then(|| ring(12.))),
+            )
+            .into_any_element()
+    }
+
+    fn goal_button(
+        &mut self,
+        kind: GoalKind,
+        more: bool,
+        target: Option<u32>,
+        face: gpui::Div,
+    ) -> AnyElement {
+        let id = bilan_face::goal_id(kind, more);
+        let at = GoalKind::ALL.iter().position(|k| *k == kind).unwrap_or(0);
+        let up = match at {
+            0 => "bilan-year".to_string(),
+            _ => bilan_face::goal_id(GoalKind::ALL[at - 1], more),
+        };
+        let down = GoalKind::ALL
+            .get(at + 1)
+            .map(|next| bilan_face::goal_id(*next, more))
+            .or_else(|| self.below.map(String::from));
+        // the same button stays under the thumb when it can't go further
+        let overrides = FocusOverrides::new()
+            .with(FocusDirection::Up, FocusOverrideTarget::item(up))
+            .with(
+                FocusDirection::Down,
+                down.map_or(FocusOverrideTarget::Block, FocusOverrideTarget::item),
+            )
+            .with(
+                if more {
+                    FocusDirection::Left
+                } else {
+                    FocusDirection::Right
+                },
+                FocusOverrideTarget::item(bilan_face::goal_id(kind, !more)),
+            );
+        let monthly = self.monthly;
+        let press = Handler::new(move |_, cx| {
+            if let Some(target) = target {
+                bilan::aim(monthly, kind, target, cx);
+            }
+        });
+        let focused = nav::is_focus_visible(&id);
+        FocusItem::new(id.clone())
+            .navigation_overrides(overrides)
+            .label(format!("{} {}", kind.name(), if more { "+" } else { "-" }))
+            .primary(press.clone())
+            .on_click(press)
+            .wrap(
+                face.id(SharedString::from(id))
+                    .children(focused.then(|| ring(11.))),
             )
             .into_any_element()
     }
@@ -115,10 +174,19 @@ impl BilanPage {
                         Load::Ready(b) if !b.finished.is_empty() => Some("bilan-finished-0"),
                         _ => None,
                     };
+                    let goals =
+                        matches!(&load, Load::Ready(b) if bilan_face::goals_open(b, period));
+                    let under = if goals {
+                        Some(bilan_face::goal_id(GoalKind::Finished, true))
+                    } else {
+                        below.map(String::from)
+                    };
                     let choice = |id: &str, face: Face, on: bool, to: Period| {
                         let overrides = FocusOverrides::new().with(
                             FocusDirection::Down,
-                            below.map_or(FocusOverrideTarget::Block, FocusOverrideTarget::item),
+                            under
+                                .clone()
+                                .map_or(FocusOverrideTarget::Block, FocusOverrideTarget::item),
                         );
                         catalogue_tile::choice(id, face, on, overrides, false, go(to))
                     };
@@ -180,7 +248,13 @@ impl BilanPage {
                                 BIG_PICTURE,
                                 fit as usize,
                                 false,
-                                &mut Pictures { scale, first: None },
+                                &mut Pictures {
+                                    scale,
+                                    first: None,
+                                    below,
+                                    goals,
+                                    monthly,
+                                },
                             )
                         }
                     };

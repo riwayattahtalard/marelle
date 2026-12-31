@@ -55,6 +55,7 @@ mod cleanup_face; // Dev-OS fork
 mod downloads_face;
 mod empty_art;
 mod emulator_face;
+mod find_face;
 mod marelle;
 mod mods_face; // Dev-OS fork
 mod nav;
@@ -79,6 +80,7 @@ mod souvenir_sync;
 mod startup;
 mod theme;
 mod tonight_face; // Dev-OS fork
+mod wishes_face; // Dev-OS fork // Dev-OS fork
 // Dev-OS fork
 mod oled_theme;
 mod titlebar;
@@ -492,6 +494,7 @@ fn main() {
             cx.bind_keys(chat_window::window_key_bindings());
             cx.bind_keys(components::prompt::key_bindings());
             cx.bind_keys(search::key_bindings());
+            cx.bind_keys(pages::find::key_bindings()); // Dev-OS fork
             cx.bind_keys(emulation_saves::key_bindings());
             cx.bind_keys(components::content_report::key_bindings());
             cx.bind_keys(whats_new::key_bindings());
@@ -658,6 +661,8 @@ fn main() {
                 // the screenshots (the hotkey, captures, uploads)
                 screenshots::init();
                 game_overlay::start(cx);
+                services::break_reminder::init(cx); // Dev-OS fork
+                pages::find::init(cx); // Dev-OS fork
                 // the newest release's notes, once per release
                 whats_new::schedule(cx);
                 recap_takeover::schedule(cx);

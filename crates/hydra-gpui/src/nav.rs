@@ -68,6 +68,8 @@ impl Location {
             "performance" => RouteName::Performance,
             "news" => RouteName::News,
             "tonight" => RouteName::Tonight,
+            "wishlist" => RouteName::Wishlist,
+            "find" => RouteName::Find,
             "mods" => RouteName::Mods,
             "settings" => RouteName::Settings,
             "profile" => RouteName::Profile,
@@ -143,6 +145,10 @@ pub enum RouteName {
     News,
     /// Dev-OS fork: what to play tonight.
     Tonight,
+    /// Dev-OS fork: the followed games and the ones given away.
+    Wishlist,
+    /// Dev-OS fork: the search of everything.
+    Find,
     Mods,
     Settings,
     Profile,

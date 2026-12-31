@@ -55,6 +55,7 @@ pub fn init() {
 /// statuses that waited here), Steam, and the pages that failed without it.
 fn catch_up(cx: &mut App) {
     crate::services::features::load(cx);
+    crate::services::wishes::forget();
     if crate::app::api().is_logged_in() {
         crate::app::reload_user(cx);
         crate::services::library_sync::catch_up(cx);
@@ -82,11 +83,11 @@ fn say_away(cx: &mut App) {
 }
 
 /// In the window in front: Big Picture's, or the main one.
-fn tell(kind: toast::Kind, title: &'static str, message: String, cx: &mut App) {
+pub(super) fn tell(kind: toast::Kind, title: &'static str, message: String, cx: &mut App) {
     if crate::big_picture::is_open() {
         use crate::big_picture::components::toast as big;
         let options = hydra_bp_data::toast::ToastOptions {
-            message: Some(message),
+            message: (!message.is_empty()).then_some(message),
             duration: Some(TOAST_MS),
             ..Default::default()
         };
@@ -96,7 +97,8 @@ fn tell(kind: toast::Kind, title: &'static str, message: String, cx: &mut App) {
         }
         return;
     }
-    toast::show(kind, title, Some(message.into()), TOAST_MS, cx);
+    let message = (!message.is_empty()).then(|| message.into());
+    toast::show(kind, title, message, TOAST_MS, cx);
 }
 
 /// Compares what waits, on a thread of its own; one round at a time.

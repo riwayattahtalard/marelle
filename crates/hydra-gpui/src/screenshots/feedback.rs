@@ -293,6 +293,16 @@ pub fn show_clip_toast(saved: bool, words: impl FnOnce() -> (String, String) + S
     });
 }
 
+/// Dev-OS fork: a message of the app over the game. UI thread.
+pub fn show_note(title: String, description: String, cx: &mut gpui::App) {
+    let toast = ToastContent {
+        title,
+        description,
+        variant: "screenshot",
+    };
+    present(&preferences(), toast, cx);
+}
+
 /// FAILURE_DESCRIPTION_KEYS
 fn failure_key(kind: &str) -> &'static str {
     match kind {

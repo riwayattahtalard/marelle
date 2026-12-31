@@ -300,6 +300,9 @@ impl HomePage {
                 !crate::services::to_finish::list(&crate::app::library(), 1).is_empty(),
                 |d| d.child(self.finish.clone()),
             )
+            .when(!crate::services::wishes::free_now().is_empty(), |d| {
+                d.child(self.free.clone())
+            })
             .child(
                 div()
                     .flex()

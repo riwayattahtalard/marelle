@@ -1063,6 +1063,8 @@ pub fn route(route: crate::nav::RouteName) -> &'static str {
         RouteName::Performance => "performance",
         RouteName::News => "news",
         RouteName::Tonight => "tonight",
+        RouteName::Wishlist => "wishlist",
+        RouteName::Find => "find",
         RouteName::Mods => "mods",
         RouteName::Leaderboards => "leaderboards",
     }
@@ -1107,6 +1109,8 @@ pub fn big_picture_route(route: &crate::big_picture::router::Route) -> &'static 
         Route::Note { .. } => "bp.note",
         Route::News { .. } => "bp.news",
         Route::Tonight => "bp.tonight",
+        Route::Wishlist => "bp.wishlist",
+        Route::Find => "bp.find",
         Route::Mods { .. } => "bp.mods",
         Route::Recompilation { .. } => "bp.recompilation",
         Route::ComponentLab | Route::NotFound => OTHER,

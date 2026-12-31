@@ -89,6 +89,7 @@ if-addrs = "0.13"
 interprocess = "2"
 # the hoster page's answers (hydra-downloads' Browser trait)
 tokio.workspace = true
+qrcodegen = "1.8.0"
 
 [features]
 # A console-subsystem exe (stderr visible), for measuring and debugging.

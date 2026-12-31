@@ -33,6 +33,7 @@ const ALLY_XBOX_BUTTON: &str = "big-picture-ally-xbox-button";
 #[cfg(windows)]
 const HOME_APP: &str = "big-picture-home-app";
 const TEXT_SIZE: &str = "big-picture-text-size";
+const BREAK_REMINDER: &str = "big-picture-break-reminder";
 const POSITION_SELECT_ID: &str = "big-picture-diagnostics-position-select";
 
 fn set(key: &'static str, value: Value, cx: &mut gpui::App) {
@@ -236,7 +237,7 @@ pub fn render(width: f32, window: &mut Window) -> AnyElement {
     let after_home = if cfg!(windows) {
         TEXT_SIZE
     } else {
-        ENABLE_DIAGNOSTICS
+        BREAK_REMINDER
     };
     let after_ally = home_app.unwrap_or(after_home);
     let before_home = if is_ally {
@@ -366,6 +367,36 @@ pub fn render(width: f32, window: &mut Window) -> AnyElement {
             .navigation_overrides(
                 FocusOverrides::new()
                     .with(FocusDirection::Up, item(before_size))
+                    .with(FocusDirection::Down, item(BREAK_REMINDER)),
+            )
+            .render(window),
+        );
+    }
+    {
+        use crate::services::break_reminder as pause;
+        let options = pause::CHOICES
+            .iter()
+            .map(|minutes| DropdownOption::new(minutes.to_string(), pause::label(*minutes)))
+            .collect();
+        input_items.push(
+            DropdownSelect::new(
+                BREAK_REMINDER,
+                pause::minutes().to_string(),
+                options,
+                |value, _, cx| set(pause::PREF, value.parse::<u64>().unwrap_or(0).into(), cx),
+            )
+            .label(pause::title())
+            .width(width)
+            .navigation_overrides(
+                FocusOverrides::new()
+                    .with(
+                        FocusDirection::Up,
+                        item(if cfg!(windows) {
+                            TEXT_SIZE
+                        } else {
+                            before_size
+                        }),
+                    )
                     .with(FocusDirection::Down, item(ENABLE_DIAGNOSTICS)),
             )
             .render(window),
@@ -376,11 +407,7 @@ pub fn render(width: f32, window: &mut Window) -> AnyElement {
         ENABLE_DIAGNOSTICS,
         "settings_enable_diagnostics",
         diagnostics,
-        item(if cfg!(windows) {
-            TEXT_SIZE
-        } else {
-            before_size
-        }),
+        item(BREAK_REMINDER),
         if diagnostics {
             item(POSITION_SELECT_ID)
         } else {

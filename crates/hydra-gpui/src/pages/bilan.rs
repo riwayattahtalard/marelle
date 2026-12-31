@@ -15,7 +15,7 @@ use super::home::marelle_view::chip;
 use crate::bilan_face::{self, Host, WINDOW};
 use crate::components::scroll_area::ScrollArea;
 use crate::marelle::{self, say};
-use crate::services::bilan::{self, BilanGame, Load, Period};
+use crate::services::bilan::{self, BilanGame, GoalKind, Load, Period};
 use crate::theme::hex;
 
 const MARGIN: f32 = 28.;
@@ -51,6 +51,26 @@ impl Host for Pictures<'_, '_> {
             .hover(|s| s.bg(hex(marelle::RAISED)))
             .map(crate::components::focus::keyboard_button)
             .on_click(move |_, _, cx| crate::shell::navigate(&path, cx))
+            .into_any_element()
+    }
+
+    fn goal_button(
+        &mut self,
+        kind: GoalKind,
+        more: bool,
+        target: Option<u32>,
+        face: gpui::Div,
+    ) -> AnyElement {
+        let monthly = self.page.period.month > 0;
+        let button = face.id(SharedString::from(bilan_face::goal_id(kind, more)));
+        let Some(target) = target else {
+            return button.into_any_element();
+        };
+        button
+            .cursor_pointer()
+            .hover(|s| s.bg(hex(marelle::RAISED_HOVER)))
+            .map(crate::components::focus::keyboard_button)
+            .on_click(move |_, _, cx| bilan::aim(monthly, kind, target, cx))
             .into_any_element()
     }
 }

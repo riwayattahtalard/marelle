@@ -491,17 +491,31 @@ fn actions(props: &HeroProps, dominant: Option<Rgba>, window: &mut Window) -> An
     let offer = game
         .filter(|g| !g.is_playable() && !props.is_game_running)
         .and_then(|g| crate::services::elsewhere::offers(g).into_iter().next());
-    let primary_right = if has_second {
-        item(ids::HERO_DOWNLOAD_OPTIONS_ID)
-    } else if offer.is_some() {
-        item(ids::HERO_STREAM_ID)
-    } else if show_favorite {
+    // Dev-OS fork: a Steam game that isn't here can be waited for; the button
+    // stands after the others, before the options
+    let (shop, object_id) = props.identity;
+    let wishable = !props.is_game_running
+        && !game.is_some_and(|g| g.is_playable())
+        && crate::services::wishes::offered(shop, object_id);
+    let after_wish = if show_favorite {
         item(ids::HERO_OPEN_SETTINGS_ID)
     } else {
         last_right.clone()
     };
+    let before_settings = if wishable {
+        item(ids::HERO_WISH_ID)
+    } else {
+        after_wish.clone()
+    };
+    let primary_right = if has_second {
+        item(ids::HERO_DOWNLOAD_OPTIONS_ID)
+    } else if offer.is_some() {
+        item(ids::HERO_STREAM_ID)
+    } else {
+        before_settings.clone()
+    };
     let primary_overrides = overrides(home.clone(), primary_right);
-    let settings_left = if has_second && !primary_disabled {
+    let wish_left = if has_second && !primary_disabled {
         item(ids::HERO_DOWNLOAD_OPTIONS_ID)
     } else if offer.is_some() {
         item(ids::HERO_STREAM_ID)
@@ -509,6 +523,11 @@ fn actions(props: &HeroProps, dominant: Option<Rgba>, window: &mut Window) -> An
         item(ids::HERO_PRIMARY_ACTION_ID)
     } else {
         home.clone()
+    };
+    let settings_left = if wishable {
+        item(ids::HERO_WISH_ID)
+    } else {
+        wish_left.clone()
     };
     let settings_right = if show_cloud {
         item(ids::HERO_OPEN_CLOUD_SAVE_ID)
@@ -568,10 +587,7 @@ fn actions(props: &HeroProps, dominant: Option<Rgba>, window: &mut Window) -> An
             epic,
             props,
             primary_overrides.clone(),
-            overrides(
-                item(ids::HERO_PRIMARY_ACTION_ID),
-                item(ids::HERO_OPEN_SETTINGS_ID),
-            ),
+            overrides(item(ids::HERO_PRIMARY_ACTION_ID), before_settings.clone()),
             options_button(show_favorite),
         )
     } else if game.and_then(|g| g.str("executablePath")).is_some() || is_playable_classics {
@@ -620,11 +636,7 @@ fn actions(props: &HeroProps, dominant: Option<Rgba>, window: &mut Window) -> An
             .accept_mouse_in_gamepad_mode()
             .navigation_overrides(overrides(
                 item(ids::HERO_PRIMARY_ACTION_ID),
-                if show_favorite {
-                    item(ids::HERO_OPEN_SETTINGS_ID)
-                } else {
-                    last_right.clone()
-                },
+                before_settings.clone(),
             ));
         options.radius = Some(14.);
         (Some(add), Some(options), None)
@@ -639,8 +651,31 @@ fn actions(props: &HeroProps, dominant: Option<Rgba>, window: &mut Window) -> An
             .accept_mouse_in_gamepad_mode()
             .navigation_overrides(overrides(
                 item(ids::HERO_PRIMARY_ACTION_ID),
-                item(ids::HERO_OPEN_SETTINGS_ID),
+                before_settings.clone(),
             ));
+        b.radius = Some(14.);
+        b
+    });
+    let wish = wishable.then(|| {
+        use crate::services::wishes;
+        let title = props
+            .game
+            .map(|g| g.title().to_string())
+            .or_else(|| {
+                let details = props.shop_details;
+                let name = details.get("name").or_else(|| details.get("title"))?;
+                name.as_str().map(str::to_string)
+            })
+            .unwrap_or_default();
+        let (shop, object_id) = (shop.to_string(), object_id.to_string());
+        let mut b = Button::new(ids::HERO_WISH_ID, wishes::button_label(&shop, &object_id))
+            .variant(Variant::Secondary)
+            .icon("bell", 22.)
+            .on_click(Handler::new(move |_, cx| {
+                wishes::toggle(&shop, &object_id, &title, cx)
+            }))
+            .accept_mouse_in_gamepad_mode()
+            .navigation_overrides(overrides(wish_left, after_wish));
         b.radius = Some(14.);
         b
     });
@@ -707,6 +742,7 @@ fn actions(props: &HeroProps, dominant: Option<Rgba>, window: &mut Window) -> An
             .children(primary.map(|b| b.render(window)))
             .children(download_options.map(|b| b.render(window)))
             .children(stream.map(|b| div().grayscale_text().child(b.render(window))))
+            .children(wish.map(|b| div().grayscale_text().child(b.render(window))))
             .when(has_divider, |d| d.child(vertical_divider()))
             // the translucent buttons' labels are grayscale (no opaque box under
             // them in their layer), the primary's LCD
