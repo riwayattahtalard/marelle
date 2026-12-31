@@ -100,6 +100,7 @@ fun GamePage(repository: Repository, game: Game, note: String, back: () -> Unit)
                     )
                 }
             }
+            OnPc(repository.remote, game)
             Heading(stringResource(R.string.game_status))
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 for (status in PlayStatus.entries) {

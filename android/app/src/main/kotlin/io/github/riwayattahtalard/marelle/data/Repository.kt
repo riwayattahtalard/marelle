@@ -20,6 +20,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
+import okhttp3.OkHttpClient
 
 @Serializable
 data class Me(val id: String = "", val username: String = "", val displayName: String = "", val profileImageUrl: String? = null)
@@ -64,9 +65,13 @@ class Repository(
     parent: CoroutineScope,
     /** Changes are left behind: they must go as soon as the server is back. */
     private val sendLater: () -> Unit,
+    phone: Remote.Phone,
 ) {
     private val job = SupervisorJob(parent.coroutineContext[Job])
     private val scope = CoroutineScope(parent.coroutineContext + job + Dispatchers.IO)
+
+    /** The account's PCs, asked through the server. */
+    val remote = Remote(session, store, scope, phone)
 
     private val kept = MutableStateFlow<Library?>(null)
     val library: StateFlow<Library?> = kept
@@ -234,6 +239,29 @@ class Repository(
         }
         json.encodeToString(files + cards)
     }) { read<List<Save>>(it) }
+
+    /** What happens on the server, as long as this isn't cancelled. */
+    suspend fun listen(http: OkHttpClient, heard: suspend (Event) -> Unit) = http.listen(
+        session,
+        connected = { remote.refresh() },
+        heard = { event ->
+            when (event.event) {
+                "devicesChanged" -> remote.refresh()
+                // Taken away from another device: the next call says so to the screens
+                "deviceRemoved" -> sync()
+                else -> heard(event)
+            }
+        },
+    )
+
+    /** Who a friend is, to put a name on what they do. */
+    suspend fun nameOf(user: String): String? = try {
+        read<Me>(session.call("users", user)).displayName.ifEmpty { null }
+    } catch (_: IOException) {
+        null
+    } catch (_: Refused) {
+        null
+    }
 
     /** Once it returns, nothing touches the store any more. */
     suspend fun close() {

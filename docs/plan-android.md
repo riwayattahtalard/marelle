@@ -1,6 +1,6 @@
 # Marelle sur Android : plan détaillé
 
-Préparé le 29 décembre 2026, d'après Marelle 5.0.20 et son serveur 0.3.0. **Étape 0 écrite le 30 décembre 2026**, pas encore essayée sur un vrai téléphone ; le reste est à faire. Ce document dit quoi faire, dans quel ordre, et comment savoir qu'une fonction est finie.
+Préparé le 29 décembre 2026, d'après Marelle 5.0.20 et son serveur 0.3.0. **Étapes 0 à 2 écrites le 30 décembre 2026**, pas encore essayées sur un vrai téléphone ; le reste est à faire. Ce document dit quoi faire, dans quel ordre, et comment savoir qu'une fonction est finie.
 
 ## 1. Le but
 
@@ -331,6 +331,8 @@ Le serveur visé est un **Raspberry Pi 3 avec 1 Go de mémoire** : S5 reste en m
 | **6. Finitions** | A5, A7, A9, C5, D11, D12, M1-M6, M8, plan de test | Installation et mise à jour réussies depuis GitHub |
 
 L'étape 1 est écrite et essayée contre un vrai serveur, mais pas encore sur un téléphone. Elle demande un serveur en version 0.4.0 (`POST /auth/sign-in` et `/auth/sign-out`) ; créer un compte depuis le téléphone (A5) viendra à l'étape 6.
+
+L'étape 2 est écrite et essayée contre un vrai serveur et un PC simulé, mais ni avec un téléphone, ni avec la vraie app du PC, ni avec Moonlight. Elle demande un serveur en version 0.5.0 (`server/src/devices.ts`) et une app PC qui sait suivre un ordre (`services/remote_control.rs`). D11 et D12 restent à l'étape 6.
 
 L'étape 1 donne déjà une app utile. Chaque étape finit par une version à essayer.
 

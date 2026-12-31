@@ -73,6 +73,11 @@ import kotlinx.coroutines.launch
 @Composable
 fun ConnectPage(app: Marelle, known: String? = null, done: () -> Unit = {}) {
     var server by remember { mutableStateOf<Server?>(null) }
+    var scanning by rememberSaveable { mutableStateOf(false) }
+    if (scanning) {
+        BackHandler { scanning = false }
+        return ScanPage(app, done) { scanning = false }
+    }
     Column(
         Modifier.fillMaxSize().safeDrawingPadding().imePadding().verticalScroll(rememberScrollState()).padding(24.dp),
         Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
@@ -81,7 +86,7 @@ fun ConnectPage(app: Marelle, known: String? = null, done: () -> Unit = {}) {
         Image(painterResource(R.drawable.logo), null, Modifier.size(48.dp, 80.dp))
         val found = server
         Column(Modifier.widthIn(max = 420.dp), Arrangement.spacedBy(14.dp)) {
-            if (found == null) ChooseServer(app, known) { server = it }
+            if (found == null) ChooseServer(app, known, { scanning = true }) { server = it }
             else {
                 BackHandler { server = null }
                 SignIn(app, found, { server = null }, done)
@@ -111,7 +116,7 @@ private fun Problem(text: String) = Text(
 )
 
 @Composable
-private fun ChooseServer(app: Marelle, known: String?, choose: (Server) -> Unit) {
+private fun ChooseServer(app: Marelle, known: String?, scan: () -> Unit, choose: (Server) -> Unit) {
     val context = LocalContext.current
     var allowed by remember {
         mutableStateOf(Build.VERSION.SDK_INT < 37 || context.checkSelfPermission(HOME_NETWORK) == PackageManager.PERMISSION_GRANTED)
@@ -159,6 +164,7 @@ private fun ChooseServer(app: Marelle, known: String?, choose: (Server) -> Unit)
 
     Title(stringResource(R.string.connect_title))
     Quiet(stringResource(R.string.connect_text))
+    Press(stringResource(R.string.scan_open), Modifier.fillMaxWidth(), act = scan)
     Heading(stringResource(R.string.connect_nearby))
     val near = servers
     when {

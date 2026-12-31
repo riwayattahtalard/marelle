@@ -87,6 +87,9 @@ android {
 dependencies {
     implementation(project(":design"))
     implementation(libs.activity.compose)
+    implementation(libs.camera.camera2)
+    implementation(libs.camera.lifecycle)
+    implementation(libs.camera.view)
     implementation(libs.coil.compose)
     implementation(libs.coil.network)
     implementation(libs.coroutines.android)
@@ -94,6 +97,7 @@ dependencies {
     implementation(libs.okhttp)
     implementation(libs.serialization.json)
     implementation(libs.work)
+    implementation(libs.zxing)
 
     testImplementation(platform(libs.compose.bom))
     testImplementation(libs.junit)

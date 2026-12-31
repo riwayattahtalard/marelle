@@ -42,7 +42,7 @@ suspend fun OkHttpClient.meet(url: HttpUrl): Server {
 }
 
 /** The first server that lets a phone sign in. */
-private val FIRST = listOf(0, 4, 0)
+private val FIRST = listOf(0, 5, 0)
 
 fun isTooOld(version: String): Boolean {
     val parts = version.split('.').map { it.toIntOrNull() ?: 0 }

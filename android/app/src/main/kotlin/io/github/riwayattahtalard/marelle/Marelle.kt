@@ -2,6 +2,8 @@ package io.github.riwayattahtalard.marelle
 
 import android.app.Application
 import android.content.Context
+import android.os.Build
+import android.provider.Settings
 import androidx.core.content.edit
 import androidx.work.BackoffPolicy
 import androidx.work.Constraints
@@ -15,12 +17,14 @@ import io.github.riwayattahtalard.marelle.data.Look
 import io.github.riwayattahtalard.marelle.data.Me
 import io.github.riwayattahtalard.marelle.data.PhoneVault
 import io.github.riwayattahtalard.marelle.data.Reach
+import io.github.riwayattahtalard.marelle.data.Remote
 import io.github.riwayattahtalard.marelle.data.Repository
 import io.github.riwayattahtalard.marelle.data.Server
 import io.github.riwayattahtalard.marelle.data.Session
 import io.github.riwayattahtalard.marelle.data.Store
 import io.github.riwayattahtalard.marelle.data.Tokens
 import io.github.riwayattahtalard.marelle.data.Vault
+import io.github.riwayattahtalard.marelle.data.claim
 import io.github.riwayattahtalard.marelle.data.httpClient
 import io.github.riwayattahtalard.marelle.data.json
 import io.github.riwayattahtalard.marelle.data.nearby
@@ -66,12 +70,24 @@ open class Marelle : Application() {
     open suspend fun nearby(): List<Server> = http.nearby()
     protected open suspend fun looksOf(ports: Set<String>): Map<String, Look> = http.portLooks(ports)
 
+    /** The name the player gave it, or its model. */
+    private val phone by lazy {
+        val name = Settings.Global.getString(contentResolver, Settings.Global.DEVICE_NAME)?.trim().orEmpty().ifEmpty { Build.MODEL.orEmpty() }
+        Remote.Phone(name.ifEmpty { "Android" }.take(60), BuildConfig.VERSION_NAME)
+    }
+
     private fun use(account: Account, tokens: Tokens) {
-        open.value = account to Repository(Session(http, account.address, tokens), Store(this, account.file), ::looksOf, scope, ::sendLater)
+        open.value = account to Repository(Session(http, account.address, tokens), Store(this, account.file), ::looksOf, scope, ::sendLater, phone)
     }
 
     suspend fun signIn(server: Server, login: String, password: String) {
-        val tokens = http.signIn(server.address, login, password)
+        enter(server, http.signIn(server.address, login, password))
+    }
+
+    /** With the code a PC shows. */
+    suspend fun pair(server: Server, code: String) = enter(server, http.claim(server.address, code, phone.name, phone.version))
+
+    private suspend fun enter(server: Server, tokens: Tokens) {
         val me = read<Me>(Session(http, server.address, tokens).call("profile", "me"))
         val account = Account(server.address, server.id, server.version, me.id)
         val closed = withContext(Dispatchers.IO) { vault.close(json.encodeToString(tokens)) }
@@ -96,6 +112,7 @@ open class Marelle : Application() {
             databaseList().filter { it.startsWith("library-") }.forEach(::deleteDatabase)
             // The server forgets the session too, if it can be reached
             runCatching { repository.end() }
+            ResumeWidget.refresh(this@Marelle)
         }
     }
 

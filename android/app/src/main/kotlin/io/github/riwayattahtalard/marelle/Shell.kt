@@ -36,6 +36,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
@@ -76,8 +77,10 @@ import io.github.riwayattahtalard.marelle.ui.GamePage
 import io.github.riwayattahtalard.marelle.ui.HomePage
 import io.github.riwayattahtalard.marelle.ui.LibraryPage
 import io.github.riwayattahtalard.marelle.ui.PageTop
+import io.github.riwayattahtalard.marelle.ui.PcPage
 import io.github.riwayattahtalard.marelle.ui.Quiet
 import io.github.riwayattahtalard.marelle.ui.Strip
+import io.github.riwayattahtalard.marelle.ui.rememberNews
 import kotlinx.coroutines.launch
 
 enum class Tab(@param:StringRes val label: Int, @param:DrawableRes val icon: Int, @param:StringRes val empty: Int = 0) {
@@ -85,20 +88,20 @@ enum class Tab(@param:StringRes val label: Int, @param:DrawableRes val icon: Int
     Library(R.string.tab_library, R.drawable.tab_library),
     Catalogue(R.string.tab_catalogue, R.drawable.tab_catalogue, R.string.empty_catalogue),
     Friends(R.string.tab_friends, R.drawable.tab_friends, R.string.empty_friends),
-    Pc(R.string.tab_pc, R.drawable.tab_pc, R.string.empty_pc),
+    Pc(R.string.tab_pc, R.drawable.tab_pc),
 }
 
 private const val LARGEST_LABEL = 1.15f
 
 /** What the app shows: the way in, or the library. */
 @Composable
-fun Root(app: Marelle) = Surface(Modifier.fillMaxSize()) {
+fun Root(app: Marelle, wanted: String? = null, opened: () -> Unit = {}) = Surface(Modifier.fillMaxSize()) {
     // Lying down, the camera and Android's buttons are on the sides
-    Box(Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))) { Screens(app) }
+    Box(Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))) { Screens(app, wanted, opened) }
 }
 
 @Composable
-private fun Screens(app: Marelle) {
+private fun Screens(app: Marelle, wanted: String?, opened: () -> Unit) {
     val current by app.current.collectAsStateWithLifecycle()
     var signingIn by rememberSaveable { mutableStateOf(false) }
     val (account, repository) = current ?: return ConnectPage(app)
@@ -107,7 +110,7 @@ private fun Screens(app: Marelle) {
         ConnectPage(app, account.address) { signingIn = false }
     } else {
         // Another account starts on its own home
-        key(account) { Shell(app, account, repository) { signingIn = true } }
+        key(account) { Shell(app, account, repository, wanted, opened) { signingIn = true } }
     }
 }
 
@@ -117,7 +120,7 @@ private const val ACCOUNT = "account"
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun Shell(app: Marelle, account: Account, repository: Repository, signIn: () -> Unit) {
+private fun Shell(app: Marelle, account: Account, repository: Repository, wanted: String?, opened: () -> Unit, signIn: () -> Unit) {
     var tab by rememberSaveable { mutableStateOf(Tab.Home) }
     var over by rememberSaveable { mutableStateOf<String?>(null) }
     val library by repository.library.collectAsStateWithLifecycle()
@@ -128,14 +131,23 @@ private fun Shell(app: Marelle, account: Account, repository: Repository, signIn
     val scope = rememberCoroutineScope()
     fun sync() {
         scope.launch {
+            launch { repository.remote.refresh() }
             repository.sync()
             read++
+            ResumeWidget.refresh(app)
         }
     }
     LifecycleStartEffect(repository) {
         sync()
         onStopOrDispose {}
     }
+    LaunchedEffect(wanted) {
+        if (wanted != null) {
+            over = wanted
+            opened()
+        }
+    }
+    val news = rememberNews(app, repository)
     // Back closes the page, goes home, then leaves
     BackHandler(over != null || tab != Tab.Home) { if (over != null) over = null else tab = Tab.Home }
 
@@ -152,13 +164,14 @@ private fun Shell(app: Marelle, account: Account, repository: Repository, signIn
                     when (reach) {
                         Reach.Away -> Strip(stringResource(R.string.banner_away), stringResource(R.string.retry), ::sync)
                         Reach.SignedOut -> Strip(stringResource(R.string.banner_signed_out), stringResource(R.string.sign_in), signIn)
-                        else -> Unit
+                        else -> news.value?.let { said -> Strip(said, stringResource(R.string.news_close)) { news.value = null } }
                     }
                     PullToRefreshBox(syncing, ::sync, Modifier.fillMaxSize()) {
                         pages.SaveableStateProvider(tab) {
                             when (tab) {
                                 Tab.Home -> HomePage(repository, games, read, { over = it.key }) { over = BILAN }
                                 Tab.Library -> LibraryPage(games) { over = it.key }
+                                Tab.Pc -> PcPage(repository.remote, games) { over = it.key }
                                 else -> Empty(tab, Modifier)
                             }
                         }

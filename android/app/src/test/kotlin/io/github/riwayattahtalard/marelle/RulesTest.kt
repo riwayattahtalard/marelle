@@ -43,8 +43,8 @@ class RulesTest {
 
     @Test
     fun `a server without the phone's way in is told apart`() {
-        for (old in listOf("0.3.0", "0.3.9", "0", "", "?")) assertTrue(old, isTooOld(old))
-        for (new in listOf("0.4.0", "0.4.1", "0.10.0", "1.0.0")) assertFalse(new, isTooOld(new))
+        for (old in listOf("0.4.0", "0.4.9", "0", "", "?")) assertTrue(old, isTooOld(old))
+        for (new in listOf("0.5.0", "0.5.1", "0.10.0", "1.0.0")) assertFalse(new, isTooOld(new))
     }
 
     private val games = listOf(

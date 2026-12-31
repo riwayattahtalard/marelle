@@ -1,5 +1,6 @@
 package io.github.riwayattahtalard.marelle.data
 
+import java.util.Base64
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.sync.Mutex
@@ -27,6 +28,27 @@ suspend fun OkHttpClient.signIn(server: String, login: String, password: String)
         }.toString(),
     ),
 )
+
+/** A session opened with the code a PC shows, on this phone's own name. */
+suspend fun OkHttpClient.claim(server: String, code: String, name: String, version: String): Tokens = read(
+    ask(
+        server.toHttpUrl().newBuilder().addPathSegments("auth/pair/claim").build(),
+        "POST",
+        buildJsonObject {
+            put("code", code)
+            put("name", name)
+            put("version", version)
+        }.toString(),
+    ),
+)
+
+@Serializable
+private data class Claims(val device: String? = null)
+
+/** Whether an access token says which device it was given to. */
+private fun namesDevice(token: String): Boolean = runCatching {
+    read<Claims>(String(Base64.getUrlDecoder().decode(token.split('.')[1]))).device != null
+}.getOrDefault(false)
 
 /** The server ended this session: only the password opens another. */
 class SessionOver : Exception()
@@ -69,6 +91,27 @@ class Session(private val http: OkHttpClient, address: String, tokens: Tokens) {
             if (error.status != 401 && error.status != 400) throw error
             ended.value = true
             throw SessionOver()
+        }
+    }
+
+    /** Says once which device this is; the server ties it to the session. */
+    suspend fun beDevice(name: String, version: String) {
+        if (ended.value) throw SessionOver()
+        renewing.withLock {
+            if (namesDevice(access)) return
+            val body = buildJsonObject {
+                put("refreshToken", refresh)
+                put("kind", "phone")
+                put("name", name)
+                put("version", version)
+            }.toString()
+            try {
+                access = read<Fresh>(http.ask(url(listOf("auth", "device"), emptyMap()), "POST", body)).accessToken
+            } catch (error: Refused) {
+                if (error.status != 401) throw error
+                ended.value = true
+                throw SessionOver()
+            }
         }
     }
 

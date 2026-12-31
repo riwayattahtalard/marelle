@@ -15,12 +15,15 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -41,6 +44,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import io.github.riwayattahtalard.marelle.R
+import kotlinx.coroutines.delay
 
 /** A picture of a game; its name stands there while there is none. */
 @Composable
@@ -111,6 +115,47 @@ fun Choice(text: String, chosen: Boolean, modifier: Modifier = Modifier, accent:
 @Composable
 fun Sign(@DrawableRes icon: Int, words: String, modifier: Modifier = Modifier, enabled: Boolean = true, click: () -> Unit) {
     IconButton(click, modifier, enabled) { Icon(painterResource(icon), words, Modifier.size(24.dp)) }
+}
+
+/** How long the second press is waited for. */
+private const val ARMED_MS = 6_000L
+
+/** A finger that bounces is one press. */
+private const val BOUNCE_MS = 500L
+
+/** [sure]: what it says after a first press, when it takes two. */
+@Composable
+fun Press(text: String, modifier: Modifier = Modifier, enabled: Boolean = true, first: Boolean = false, sure: String? = null, act: () -> Unit) {
+    var armed by remember(text, sure) { mutableStateOf(false) }
+    var settled by remember(text, sure) { mutableStateOf(false) }
+    if (armed) {
+        LaunchedEffect(Unit) {
+            delay(BOUNCE_MS)
+            settled = true
+            delay(ARMED_MS)
+            armed = false
+        }
+    }
+    val colors = MaterialTheme.colorScheme
+    Button(
+        {
+            if (sure != null && !armed) {
+                settled = false
+                armed = true
+            } else if (sure == null || settled) {
+                armed = false
+                act()
+            }
+        },
+        modifier.heightIn(min = 48.dp),
+        enabled,
+        MaterialTheme.shapes.small,
+        when {
+            armed -> ButtonDefaults.buttonColors(colors.error, colors.onError)
+            first -> ButtonDefaults.buttonColors()
+            else -> ButtonDefaults.buttonColors(colors.surfaceContainerHigh, colors.onSurface)
+        },
+    ) { Text(if (armed) sure.orEmpty() else text, textAlign = TextAlign.Center) }
 }
 
 /** The top of a page opened over the tabs. */
