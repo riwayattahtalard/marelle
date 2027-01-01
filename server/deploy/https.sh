@@ -35,7 +35,10 @@ case "$(value TRUST_PROXY)" in
   1 | true) die "un autre serveur est déjà devant Marelle (TRUST_PROXY=1 dans $ENV) : il donne sûrement déjà une adresse https." ;;
 esac
 # Asks for the certificate now: the error says what to turn on in Tailscale
-tailscale cert --cert-file /dev/null --key-file /dev/null "$NAME" ||
+# (tailscale keeps its own copy, and refuses to write to /dev/null)
+ASKED="$(mktemp -d)"
+trap 'rm -rf "$ASKED"' EXIT
+tailscale cert --cert-file "$ASKED/cert" --key-file "$ASKED/key" "$NAME" ||
   die "Tailscale refuse le certificat. Sur https://login.tailscale.com/admin/dns, activez « MagicDNS » puis « HTTPS Certificates », et relancez ce script."
 tailscale serve --bg --https=443 "http://127.0.0.1:$PORT"
 [ -z "$OTHER" ] || tailscale serve --bg --https="$OTHER" "http://127.0.0.1:$OTHER"
