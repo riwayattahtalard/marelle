@@ -60,6 +60,7 @@ pub fn sign_out(cx: &mut App) {
         }
     }
     hydra_core::game_notes::forget(&core.db); // Dev-OS fork
+    hydra_core::shared_settings::forget(&core.db); // Dev-OS fork
     // the emulator and RetroArch scan data
     hydra_emulators::config::reset_scan_data(&core.db);
     app::reload_user(cx);

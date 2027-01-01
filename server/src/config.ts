@@ -27,13 +27,18 @@ export const config = {
   dataDir: resolve(root, text("DATA_DIR", "./data")),
   inviteCode: text("INVITE_CODE"),
   publicUrl: text("PUBLIC_URL").replace(/\/+$/, ""),
-  trustProxy: flag("TRUST_PROXY", false),
+  /** "local": only one of this machine (Tailscale's https), and nobody else on the network. */
+  trustProxy: text("TRUST_PROXY") === "local" ? "local" as const : flag("TRUST_PROXY", false),
+  /** The captures' share of it: past it, the oldest leave. */
+  capturesBytes: number("CAPTURES_MB", 4096) * 1024 * 1024,
   quotaBytes: number("QUOTA_MB", 10240) * 1024 * 1024,
   catalogueSync: flag("CATALOGUE_SYNC", true),
   /** The app runs it for this PC alone: no invitation, no other address. */
   local: flag("LOCAL", false),
   /** Marelle finds the server on the home network. */
   discovery: flag("DISCOVERY", true),
+  /** Another page of this machine in the phone's menu: "Name|:8080/phone/page", or a whole address. */
+  phoneLink: text("PHONE_LINK"),
   /** The id of a new server; picked at random without it. */
   serverId: /^[a-z0-9]{1,32}$/i.exec(text("SERVER_ID"))?.[0] ?? "",
   /** Whose prices the shops give: two letters. */

@@ -38,7 +38,7 @@ use crate::shell;
 use crate::sidebar::scrollbar;
 use crate::theme::{self, Tween, black, ease, hex, white};
 
-mod custom_order;
+pub mod custom_order;
 mod drag;
 mod marelle; // Dev-OS fork
 mod menu_keys;

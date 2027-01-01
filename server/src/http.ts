@@ -88,16 +88,20 @@ export async function readBody(req: IncomingMessage, limit = MAX_BODY): Promise<
   }
 }
 
+/** Whether what this request says of the client comes from the proxy in front. */
+const fromProxy = (req: IncomingMessage) =>
+  config.trustProxy === "local" ? /^(::ffff:)?127\.0\.0\.1$|^::1$/.test(req.socket.remoteAddress ?? "") : config.trustProxy;
+
 function baseUrl(req: IncomingMessage): string {
   if (config.publicUrl) return config.publicUrl;
-  const forwarded = config.trustProxy ? String(req.headers["x-forwarded-proto"] ?? "") : "";
+  const forwarded = fromProxy(req) ? String(req.headers["x-forwarded-proto"] ?? "") : "";
   const host = String(req.headers.host ?? `localhost:${config.port}`);
   const safe = /^[a-z0-9.\-_[\]:]+$/i.test(host) ? host : `localhost:${config.port}`;
   return `${forwarded === "https" ? "https" : "http"}://${safe}`;
 }
 
 function clientIp(req: IncomingMessage): string {
-  if (config.trustProxy) {
+  if (fromProxy(req)) {
     // The proxy adds the address it saw at the end; what comes before can be forged.
     const forwarded = String(req.headers["x-forwarded-for"] ?? "").split(",").at(-1)?.trim();
     if (forwarded) return forwarded;

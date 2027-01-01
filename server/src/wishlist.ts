@@ -4,6 +4,7 @@
 import { db, type Row } from "./db.ts";
 import { ApiError } from "./http.ts";
 import { ensureGames, gameAssets } from "./library.ts";
+import { tell as tellPhones } from "./push.ts";
 import { notify } from "./routes/notifications.ts";
 import { money, steamPrices, type Price } from "./shop-prices.ts";
 import { logError, nowIso } from "./util.ts";
@@ -40,6 +41,9 @@ function learn(wish: Row, now: Price | null, tell: boolean) {
   if (news && tell) {
     const { title } = gameAssets(wish.shop, wish.object_id, wish.title);
     notify(wish.user_id, "WISH_PRICE", { gameTitle: title, price: money("fr", now.price, now.currency), discount: String(now.discount) }, null, `/game/${wish.shop}/${encodeURIComponent(wish.object_id)}`);
+    const note = { title, to: "/phone/wishes", tag: `price:${wish.object_id}` };
+    const price = (locale: string) => `${money(locale, now.price, now.currency)}${now.discount ? ` (-${now.discount} %)` : ""}`;
+    tellPhones(wish.user_id, "prices", { fr: { ...note, body: `Son prix a baissé : ${price("fr")}.` }, en: { ...note, body: `Its price dropped: ${price("en")}.` } });
   }
 }
 

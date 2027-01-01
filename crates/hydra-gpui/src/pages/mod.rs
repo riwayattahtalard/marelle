@@ -2,9 +2,11 @@
 
 pub mod achievements;
 pub mod bilan; // Dev-OS fork
+pub mod captures; // Dev-OS fork
 pub mod catalogue;
 pub mod cleanup; // Dev-OS fork
 pub mod downloads;
+pub mod health; // Dev-OS fork
 pub mod home;
 pub mod home_data;
 pub mod leaderboards;

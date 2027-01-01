@@ -139,13 +139,19 @@ pub fn download(dir: &Path) -> Result<(), String> {
             continue;
         }
         log::info!("Downloading {redist}...");
-        let bytes = http
+        // Dev-OS fork: straight to the disk (one of them is 100 MB), and under
+        // its name only once whole
+        let mut answer = http
             .get(format!("{DOWNLOAD_BASE}{redist}"))
             .send()
             .and_then(|r| r.error_for_status())
-            .and_then(|r| r.bytes())
             .map_err(|e| format!("{redist}: {e}"))?;
-        std::fs::write(&path, &bytes).map_err(|e| format!("{redist}: {e}"))?;
+        let part = dir.join(format!("{redist}.part"));
+        std::fs::File::create(&part)
+            .map_err(|e| e.to_string())
+            .and_then(|mut out| answer.copy_to(&mut out).map_err(|e| e.to_string()))
+            .and_then(|_| std::fs::rename(&part, &path).map_err(|e| e.to_string()))
+            .map_err(|e| format!("{redist}: {e}"))?;
         log::info!("Downloaded {redist} successfully");
     }
     log::info!("All redistributables downloaded");

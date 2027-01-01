@@ -4,6 +4,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { BACKUPS } from "../src/backup.ts";
+const { moreLink } = await import("../src/routes/phone.ts");
 
 const ana = await account("ana");
 const bob = await account("bob");
@@ -80,4 +81,16 @@ test("it goes on the home screen", async () => {
   const icon = Buffer.from(await (await fetch(base + manifest.icons[0].src)).arrayBuffer());
   assert.equal(icon.subarray(1, 4).toString(), "PNG");
   assert.equal(icon.readUInt32BE(16), 192);
+});
+
+test("another page of this machine learns who is signed in, and gets its place in the menu", async () => {
+  const who = await fetch(`${base}/phone/who`, { headers: { cookie } });
+  const said = (await who.json()) as { id: string; admin: boolean };
+  assert.equal(who.status, 200);
+  assert.ok(said.id);
+  assert.equal(typeof said.admin, "boolean");
+  assert.equal((await fetch(`${base}/phone/who`)).status, 401);
+  assert.deepEqual(moreLink("Photos | :8080/phone/photos", "http://marelle.local:3000"), { name: "Photos", to: "http://marelle.local:8080/phone/photos" });
+  assert.deepEqual(moreLink("Site|https://example.org/a", base), { name: "Site", to: "https://example.org/a" });
+  for (const bad of ["", "Photos", "|:80/", "x|javascript:alert(1)", "x|/phone", "x|:99999999/"]) assert.equal(moreLink(bad, base), null, bad);
 });

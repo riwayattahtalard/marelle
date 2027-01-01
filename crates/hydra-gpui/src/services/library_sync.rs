@@ -296,6 +296,7 @@ pub fn merge_blocking(
     // Dev-OS fork: the statuses chosen while the server was away
     hydra_core::play_status::send_pending(db, api);
     hydra_core::game_notes::sync(db, api);
+    super::shared_settings::soon();
     match sync::merge_with_remote_games(db, api, &ctx) {
         Ok(report) => {
             log::info!(

@@ -146,6 +146,7 @@ fn apply(patch: Map<String, Value>, removed: &[&str], cx: &mut App) -> Map<Strin
     for key in removed {
         changed.insert(key.to_string(), Value::Null);
     }
+    super::shared_settings::changed(&changed); // Dev-OS fork
     // the download manager's speed limit and the torrent network interface
     // (on a worker: the engine may answer slowly)
     if let Some(manager) = super::downloads::manager() {

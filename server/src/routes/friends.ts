@@ -5,6 +5,7 @@ import { assertRoom, uploadUrl } from "../files.ts";
 import { ApiError, rateLimit, route, skip, take, type Ctx } from "../http.ts";
 import { areFriends, card, findUser, friendIds, friendship, hasBlocked } from "../people.ts";
 import { PICTURE_TYPES, pictureUrl, readPicture, sizeOf } from "../pictures.ts";
+import { tell as tellPhones } from "../push.ts";
 import { isOnline, publish } from "../realtime.ts";
 import { longId, nowIso } from "../util.ts";
 import { notify } from "./notifications.ts";
@@ -223,6 +224,12 @@ export async function sendMessage(ctx: Ctx, { userId, friend, chat }: ReturnType
   });
   const out = message(ctx.base, row);
   for (const id of [friend.id, userId]) publish(id, "chatMessage", { ...out, recipientId: friend.id });
+  // On a PC, Marelle tells it already
+  if (!isOnline(friend.id)) {
+    const name = findUser(userId)!.display_name as string;
+    const note = { title: name, to: `/phone/friends/${encodeURIComponent(userId)}`, tag: `chat:${userId}` };
+    tellPhones(friend.id, "messages", { fr: { ...note, body: text || "Une image" }, en: { ...note, body: text || "A picture" } });
+  }
   return out;
 }
 route("POST", `${CHATS}/:friend/messages`, async (ctx) => sendMessage(ctx, partner(ctx)));

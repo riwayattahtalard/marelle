@@ -129,6 +129,11 @@ fn hints(route: &Route) -> Vec<(&'static str, &'static str)> {
             ("X", t("Game page", "Page du jeu")),
             back,
         ],
+        Route::Captures { id: None } => vec![
+            ("A", t("Open", "Ouvrir")),
+            ("Y", t("Remove from the server", "Retirer du serveur")),
+            back,
+        ],
         Route::Wishlist => vec![
             ("A", t("Open", "Ouvrir")),
             ("X", t("Price to wait for", "Prix à attendre")),

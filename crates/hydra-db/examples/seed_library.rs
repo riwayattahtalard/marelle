@@ -3,6 +3,8 @@
 //!
 //!   cargo run -p hydra-db --example seed_library -- <data folder> [session.json]
 //!
+//! `SEED_MORE=<count>` adds as many games, to measure a large library.
+//!
 //! `session.json` signs it in to a throwaway server: the `accessToken`,
 //! `refreshToken` and `expiresIn` its sign-up page gives (server/).
 
@@ -122,6 +124,31 @@ fn main() {
             game["playStatusAt"] = Value::from(iso(DAY));
         }
         db.put_in(keys::GAMES, &format!("steam:{id}"), &game)
+            .expect("write");
+    }
+    // SEED_MORE=<count>: as many more, with the art of the first ones, to
+    // measure a large library
+    let more = std::env::var("SEED_MORE").ok().and_then(|n| n.parse().ok());
+    for i in 0..more.unwrap_or(0usize) {
+        let (id, title, ..) = games[i % games.len()];
+        let art = format!("https://shared.steamstatic.com/store_item_assets/steam/apps/{id}");
+        let game = json!({
+            "title": format!("{title} {}", i + 2),
+            "iconUrl": null,
+            "coverImageUrl": format!("{art}/library_600x900.jpg"),
+            "libraryHeroImageUrl": format!("{art}/library_hero.jpg"),
+            "logoImageUrl": format!("{art}/logo.png"),
+            "objectId": format!("99{i:06}"),
+            "shop": "steam",
+            "remoteId": null,
+            "playTimeInMilliseconds": i as i64 * HOUR / 7,
+            "lastTimePlayed": (i % 3 > 0).then(|| iso(i as i64 * DAY)),
+            "addedToLibraryAt": iso(800 * DAY),
+            "isDeleted": false,
+            "favorite": false,
+            "executablePath": null,
+        });
+        db.put_in(keys::GAMES, &format!("steam:99{i:06}"), &game)
             .expect("write");
     }
     // A port, in the classics' shop: its wide art has an empty middle

@@ -124,6 +124,11 @@ fn shared_slot() -> &'static std::sync::Mutex<Option<(std::sync::Arc<Catalog>, b
     SLOT.get_or_init(Default::default)
 }
 
+fn one_at_a_time() -> std::sync::MutexGuard<'static, ()> {
+    static LOADING: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    LOADING.lock().unwrap_or_else(|e| e.into_inner())
+}
+
 /// The shared catalog and whether it is stale.
 pub fn shared() -> Option<(std::sync::Arc<Catalog>, bool)> {
     shared_slot().lock().ok()?.clone()
@@ -138,6 +143,11 @@ pub fn set_shared(catalog: std::sync::Arc<Catalog>, stale: bool) {
 /// The shared catalog, from memory or disk; `None` when neither has one.
 /// Blocking (disk): worker thread.
 pub fn shared_or_disk(cache_dir: &Path) -> Option<(std::sync::Arc<Catalog>, bool)> {
+    if let Some(found) = shared() {
+        return Some(found);
+    }
+    // Several pages ask as the app starts: one reads it, the others wait
+    let _one = one_at_a_time();
     if let Some(found) = shared() {
         return Some(found);
     }
@@ -158,6 +168,14 @@ pub fn refresh_shared(
     client: &reqwest::blocking::Client,
     cache_dir: &Path,
 ) -> Result<std::sync::Arc<Catalog>, String> {
+    let before = shared();
+    let _one = one_at_a_time();
+    // Somebody else's download ended meanwhile
+    if let Some((catalog, false)) = shared()
+        && before.is_none_or(|(old, _)| !std::sync::Arc::ptr_eq(&old, &catalog))
+    {
+        return Ok(catalog);
+    }
     let t = std::time::Instant::now();
     let catalog = std::sync::Arc::new(load_catalog(client, cache_dir, true)?);
     log::info!(

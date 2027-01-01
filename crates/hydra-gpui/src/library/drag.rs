@@ -200,7 +200,8 @@ impl LibraryPage {
             let session = crate::app::session(cx).read(cx);
             (session.signed_in && !session.user_id.is_empty()).then(|| session.user_id.to_string())
         };
-        if self.order_account.as_ref() == Some(&account) {
+        // Dev-OS fork: or when it came from another PC
+        if !custom_order::take_came() && self.order_account.as_ref() == Some(&account) {
             return;
         }
         self.custom_order = custom_order::read(account.as_deref());

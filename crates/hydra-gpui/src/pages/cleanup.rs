@@ -190,6 +190,10 @@ impl CleanupPage {
                             .child(face::summary(rows)),
                     ),
             )
+            .child(
+                chip("cleanup-health", crate::health_face::title().into(), false)
+                    .on_click(|_, _, cx| crate::shell::navigate("/health", cx)),
+            )
             .children(SINCE.map(|days| {
                 chip(
                     ("cleanup-since", days as usize),

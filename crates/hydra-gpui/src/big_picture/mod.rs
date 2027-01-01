@@ -457,6 +457,11 @@ pub fn open_page(path: &str, cx: &mut App) -> bool {
     show_path(path, app::BigPicture::open_page, cx)
 }
 
+/// Dev-OS fork: `path` in place of the page shown, for the next of a list.
+pub fn replace_page(path: &str, cx: &mut App) -> bool {
+    show_path(path, |root, path, cx| root.navigate(path, true, cx), cx)
+}
+
 fn show_path(
     path: &str,
     show: fn(&mut app::BigPicture, &str, &mut gpui::Context<app::BigPicture>),

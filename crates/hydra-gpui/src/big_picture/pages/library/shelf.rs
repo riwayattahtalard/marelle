@@ -428,6 +428,14 @@ impl LibraryPage {
             }),
         ));
         line.push((
+            "library-captures".into(),
+            Face::Icon("image", crate::captures_face::title().into()),
+            false,
+            Handler::new(|_, cx| {
+                crate::big_picture::navigate("/captures", cx);
+            }),
+        ));
+        line.push((
             "library-cleanup".into(),
             Face::Icon(
                 "hard-drive-18",

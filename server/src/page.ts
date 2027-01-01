@@ -16,7 +16,7 @@ h1{font:700 26px/1.2 Gabarito,"Segoe UI",system-ui,sans-serif;margin:0 0 20px;te
 label{display:block;margin:0 0 14px;font-size:14px;color:#cdbdd5}
 input{display:block;width:100%;margin-top:6px;padding:11px 12px;border:1px solid #58425f;border-radius:11px;background:#1b1120;color:#f6effa;font:inherit}
 input:focus-visible,textarea:focus-visible,button:focus-visible,a:focus-visible{outline:2px solid #e8f15b;outline-offset:2px}
-button,.button{display:block;width:100%;margin-top:20px;padding:12px;border:0;border-radius:11px;background:#e8f15b;color:#1b1120;font:600 16px/1.4 inherit;font-family:inherit;text-align:center;text-decoration:none;cursor:pointer}
+button,.button{display:block;width:100%;margin-top:20px;padding:12px;border:0;border-radius:11px;background:#e8f15b;color:#1b1120;font:inherit;font-weight:600;line-height:1.4;text-align:center;text-decoration:none;cursor:pointer}
 p{margin:16px 0 0;color:#cdbdd5;font-size:14px}p a{color:#e8f15b}.error{margin:0 0 16px;color:#ffa08f}`;
 
 interface Options {
@@ -38,7 +38,7 @@ export function page(ctx: Ctx, locale: string, title: string, body: string, { st
   ctx.res.writeHead(status, {
     "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "Referrer-Policy": "same-origin",
     "X-Frame-Options": "DENY", "X-Content-Type-Options": "nosniff",
-    "Content-Security-Policy": `default-src 'none'; style-src 'nonce-${nonce}'; script-src 'nonce-${nonce}'; img-src 'self'${pictures ? " https:" : ""}; manifest-src 'self'; media-src 'self'; connect-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'`,
+    "Content-Security-Policy": `default-src 'none'; style-src 'nonce-${nonce}'; script-src 'nonce-${nonce}'; img-src 'self'${pictures ? " https:" : ""}; manifest-src 'self'; worker-src 'self'; media-src 'self'; connect-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'`,
   }).end(html);
   return HANDLED;
 }

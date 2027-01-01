@@ -183,33 +183,46 @@ impl LibraryPage {
                 crate::components::tooltip::Place::Bottom,
             )
         };
-        let cleanup = crate::components::tooltip::attach(
-            div()
-                .id("library-cleanup")
-                .size(px(40.))
-                .rounded(px(12.))
-                .flex()
-                .items_center()
-                .justify_center()
-                .cursor_pointer()
-                .map(crate::components::focus::keyboard_button)
-                .bg(hex(marelle::PANEL))
-                .hover(|s| s.bg(hex(marelle::RAISED)))
-                .on_click(|_, _, cx| crate::shell::navigate("/cleanup", cx))
-                .child(
-                    svg()
-                        .path(icon("hard-drive-18"))
-                        .size(px(18.))
-                        .text_color(hex(marelle::INK)),
-                ),
-            "library-cleanup",
-            say("Disk cleanup", "Ménage du disque"),
-            crate::components::tooltip::Place::Bottom,
-        );
+        let tool = |id: &'static str, tip: &'static str, path: &'static str, art: &str| {
+            crate::components::tooltip::attach(
+                div()
+                    .id(id)
+                    .size(px(40.))
+                    .rounded(px(12.))
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .cursor_pointer()
+                    .map(crate::components::focus::keyboard_button)
+                    .bg(hex(marelle::PANEL))
+                    .hover(|s| s.bg(hex(marelle::RAISED)))
+                    .on_click(move |_, _, cx| crate::shell::navigate(path, cx))
+                    .child(
+                        svg()
+                            .path(icon(art))
+                            .size(px(18.))
+                            .text_color(hex(marelle::INK)),
+                    ),
+                id,
+                tip,
+                crate::components::tooltip::Place::Bottom,
+            )
+        };
         div()
             .flex()
             .gap(px(8.))
-            .child(cleanup)
+            .child(tool(
+                "library-captures",
+                crate::captures_face::title(),
+                "/captures",
+                "image",
+            ))
+            .child(tool(
+                "library-cleanup",
+                say("Disk cleanup", "Ménage du disque"),
+                "/cleanup",
+                "hard-drive-18",
+            ))
             .child(one(
                 "library-view-grid",
                 "apps",

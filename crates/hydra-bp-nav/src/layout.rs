@@ -54,6 +54,9 @@ pub const WISHLIST_PAGE_REGION_ID: &str = "wishlist-page";
 pub const FIND_PAGE_REGION_ID: &str = "find-page";
 pub const MODS_PAGE_REGION_ID: &str = "mods-page";
 pub const CLEANUP_PAGE_REGION_ID: &str = "cleanup-page";
+pub const CAPTURE_PAGE_REGION_ID: &str = "capture-page";
+pub const CAPTURES_PAGE_REGION_ID: &str = "captures-page";
+pub const HEALTH_PAGE_REGION_ID: &str = "health-page";
 
 /// The shop and object id of a game route.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -262,6 +265,18 @@ pub fn get_big_picture_content_entry_region_id_from_pathname(
 
     if normalized_pathname.starts_with("/mods/") {
         return Some(MODS_PAGE_REGION_ID);
+    }
+
+    if normalized_pathname == "/captures" {
+        return Some(CAPTURES_PAGE_REGION_ID);
+    }
+
+    if normalized_pathname.starts_with("/captures/") {
+        return Some(CAPTURE_PAGE_REGION_ID);
+    }
+
+    if normalized_pathname == "/health" {
+        return Some(HEALTH_PAGE_REGION_ID);
     }
 
     if normalized_pathname.starts_with("/cleanup") {

@@ -87,6 +87,18 @@ const PAGES: &[Place] = &[
         words: "cleanup nettoyage espace disque space disk desinstaller uninstall",
     },
     Place {
+        path: ["/captures", "/captures"],
+        icon: "image",
+        name: ("Captures and clips", "Captures et extraits"),
+        words: "captures screenshots extraits clips videos images photos galerie gallery",
+    },
+    Place {
+        path: ["/health", "/health"],
+        icon: "gear",
+        name: ("Health check", "Bilan de santé"),
+        words: "health sante bilan probleme panne serveur sauvegardes disque pilote driver batterie autonomie battery server",
+    },
+    Place {
         path: ["/notifications", ""],
         icon: "bell",
         name: ("Notifications", "Notifications"),

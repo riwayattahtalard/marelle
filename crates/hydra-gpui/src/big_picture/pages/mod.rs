@@ -10,6 +10,7 @@ use gpui::{
 mod catalogue;
 // Dev-OS fork: the RecompLauncher catalog
 mod bilan; // Dev-OS fork
+mod captures; // Dev-OS fork
 mod cleanup; // Dev-OS fork
 mod component_lab;
 mod downloads;
@@ -17,6 +18,7 @@ mod emulators;
 mod find; // Dev-OS fork
 mod game;
 mod game_achievements;
+mod health; // Dev-OS fork
 pub mod home;
 pub(in crate::big_picture) mod library;
 mod mods; // Dev-OS fork
@@ -58,6 +60,8 @@ pub struct Pages {
     emulators: emulators::EmulatorsPage,
     bilan: bilan::BilanPage,
     cleanup: cleanup::CleanupPage,
+    captures: captures::CapturesPage,
+    health: health::HealthPage,
     news: news::NewsPage,
     note: note::NotePage,
     tonight: tonight::TonightPage,
@@ -112,6 +116,8 @@ impl Pages {
             emulators: emulators::EmulatorsPage::new(),
             bilan: bilan::BilanPage::new(),
             cleanup: cleanup::CleanupPage::new(),
+            captures: captures::CapturesPage::new(),
+            health: health::HealthPage::new(),
             news: news::NewsPage::new(),
             note: note::NotePage::new(cx),
             tonight: tonight::TonightPage::new(),
@@ -244,6 +250,10 @@ impl Pages {
         }
         self.news.left();
         self.cleanup.left();
+        if !matches!(location.route(), Route::Captures { .. }) {
+            self.captures.left();
+        }
+        self.health.left();
         self.mods.left();
         self.catalogue.location_changed(location);
     }
@@ -251,6 +261,7 @@ impl Pages {
     pub fn restored_focus(&self, route: &Route) -> Option<&str> {
         match route {
             Route::Catalogue | Route::EmulationGames => self.catalogue.restored_focus(),
+            Route::Captures { id: None } => self.captures.restored_focus(),
             // Dev-OS fork: on a game, on a news, before the choices above
             Route::Tonight => self.tonight.first(),
             Route::Wishlist => self.wishlist.first(),
@@ -308,6 +319,10 @@ impl Pages {
             }
             Route::Mods { slug } => return Some(self.mods.render(slug, window, cx)),
             Route::Cleanup => return Some(self.cleanup.render(window, cx)),
+            Route::Captures { id } => {
+                return Some(self.captures.render(id.as_deref(), window, cx));
+            }
+            Route::Health => return Some(self.health.render(cx)),
             Route::Emulators => {
                 return Some(
                     self.emulators

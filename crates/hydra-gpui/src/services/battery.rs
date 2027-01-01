@@ -193,14 +193,34 @@ pub fn hours_now(game: &LibraryGame) -> Option<f64> {
     minutes_left(&uses(game.get(FIELD)), watts, percent).map(|minutes| f64::from(minutes) / 60.)
 }
 
-/// The row of a game's page, while the PC runs on its battery.
+/// How long each game measured lasts on a full battery, the longest first.
+pub fn lasting() -> Vec<(String, String)> {
+    let mut games: Vec<(String, u32)> = crate::app::library()
+        .iter()
+        .filter_map(|row| {
+            let watts = super::device_profile::Profile::of(&row.game)
+                .on(false)
+                .watts;
+            let minutes = minutes_left(&uses(row.game.get(FIELD)), watts, 100)?;
+            Some((row.game.title().to_string(), minutes))
+        })
+        .collect();
+    games.sort_by_key(|(_, minutes)| std::cmp::Reverse(*minutes));
+    let words = |(title, minutes)| (title, format!("≈ {}", words(minutes)));
+    games.into_iter().map(words).collect()
+}
+
+/// The row of a game's page: with what is left in the battery, or on a full
+/// one while the PC is plugged in.
 pub fn row(game: &LibraryGame) -> Option<(&'static str, String)> {
-    charge().filter(|(_, plugged)| !plugged)?;
+    let (_, plugged) = charge()?;
     let watts = super::device_profile::Profile::of(game).on(false).watts;
-    Some((
-        say("Battery", "Autonomie"),
-        format!("≈ {}", time_left(game, watts, false)?),
-    ))
+    let label = if plugged {
+        say("On a full battery", "Batterie pleine")
+    } else {
+        say("Battery", "Autonomie")
+    };
+    Some((label, format!("≈ {}", time_left(game, watts, plugged)?)))
 }
 
 #[cfg(test)]

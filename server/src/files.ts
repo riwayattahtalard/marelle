@@ -126,12 +126,33 @@ export async function receive(ctx: Ctx, target: string, size: number, hash: stri
   }
 }
 
+/** The part of a file asked for: an iPhone only plays a film it can read by
+ * parts. Several at once, or a header we can't read: the whole file. */
+export function partOf(range: string | undefined, size: number): { start: number; end: number } | "beyond" | null {
+  const asked = /^bytes=(\d*)-(\d*)$/.exec(range ?? "");
+  if (!asked || (!asked[1] && !asked[2])) return null;
+  const last = size - 1;
+  const start = asked[1] ? Number(asked[1]) : Math.max(0, size - Number(asked[2]));
+  const end = asked[1] && asked[2] ? Math.min(last, Number(asked[2])) : last;
+  return start > last || end < start ? "beyond" : { start, end };
+}
+
 async function send(ctx: Ctx, key: string, headers: Record<string, string>) {
   const info = await stat(pathOf(key)).catch(() => null);
   if (!info?.isFile()) throw new ApiError(404, "file/not-found");
-  ctx.res.writeHead(200, { "Content-Length": info.size, "X-Content-Type-Options": "nosniff", ...headers });
-  if (ctx.req.method === "HEAD") ctx.res.end();
-  else await pipeline(createReadStream(pathOf(key)), ctx.res);
+  const part = partOf(ctx.req.headers.range, info.size);
+  if (part === "beyond") {
+    ctx.res.writeHead(416, { "Content-Range": `bytes */${info.size}`, "Content-Length": 0 }).end();
+    return HANDLED;
+  }
+  const { start, end } = part ?? { start: 0, end: info.size - 1 };
+  ctx.res.writeHead(part ? 206 : 200, {
+    "Content-Length": end - start + 1, "Accept-Ranges": "bytes", "X-Content-Type-Options": "nosniff",
+    ...(part ? { "Content-Range": `bytes ${start}-${end}/${info.size}` } : {}), ...headers,
+  });
+  if (ctx.req.method === "HEAD" || !info.size) ctx.res.end();
+  // A phone that skips ahead in a film closes the line: nothing is wrong
+  else await pipeline(createReadStream(pathOf(key), { start, end }), ctx.res).catch((error) => { if (error.code !== "ERR_STREAM_PREMATURE_CLOSE") throw error; });
   return HANDLED;
 }
 

@@ -65,6 +65,8 @@ impl Location {
             "emulators" => RouteName::Emulators,
             "bilan" => RouteName::Bilan,
             "cleanup" => RouteName::Cleanup,
+            "captures" => RouteName::Captures,
+            "health" => RouteName::Health,
             "performance" => RouteName::Performance,
             "news" => RouteName::News,
             "tonight" => RouteName::Tonight,
@@ -139,6 +141,8 @@ pub enum RouteName {
     Bilan,
     /// Dev-OS fork: the disk cleanup.
     Cleanup,
+    Captures,
+    Health,
     /// Dev-OS fork: what a game changes on the machine.
     Performance,
     /// Dev-OS fork: the announcements and patch notes of a game.

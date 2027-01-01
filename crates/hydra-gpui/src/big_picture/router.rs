@@ -36,6 +36,10 @@ pub enum Route {
     Bilan,
     /// Dev-OS fork: `cleanup`, the disk cleanup.
     Cleanup,
+    Captures {
+        id: Option<String>,
+    },
+    Health,
     /// Dev-OS fork: `mods/:slug`, a port's mods and texture packs
     Mods {
         slug: String,
@@ -93,6 +97,11 @@ impl Route {
             ["emulators"] => Route::Emulators,
             ["bilan"] => Route::Bilan,
             ["cleanup"] => Route::Cleanup,
+            ["captures"] => Route::Captures { id: None },
+            ["captures", id] => Route::Captures {
+                id: Some(id.to_string()),
+            },
+            ["health"] => Route::Health,
             ["mods", slug] => Route::Mods {
                 slug: slug.to_string(),
             },

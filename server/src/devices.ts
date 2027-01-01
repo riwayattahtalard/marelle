@@ -7,8 +7,9 @@ import { ACCESS_SECONDS, deviceOf, endSession, requireUser, signToken, startSess
 import { db, type Row } from "./db.ts";
 import { ApiError, rateLimit, str, type Ctx } from "./http.ts";
 import { isDeviceOnline, publish, publishTo } from "./realtime.ts";
+import { tellReady } from "./push.ts";
 import { tellStories } from "./stories.ts";
-import { longId, parseJson, sha256, shortId } from "./util.ts";
+import { logError, longId, parseJson, sha256, shortId } from "./util.ts";
 import { MAC, wake } from "./wake.ts";
 
 const COMMAND_MS = 60_000;
@@ -161,7 +162,11 @@ export async function describe(ctx: Ctx) {
   if (body.remote !== undefined) db.run("UPDATE devices SET remote = ? WHERE id = ?", body.remote === true ? 1 : 0, pc.id);
   if (body.allowed !== undefined) db.run("UPDATE devices SET allowed = ? WHERE id = ?", JSON.stringify(words(body.allowed, 100, 40, "device/bad-allowed")), pc.id);
   if (body.games !== undefined) db.run("UPDATE devices SET games = ? WHERE id = ?", JSON.stringify(words(body.games, MAX_GAMES, 300, "device/bad-games")), pc.id);
-  if (body.installed !== undefined) db.run("UPDATE devices SET installed = ? WHERE id = ?", JSON.stringify(sizes(body.installed)), pc.id);
+  if (body.installed !== undefined) {
+    const now = sizes(body.installed);
+    db.run("UPDATE devices SET installed = ? WHERE id = ?", JSON.stringify(now), pc.id);
+    void tellReady(pc, parseJson(pc.installed, {}), now).catch((error) => logError("Notification of a phone", error));
+  }
   if (body.pcs !== undefined) db.run("UPDATE devices SET pcs = ? WHERE id = ?", body.pcs === true ? 1 : 0, pc.id);
   if (body.lent !== undefined) db.run("UPDATE devices SET lent = ? WHERE id = ?", JSON.stringify(words(body.lent, MAX_GAMES, 300, "device/bad-lent")), pc.id);
   if (body.last !== undefined) db.run("UPDATE devices SET last = ? WHERE id = ?", lastOf(body.last), pc.id);

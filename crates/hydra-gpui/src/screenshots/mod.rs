@@ -81,6 +81,11 @@ pub(crate) fn service() -> Option<Arc<Service>> {
     SERVICE.get().cloned()
 }
 
+/// Dev-OS fork: a followed game runs now.
+pub(crate) fn a_game_runs() -> bool {
+    service().is_some_and(|s| s.has_tracked_games_running())
+}
+
 pub(crate) fn on_overlay_sessions_change() {
     input::on_overlay_sessions_change();
 }

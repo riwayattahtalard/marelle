@@ -30,6 +30,12 @@ fn set(stores: Vec<Store>) {
     let keys: Vec<&str> = stores.iter().map(|s| s.key()).collect();
     crate::app::storage_set(KEY, &serde_json::to_string(&keys).unwrap_or_default());
     HIDDEN.with(|h| *h.borrow_mut() = Some(stores));
+    super::shared_settings::soon();
+}
+
+/// Chosen on another PC.
+pub fn read_again() {
+    HIDDEN.with(|h| *h.borrow_mut() = None);
 }
 
 pub fn toggle(store: Store) {

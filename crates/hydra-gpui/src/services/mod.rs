@@ -93,6 +93,8 @@ pub mod screen_rate;
 pub mod tonight; // Dev-OS fork // Dev-OS fork
 pub mod wishes; // Dev-OS fork // Dev-OS fork
 // Dev-OS fork
+pub mod captures;
+pub mod health;
 pub mod pad_support;
 pub mod pc_stores; // Dev-OS fork
 pub mod play_status;
@@ -105,6 +107,7 @@ pub mod run_as_admin;
 pub mod save_stats;
 mod save_stats_library;
 pub mod server_away; // Dev-OS fork
+pub mod shared_settings; // Dev-OS fork
 pub mod social;
 pub mod steam_browser;
 pub mod steam_executable_check;

@@ -188,8 +188,15 @@ impl Kind {
 }
 
 /// The fork's own strings, in French or in English.
+/// A worker gets the language the interface last had.
 pub fn french() -> bool {
-    crate::app::i18n().language().starts_with("fr")
+    use std::sync::atomic::{AtomicBool, Ordering};
+    static LAST: AtomicBool = AtomicBool::new(false);
+    if crate::app::on_ui_thread() {
+        let french = crate::app::i18n().language().starts_with("fr");
+        LAST.store(french, Ordering::Relaxed);
+    }
+    LAST.load(Ordering::Relaxed)
 }
 
 pub fn say(en: &'static str, fr: &'static str) -> &'static str {

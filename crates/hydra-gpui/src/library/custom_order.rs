@@ -58,12 +58,24 @@ pub fn read(account: Option<&str>) -> Vec<String> {
         .unwrap_or_default()
 }
 
+/// Dev-OS fork: the order came from another PC, the library reads it again.
+static READ_AGAIN: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+pub fn came() {
+    READ_AGAIN.store(true, std::sync::atomic::Ordering::SeqCst);
+}
+
+pub fn take_came() -> bool {
+    READ_AGAIN.swap(false, std::sync::atomic::Ordering::SeqCst)
+}
+
 /// Saves the account's local order.
 pub fn write(account: Option<&str>, order: &[String]) {
     crate::app::storage_set(
         &storage_key(account),
         &serde_json::to_string(order).unwrap_or_else(|_| "[]".into()),
     );
+    crate::services::shared_settings::soon(); // Dev-OS fork
 }
 
 /// Each key's first place.

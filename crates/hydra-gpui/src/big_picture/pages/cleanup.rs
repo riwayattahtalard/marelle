@@ -84,6 +84,21 @@ impl CleanupPage {
                             )
                         })
                         .into_iter()
+                        .chain([catalogue_tile::choice(
+                            "cleanup-health",
+                            Face::Words(crate::health_face::title().into()),
+                            false,
+                            FocusOverrides::new().with(
+                                FocusDirection::Down,
+                                rows.first().map_or(FocusOverrideTarget::Block, |row| {
+                                    FocusOverrideTarget::item(focus_id(row))
+                                }),
+                            ),
+                            false,
+                            Handler::new(|_, cx| {
+                                crate::big_picture::navigate("/health", cx);
+                            }),
+                        )])
                         .collect();
                     let heading = Group::horizontal("cleanup-choices").scope(|| {
                         catalogue_tile::heading(say("Disk cleanup", "Ménage du disque"), choices)

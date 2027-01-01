@@ -18,6 +18,7 @@ use crate::components::modal::{self, Confirm};
 use crate::components::{ButtonTheme, button, toast};
 use crate::marelle::{self, say};
 use crate::services::remote_control as remote;
+use crate::services::shared_settings;
 use crate::theme::{self, hex};
 
 /// As long as the server takes the code.
@@ -287,6 +288,25 @@ impl SettingsPage {
                         "Un jeu passe d'un PC à l'autre par le réseau de la maison, sans le retélécharger. Si Windows pose une question sur le réseau, acceptez pour les réseaux privés. Les jeux de Steam, Epic, GOG, Xbox et autres restent à leur boutique.",
                     )))
                 })
+                .child(
+                    checkbox(
+                        "shared-settings",
+                        shared_settings::on(),
+                        say(
+                            "Keep the same settings on all my PCs",
+                            "Garder les mêmes réglages sur tous mes PC",
+                        ),
+                        false,
+                    )
+                    .on_click(|_, _, cx| {
+                        shared_settings::set(!shared_settings::on());
+                        cx.refresh_windows();
+                    }),
+                )
+                .child(muted(say(
+                    "Language, notifications, library, break reminder. Folders, screen, power, controllers and startup stay each PC's own.",
+                    "Langue, notifications, bibliothèque, rappel de pause. Les dossiers, l'écran, la puissance, les manettes et le démarrage restent propres à chaque PC.",
+                )))
                 .children(self.phone_addresses().map(|address| {
                     let words = if marelle::french() {
                         format!(

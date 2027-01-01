@@ -51,6 +51,17 @@ pub fn init(started: Instant, path: Option<String>) {
     });
 }
 
+/// Dev-OS fork: with `HYDRA_FRAMES`, how far a step of the start is.
+pub fn mark(step: &str) {
+    FRAMES.with(|f| {
+        let f = f.borrow();
+        if f.file.is_some() {
+            let ms = f.started.elapsed().as_secs_f64() * 1000.0;
+            eprintln!("timing: {step} at {ms:.0} ms");
+        }
+    });
+}
+
 pub fn since_start_ms() -> f64 {
     FRAMES.with(|f| f.borrow().started.elapsed().as_secs_f64() * 1000.0)
 }

@@ -70,6 +70,8 @@ pub struct Shell {
     /// Dev-OS fork
     bilan: Option<Entity<crate::pages::bilan::BilanPage>>,
     cleanup: Option<Entity<crate::pages::cleanup::CleanupPage>>,
+    captures: Option<Entity<crate::pages::captures::CapturesPage>>,
+    health: Option<Entity<crate::pages::health::HealthPage>>,
     performance: Option<Entity<crate::pages::performance::PerformancePage>>,
     news: Option<Entity<crate::pages::news::NewsPage>>,
     tonight: Option<Entity<crate::pages::tonight::TonightPage>>,
@@ -615,6 +617,8 @@ impl Shell {
             recomp_catalog: None,
             bilan: None,
             cleanup: None,
+            captures: None,
+            health: None,
             performance: None,
             news: None,
             tonight: None,
@@ -1126,6 +1130,23 @@ impl Shell {
                 page.update(cx, |p, cx| p.open(slug, cx));
             }
         }
+        if route == RouteName::Captures {
+            let page = self
+                .captures
+                .get_or_insert_with(|| cx.new(crate::pages::captures::CapturesPage::new))
+                .clone();
+            let id = location.segments().first().map(|id| id.to_string());
+            page.update(cx, |p, cx| p.open(id.as_deref(), cx));
+        } else if let Some(page) = &self.captures {
+            page.clone().update(cx, |p, cx| p.left(cx));
+        }
+        if route == RouteName::Health {
+            let page = self
+                .health
+                .get_or_insert_with(|| cx.new(crate::pages::health::HealthPage::new))
+                .clone();
+            page.update(cx, |p, cx| p.open(cx));
+        }
         if route == RouteName::Cleanup {
             let page = self
                 .cleanup
@@ -1575,6 +1596,12 @@ impl Render for Shell {
             }
             (RouteName::Mods, _) if self.mods.is_some() => {
                 self.mods.clone().unwrap().into_any_element()
+            }
+            (RouteName::Captures, _) if self.captures.is_some() => {
+                self.captures.clone().unwrap().into_any_element()
+            }
+            (RouteName::Health, _) if self.health.is_some() => {
+                self.health.clone().unwrap().into_any_element()
             }
             (RouteName::Cleanup, _) if self.cleanup.is_some() => {
                 self.cleanup.clone().unwrap().into_any_element()

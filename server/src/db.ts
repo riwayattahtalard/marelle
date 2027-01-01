@@ -424,6 +424,41 @@ CREATE TABLE IF NOT EXISTS notes (
   updated_at TEXT NOT NULL,
   PRIMARY KEY (user_id, shop, object_id)
 ) WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS captures (
+  id TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  client_id TEXT NOT NULL,
+  kind TEXT NOT NULL,
+  source TEXT NOT NULL,
+  title TEXT NOT NULL,
+  shop TEXT,
+  object_id TEXT,
+  file TEXT NOT NULL,
+  thumbnail TEXT NOT NULL,
+  size INTEGER NOT NULL,
+  captured_at INTEGER NOT NULL,
+  created_at INTEGER NOT NULL,
+  done INTEGER NOT NULL DEFAULT 0,
+  UNIQUE (user_id, client_id)
+);
+CREATE INDEX IF NOT EXISTS captures_newest ON captures(user_id, captured_at);
+CREATE TABLE IF NOT EXISTS push_phones (
+  token_hash TEXT PRIMARY KEY REFERENCES sessions(token_hash) ON DELETE CASCADE,
+  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  endpoint TEXT NOT NULL UNIQUE,
+  phone_key TEXT NOT NULL,
+  auth TEXT NOT NULL,
+  kinds TEXT NOT NULL,
+  locale TEXT NOT NULL
+) WITHOUT ROWID;
+CREATE INDEX IF NOT EXISTS push_phones_user ON push_phones(user_id);
+CREATE TABLE IF NOT EXISTS settings (
+  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  name TEXT NOT NULL,
+  value TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  PRIMARY KEY (user_id, name)
+) WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS wishes (
   user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   shop TEXT NOT NULL,

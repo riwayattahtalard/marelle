@@ -51,11 +51,13 @@ mod library_detail;
 mod library_modals;
 // Dev-OS fork
 mod bilan_face; // Dev-OS fork
+mod captures_face; // Dev-OS fork
 mod cleanup_face; // Dev-OS fork
 mod downloads_face;
 mod empty_art;
 mod emulator_face;
 mod find_face;
+mod health_face; // Dev-OS fork
 mod marelle;
 mod mods_face; // Dev-OS fork
 mod nav;
@@ -315,6 +317,7 @@ fn main() {
     let epic_data = user_data.clone();
     // FFmpeg's OpenSSL needs the Windows certificate store as a PEM file (trailers).
     hydra_media::video::prepare_tls(&user_data);
+    frames::mark("logs");
     let db_name = hydra_db::paths::database_name(&hydra_core::config::api_url());
     // Dev-OS fork: the user's own server keeps its own copy of the library
     hydra_core::local_server::start(&user_data);
@@ -332,6 +335,7 @@ fn main() {
             return;
         }
     };
+    frames::mark("database");
     let api = Arc::new(hydra_core::api::HydraApi::new(
         db.clone(),
         hydra_store::api_client(),
@@ -375,6 +379,7 @@ fn main() {
     }
 
     let args = Rc::new(args);
+    frames::mark("preferences");
     let application = gpui_platform::application();
     // macOS hands `hydralauncher://` links over as "open URLs" events
     // (Windows and Linux pass them as a launch's arguments)
@@ -395,6 +400,7 @@ fn main() {
                 Ok("platform") => gpui::TextRenderingMode::PlatformDefault,
                 _ => gpui::TextRenderingMode::Grayscale,
             });
+            frames::mark("platform");
             ui_thread::install(cx);
             services::analytics::install(cx);
             services::mem_stats::install(cx);
@@ -425,6 +431,7 @@ fn main() {
             souvenir_sync::install(cx);
             components::tooltip::install(cx);
             screenshot_ui::install(cx);
+            frames::mark("modals");
             services::downloads::init(cx);
             // the WebView2 runtime, installed in the background when missing
             #[cfg(windows)]
@@ -440,6 +447,7 @@ fn main() {
             services::server_away::init(); // Dev-OS fork
             services::achievement_export::init();
             services::save_stats::init();
+            frames::mark("services");
             services::classics::install(cx);
             services::classics_scan::install(cx);
             // the emulators' RetroAchievements credentials, synced at startup
@@ -454,6 +462,7 @@ fn main() {
             });
             services::collections::install(cx);
             services::port_updates::install(cx); // Dev-OS fork
+            frames::mark("libraries");
             controllers::install(cx);
             services::game_menu::init(cx);
             services::features::load(cx);
@@ -476,6 +485,7 @@ fn main() {
             services::notifications::refresh_count(cx);
             // the update check (the sidebar's update card)
             services::app_update::init(cx);
+            frames::mark("session");
             let fonts: Vec<Cow<'static, [u8]>> =
                 assets::FONTS.iter().map(|f| Cow::Borrowed(*f)).collect();
             if let Err(e) = cx.text_system().add_fonts(fonts) {
@@ -508,6 +518,7 @@ fn main() {
             // default)
             cx.set_cursor_hide_mode(gpui::CursorHideMode::Never);
 
+            frames::mark("fonts");
             let display = cx.primary_display();
             let display_bounds = display
                 .as_ref()
@@ -588,6 +599,7 @@ fn main() {
             let shared = shared.clone();
             let start_link = args.link.clone();
             let args = args.clone();
+            frames::mark("before the window");
             let window = services::taskbar_identity::open_window(cx, options, move |window, cx| {
                 app::core().scale.set(window.scale_factor());
                 theme::note_renderer(window, cx);
@@ -597,6 +609,7 @@ fn main() {
                 controllers::watch_main(window, cx);
                 cx.new(|cx| shell::Shell::new(shared, args, lib_rx, window, cx))
             });
+            frames::mark("window");
             if let Err(e) = &window {
                 startup::fatal(&format!("Could not open the window: {e}"));
                 cx.quit();
@@ -662,6 +675,8 @@ fn main() {
                 screenshots::init();
                 game_overlay::start(cx);
                 services::break_reminder::init(cx); // Dev-OS fork
+                services::shared_settings::init(); // Dev-OS fork
+                services::captures::init(); // Dev-OS fork
                 pages::find::init(cx); // Dev-OS fork
                 // the newest release's notes, once per release
                 whats_new::schedule(cx);

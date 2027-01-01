@@ -402,10 +402,14 @@ impl BigPicture {
             None => {
                 let glyph = (media_size * 0.57).round();
                 let symbol = match toast.fallback_visual {
-                    FallbackVisual::Settings => icon("gear", glyph, white(0.5)),
-                    FallbackVisual::Downloads => icon("download-simple", glyph, white(0.5)),
-                    // the Hydra icon at opacity 0.5
-                    FallbackVisual::Hydra => icon("hydra-icon", glyph, white(0.5)),
+                    FallbackVisual::Settings => icon("gear", glyph, white(0.5)).into_any_element(),
+                    FallbackVisual::Downloads => {
+                        icon("download-simple", glyph, white(0.5)).into_any_element()
+                    }
+                    // Dev-OS fork: our mark at opacity 0.5
+                    FallbackVisual::Hydra => {
+                        crate::marelle::mark(glyph * 1.15, white(0.5)).into_any_element()
+                    }
                 };
                 div()
                     .flex()

@@ -63,6 +63,11 @@ pub fn install(core: Core) {
     CORE.with(|c| *c.borrow_mut() = Some(Rc::new(core)));
 }
 
+/// Dev-OS fork: whether this thread is the one the core is on.
+pub fn on_ui_thread() -> bool {
+    CORE.with(|c| c.borrow().is_some())
+}
+
 pub fn core() -> Rc<Core> {
     CORE.with(|c| {
         c.borrow().as_ref().cloned().unwrap_or_else(|| {

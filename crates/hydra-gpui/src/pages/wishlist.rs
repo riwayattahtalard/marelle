@@ -33,12 +33,36 @@ pub struct WishlistPage {
 pub struct Pictures(HashMap<(String, u32), Option<Arc<RenderImage>>>);
 
 impl Pictures {
+    /// Gives their memory back; they are read again when they are next drawn.
+    pub fn let_go(&mut self, cx: &mut gpui::App) {
+        let gone: Vec<_> = self.0.drain().filter_map(|(_, image)| image).collect();
+        // the window being drawn now takes them off at its next turn
+        cx.defer(move |cx| {
+            for image in gone {
+                cx.drop_image(image, None);
+            }
+        });
+    }
+
     /// The picture filling `w` x `h`, once it is there. `of` finds this again
     /// in the view.
     pub fn get<V: 'static>(
         &mut self,
         url: &str,
+        size: (f32, f32),
+        of: fn(&mut V) -> &mut Pictures,
+        cx: &mut Context<V>,
+    ) -> Option<AnyElement> {
+        let below = if size.0 > size.1 { 0. } else { 11. };
+        self.rounded(url, size, below, of, cx)
+    }
+
+    /// The same, with the corners `below` it.
+    pub fn rounded<V: 'static>(
+        &mut self,
+        url: &str,
         (w, h): (f32, f32),
+        below: f32,
         of: fn(&mut V) -> &mut Pictures,
         cx: &mut Context<V>,
     ) -> Option<AnyElement> {
@@ -61,7 +85,7 @@ impl Pictures {
                 .h(px(h))
                 .object_fit(ObjectFit::Cover)
                 .rounded_t(px(11.))
-                .rounded_b(px(if w > h { 0. } else { 11. }))
+                .rounded_b(px(below))
                 .into_any_element(),
         )
     }
