@@ -8,7 +8,7 @@ Préparé le 24 décembre 2026, pour la ROG Xbox Ally X. Tout ce qui demande le 
 - **P1** : doit marcher avant de publier la 5.0.8. **P2** : important. **P3** : confort, ou demande un compte ou du matériel en plus.
 - En cas de problème, notez l'heure : elle permet de retrouver l'erreur dans les journaux (**Réglages > Général > Affichage et diagnostic > Ouvrir le dossier des logs**).
 - Suivez l'ordre des parties : la partie 3 change de serveur, et les suivantes se font dessus.
-- **Prochains tests : parties 15 à 19.** La 18 vérifie les nouveautés de la 5.0.22, la 19 celles de la 5.0.23.
+- **Prochains tests : parties 15 à 20.** La 18 vérifie les nouveautés de la 5.0.22, la 19 celles de la 5.0.23, la 20 celles d'après.
 
 ---
 
@@ -712,4 +712,34 @@ Il faut le serveur en version 0.8.0, et Marelle 5.0.23 sur les deux PC, connect�
   - Avant : un jeu installé sur les deux PC, avec la sauvegarde automatique.
   - Faire : jouer sur un PC, fermer le jeu, attendre l'envoi de la sauvegarde, puis ouvrir Marelle sur l'autre.
   - Attendu : l'accueil montre le jeu, « Joué aujourd'hui sur … ». **Reprendre ici** ramène la sauvegarde puis lance le jeu. « Pas maintenant » cache la proposition. En Big Picture, c'est la première case de **À finir**.
+  - Note :
+
+## 20. Réglages, captures, santé et notifications
+
+Il faut le serveur en version 0.9.0, et la même version de Marelle sur les deux PC.
+
+- [ ] **20.1 · Mêmes réglages partout (P1)** — jamais essayé entre deux vrais PC
+  - Faire : **Réglages > Général > Téléphone et autres PC**, cocher « Garder les mêmes réglages sur tous mes PC » sur les deux PC. Changer le rappel de pause sur l'un, attendre quelques minutes, regarder l'autre.
+  - Attendu : le réglage a suivi. Dossiers, écran, puissance, manettes et démarrage restent propres à chaque PC.
+  - Note :
+- [ ] **20.2 · Captures des deux PC (P1)** — jamais essayé entre deux vrais PC
+  - Faire : **Bibliothèque > Captures et extraits**, **Réunir sur mon serveur** sur les deux PC. Prendre une capture et un extrait dans un jeu, le fermer, attendre dix minutes.
+  - Attendu : ils apparaissent sur l'autre PC et sur la page **Captures** du téléphone, avec le nom du PC. Les anciennes captures ne partent pas.
+  - Note :
+- [ ] **20.3 · Bilan de santé (P2)**
+  - Faire : chercher « santé » avec Ctrl+K, ouvrir **Bilan de santé**, dans la fenêtre puis en Big Picture.
+  - Attendu : l'état du PC, du serveur et des copies de secours. Chaque point qui ne va pas dit quoi faire.
+  - Note :
+- [ ] **20.4 · Batterie par jeu (P2)**
+  - Faire : sur la ROG débranchée, jouer au moins 20 minutes, puis rouvrir la page du jeu.
+  - Attendu : l'autonomie estimée pour ce jeu, crédible par rapport à ce que vous constatez.
+  - Note :
+- [ ] **20.5 · Notifications sur le téléphone (P1)** — jamais essayé sur un vrai téléphone
+  - Avant : suivre « Notifications et adresse sécurisée » dans `server/README.md`. Sur l'iPhone, ouvrir Marelle depuis l'icône de l'écran d'accueil.
+  - Faire : **Notifications**, choisir, **Activer**, puis **Envoyer un essai**. Ensuite, installer un recomp sur le PC.
+  - Attendu : l'essai arrive en quelques secondes, écran verrouillé compris, puis une notification quand le recomp est prêt.
+  - Note :
+- [ ] **20.6 · Démarrage et défilement (P2)**
+  - Faire : ouvrir Marelle, puis faire défiler vite toute la page des recomps.
+  - Attendu : la fenêtre s'affiche en une seconde environ et le défilement ne saccade pas.
   - Note :

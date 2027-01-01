@@ -92,6 +92,22 @@ Les prix suivis et les jeux gratuits viennent des boutiques Steam, Epic et GOG, 
 
 L'app Android (`android/`, en préparation) demande un serveur en version 0.5.0 ou plus récente.
 
+### Notifications et adresse sécurisée
+
+Depuis la 0.9.0, un téléphone peut recevoir des notifications : un jeu ou un recomp prêt sur le PC, un prix suivi qui baisse, un nouveau jeu gratuit, un message d'un ami quand vous n'êtes pas en ligne. Elles sont coupées au départ et se règlent téléphone par téléphone, sur la page Marelle du téléphone, **Notifications**.
+
+Un téléphone les refuse sur une adresse `http`. Avec Tailscale, une adresse `https` pour vos seuls appareils se met en place ainsi :
+
+1. Sur [login.tailscale.com/admin/dns](https://login.tailscale.com/admin/dns), activez **MagicDNS** puis **HTTPS Certificates**. Le nom de votre machine devient visible dans un registre public de certificats, pas ce qu'elle contient.
+2. Sur le Pi : `sudo bash /opt/marelle-server/deploy/https.sh`. Le script affiche la nouvelle adresse ; l'ancienne marche toujours. `--remove` retire tout.
+3. Sur le téléphone, avec Tailscale : ouvrez la nouvelle adresse suivie de `/phone`. **Sur un iPhone, ajoutez-la à l'écran d'accueil et ouvrez Marelle depuis cette icône** : Safari ne permet les notifications que là.
+
+Le texte est chiffré pour le téléphone avant de partir ; il passe par le service d'Apple, de Google ou de Mozilla, qui ne peut pas le lire.
+
+### Captures et clips
+
+Un PC peut envoyer ses nouvelles captures ici (**Bibliothèque > Captures et extraits > Réunir sur mon serveur** dans Marelle) : elles se voient alors sur vos autres PC et sur la page **Captures** du téléphone. Le serveur garde `CAPTURES_MB` Mo (4096 au départ) ; au-delà, les plus anciennes le quittent, les originaux restent sur le PC.
+
 ### Support et signalements
 
 « Besoin d'aide ? » dans l'app ouvre une conversation avec vous. Les messages, les rapports de bug et les contenus signalés arrivent dans la **boîte de réception** : **Réglages > Général > Mon serveur**, ou l'adresse du serveur suivie de `/inbox`. Le premier compte créé y a accès.
