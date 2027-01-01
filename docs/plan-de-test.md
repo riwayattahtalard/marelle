@@ -743,3 +743,8 @@ Il faut le serveur en version 0.9.0, et la même version de Marelle sur les deux
   - Faire : ouvrir Marelle, puis faire défiler vite toute la page des recomps.
   - Attendu : la fenêtre s'affiche en une seconde environ et le défilement ne saccade pas.
   - Note :
+- [ ] **20.7 · Télécharger un jeu depuis le téléphone (P1)** — jamais essayé pour de vrai
+  - Avant : serveur en 0.10.0, Marelle ouverte sur le PC, avec au moins une source de téléchargement, et ce téléphone autorisé.
+  - Faire : sur la page du téléphone, **Jeux**, **Télécharger sur le PC**, chercher un petit jeu, **Voir les versions**, en choisir une, toucher deux fois **Télécharger**. Recommencer avec le même jeu.
+  - Attendu : les mêmes versions que sur le PC. Le téléchargement part dans le dossier habituel et se suit dans **Mon PC**. La seconde fois, c'est refusé : il est déjà dans les téléchargements.
+  - Note :
