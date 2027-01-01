@@ -285,6 +285,8 @@ pub fn keep_edge_spaces(piece: &str) -> String {
 /// Change the UI language: swap the strings and redraw every window.
 pub fn set_language(code: &str, cx: &mut App) {
     *core().i18n.borrow_mut() = Rc::new(I18n::new(code));
+    // Dev-OS fork: the workers too
+    let _ = crate::marelle::french();
     hydra_analytics::set_locale(i18n().resolved_language());
     // the tray's Open / Quit labels
     crate::services::tray::refresh();

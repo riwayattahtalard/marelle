@@ -349,6 +349,8 @@ fn main() {
         native_dir: user_data.clone(),
         scale: std::cell::Cell::new(1.0),
     });
+    // Dev-OS fork: the workers started before the first drawing know the language
+    let _ = marelle::french();
 
     let prefs: serde_json::Value = db
         .get(hydra_db::keys::USER_PREFERENCES)
