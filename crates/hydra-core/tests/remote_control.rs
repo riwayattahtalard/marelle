@@ -198,6 +198,33 @@ fn a_phone_asks_and_this_pc_answers() {
         .1;
     assert_eq!(answer["reason"], "not-installed");
 
+    // a game to download: what this PC has of it, then the one chosen
+    let post = reqwest::Method::POST;
+    let ask = json!({ "id": "00112233445566aa", "action": "versions", "shop": "steam", "objectId": "620" });
+    assert_eq!(phone.ask(post.clone(), &orders, ask).0, 200);
+    let told = wait("deviceCommand")["id"].as_str().unwrap().to_string();
+    let taken = remote::take(&api, &told).unwrap().unwrap();
+    assert!(matches!(&taken.action, Action::Versions(game) if game.object_id == "620"));
+    let version = remote::Version {
+        id: remote::version_id(&json!({ "id": "s:1:Portal 2", "uris": ["magnet:?x"] })),
+        title: "Portal 2".into(),
+        source: "Mine".into(),
+        size: "8 GB".into(),
+        date: "2026-01-01".into(),
+        way: "Torrent".into(),
+        fits: true,
+    };
+    remote::settle(&api, &told, &End::Versions(vec![version.clone()])).unwrap();
+    let answer = phone
+        .ask(get.clone(), &format!("/profile/commands/{told}"), json!({}))
+        .1;
+    assert_eq!(answer["versions"], json!([version]));
+    let one = json!({ "id": "00112233445566bb", "action": "download", "shop": "steam", "objectId": "620", "version": version.id });
+    assert_eq!(phone.ask(post, &orders, one).0, 200);
+    let told = wait("deviceCommand")["id"].as_str().unwrap().to_string();
+    let taken = remote::take(&api, &told).unwrap().unwrap();
+    assert!(matches!(taken.action, Action::Download(_, id) if id == version.id));
+
     remote::tell(&api, &json!({ "downloads": [] })).unwrap();
     let state = format!("/profile/devices/{}/state", here.id);
     assert_eq!(

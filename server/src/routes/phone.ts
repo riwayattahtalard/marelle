@@ -28,7 +28,7 @@ import { PC_STYLE, pcButtons } from "./phone-remote.ts";
 
 const TEXTS = {
   fr: {
-    library: "Bibliothèque", gamesTab: "Jeux", tonight: "Ce soir", recomps: "Recomps", friends: "Amis", allAchievements: "Voir les succès", pc: "Mon PC", wishes: "Envies", bilan: "Bilan", saves: "Copies", captures: "Captures", goals: "Objectifs", goalOf: "sur", goalFinished: "jeux terminés", goalHours: "heures de jeu", goalDays: "jours joués", signIn: "Se connecter", signOut: "Se déconnecter", login: "Pseudo ou e-mail", password: "Mot de passe",
+    library: "Bibliothèque", gamesTab: "Jeux", tonight: "Ce soir", recomps: "Recomps", friends: "Amis", allAchievements: "Voir les succès", pc: "Mon PC", wishes: "Envies", bilan: "Bilan", saves: "Copies", captures: "Captures", goals: "Objectifs", otherGame: "Un jeu que vous n'avez pas", getIt: "Télécharger sur le PC", goalOf: "sur", goalFinished: "jeux terminés", goalHours: "heures de jeu", goalDays: "jours joués", signIn: "Se connecter", signOut: "Se déconnecter", login: "Pseudo ou e-mail", password: "Mot de passe",
     wrong: "Pseudo ou mot de passe incorrect.", tooMany: "Trop d'essais. Réessayez dans quelques minutes.", find: "Chercher un jeu", none: "Aucun jeu ici.",
     all: "Tout", todo: "À faire", playing: "En cours", finished: "Terminé", abandoned: "Abandonné", noStatus: "Sans statut", status: "Statut", note: "Note", noteHint: "Où j'en suis, un code, une idée…",
     save: "Enregistrer", played: "Temps de jeu", last: "Dernière partie", never: "Jamais lancé", achievements: "Succès", savedNote: "Enregistré.", now: "En ce moment",
@@ -36,7 +36,7 @@ const TEXTS = {
     copies: "Copies du serveur", copiesText: "Une copie par jour, les sept dernières sont gardées.", noCopies: "Aucune copie pour l'instant.", cloud: "Sauvegardes des jeux", noCloud: "Aucune sauvegarde pour l'instant.", used: "utilisés sur le serveur", files: "fichiers", file: "fichier", back: "Bibliothèque", choose: "Choisir",
   },
   en: {
-    library: "Library", gamesTab: "Games", tonight: "Tonight", recomps: "Ports", friends: "Friends", allAchievements: "See the achievements", pc: "My PC", wishes: "Wishlist", bilan: "Look back", saves: "Copies", captures: "Captures", goals: "Goals", goalOf: "of", goalFinished: "games finished", goalHours: "hours played", goalDays: "days with a game", signIn: "Sign in", signOut: "Sign out", login: "Username or email", password: "Password",
+    library: "Library", gamesTab: "Games", tonight: "Tonight", recomps: "Ports", friends: "Friends", allAchievements: "See the achievements", pc: "My PC", wishes: "Wishlist", bilan: "Look back", saves: "Copies", captures: "Captures", goals: "Goals", otherGame: "A game you don't have", getIt: "Download on the PC", goalOf: "of", goalFinished: "games finished", goalHours: "hours played", goalDays: "days with a game", signIn: "Sign in", signOut: "Sign out", login: "Username or email", password: "Password",
     wrong: "Wrong username or password.", tooMany: "Too many tries. Try again in a few minutes.", find: "Find a game", none: "No game here.",
     all: "All", todo: "To play", playing: "Playing", finished: "Finished", abandoned: "Given up", noStatus: "No status", status: "Status", note: "Note", noteHint: "Where I stopped, a code, an idea…",
     save: "Save", played: "Time played", last: "Last played", never: "Never launched", achievements: "Achievements", savedNote: "Saved.", now: "Right now",
@@ -170,7 +170,7 @@ mine("/phone", async (ctx, userId, texts) => {
   const list = games.length ? `<label>${texts.find}<input id="find" type="search"></label>${filters}<div class="grid">${grid}</div>` : `${filters}<p>${texts.none}</p>`;
   const tell = `<p class="panel row"><span>Notifications</span><a href="/phone/notifications">${texts.choose}</a></p>`;
   const out = `${tell}<form class="out" method="post" action="/phone/sign-out"><button>${texts.signOut} (${escape(findUser(userId)!.display_name)})</button></form>`;
-  return show(ctx, "library", texts.library, `${live}${list}${out}`, games.length ? SEARCH : "");
+  return show(ctx, "library", texts.library, `${live}<p class="panel row"><span>${texts.otherGame}</span><a href="/phone/find">${texts.getIt}</a></p>${list}${out}`, games.length ? SEARCH : "");
 });
 export function titleOf(userId: string, shop: string, objectId: string) {
   return named(shop, objectId, gameAssets(shop, objectId, findRow(userId, shop, objectId)?.title ?? null).title);

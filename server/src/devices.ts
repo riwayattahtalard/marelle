@@ -28,6 +28,8 @@ const ACTIONS: Record<string, boolean> = {
   "download-resume": true,
   "download-first": true,
   "download-cancel": true,
+  versions: true,
+  download: true,
   install: true,
   update: true,
   "update-all": false,
@@ -43,6 +45,9 @@ const ENDS = ["done", "refused", "failed"];
 
 interface Command {
   id: string; userId: string; from: string; to: string; action: string; shop?: string; objectId?: string;
+  /** Of a download: the id the PC gave one of its versions */
+  version?: string;
+  versions?: object[];
   at: number; state: "waiting" | "taken" | "done" | "refused" | "failed"; reason: string | null;
 }
 const commands = new Map<string, Command>();
@@ -207,7 +212,7 @@ export function stateFor(phone: Row, id: string) {
 
 const shown = (command: Command) => {
   const late = command.state === "waiting" && Date.now() - command.at > COMMAND_MS;
-  return { id: command.id, action: command.action, state: late ? "expired" : command.state, reason: command.reason };
+  return { id: command.id, action: command.action, state: late ? "expired" : command.state, reason: command.reason, ...(command.versions ? { versions: command.versions } : {}) };
 };
 
 export async function ask(ctx: Ctx, to: string) {
@@ -235,6 +240,10 @@ export function order(phone: Row, to: string, body: Row) {
   if (ACTIONS[action]) {
     command.shop = str(body.shop, "command/bad-game", 20);
     command.objectId = str(body.objectId, "command/bad-game", 250);
+  }
+  if (action === "download") {
+    command.version = str(body.version, "command/bad-version", 64);
+    if (!/^[0-9a-f]+$/.test(command.version)) throw new ApiError(400, "command/bad-version");
   }
   commands.set(id, command);
   publishTo(to, "deviceCommand", { id });
@@ -268,17 +277,27 @@ export function takeOrder(ctx: Ctx, id: string) {
   if (command.state !== "waiting") throw new ApiError(409, "command/taken");
   if (Date.now() - command.at > COMMAND_MS) throw new ApiError(410, "command/expired");
   command.state = "taken";
-  return { id, action: command.action, shop: command.shop ?? null, objectId: command.objectId ?? null, from: command.from, pc: db.get("SELECT kind FROM devices WHERE id = ?", command.from)?.kind === "pc" };
+  return { id, action: command.action, shop: command.shop ?? null, objectId: command.objectId ?? null, version: command.version ?? null, from: command.from, pc: db.get("SELECT kind FROM devices WHERE id = ?", command.from)?.kind === "pc" };
+}
+
+/** What a PC can download of a game, for the phone to choose: never a link. */
+function versionsOf(value: unknown) {
+  const text = (one: unknown, length: number) => (typeof one === "string" ? one.slice(0, length) : "");
+  return (Array.isArray(value) ? value : []).slice(0, 60).flatMap((one) => {
+    const { id, title, source, size, date, way, fits } = (one ?? {}) as Row;
+    return typeof id === "string" && /^[0-9a-f]{1,64}$/.test(id) ? [{ id, title: text(title, 300), source: text(source, 100), size: text(size, 40), date: text(date, 40), way: text(way, 40), fits: fits === true }] : [];
+  });
 }
 
 export async function settle(ctx: Ctx, id: string) {
   const pc = mine(ctx, "pc");
   const command = commands.get(id);
   if (!command || command.to !== pc.id || command.state !== "taken") throw new ApiError(404, "command/not-found");
-  const { state, reason } = await ctx.json();
+  const { state, reason, versions } = await ctx.json();
   if (!ENDS.includes(state)) throw new ApiError(400, "command/bad-answer");
   command.state = state;
   command.reason = typeof reason === "string" ? reason.slice(0, 300) : null;
+  if (command.action === "versions" && state === "done") command.versions = versionsOf(versions);
   return {};
 }
 

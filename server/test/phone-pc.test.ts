@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { WebSocket } from "ws";
 import { startSession } from "../src/auth.ts";
-import { keep } from "../src/catalogue/games.ts";
+import { keep, saveGames } from "../src/catalogue/games.ts";
 
 const ana = await account("ana");
 const bob = await account("bob");
@@ -74,6 +74,27 @@ test("a game started from the phone page", async () => {
   assert.match(page, new RegExp(`data-live="${named.id}"`));
   assert.match(page, /title="Portal"/);
 
+  // A game that is on no PC: found, its versions asked, one of them chosen
+  saveGames([{ shop: "steam", objectId: "620", title: "Portal 2" }], 1);
+  assert.match(await phone.text("/phone/find?q=portal"), /href="\/phone\/find\/steam\/620"/);
+  assert.match(await phone.text("/phone/game/steam/620"), /<a href="\/phone\/find\/steam\/620">Le télécharger/);
+  const getPage = await phone.text("/phone/find/steam/620");
+  assert.match(getPage, /data-versions="[^"]*620[^"]*">Voir les versions sur Salon &#60;1&#62;/);
+  assert.match(await phone.text("/phone/find/steam/400"), /Déjà installé sur Salon/);
+  assert.equal((await phone.go("/phone/find/launchbox/ext_dusk")).status, 303);
+  const put = async (body: object) => phone.send(`/phone/pc/${named.id}/ask`, { shop: "steam", objectId: "620", ...body });
+  const [asked, chosen] = ["b".repeat(32), "c".repeat(32)];
+  assert.equal((await put({ id: asked, action: "versions" })).status, 200);
+  assert.equal((await ok(pc, "POST", `/profile/commands/${asked}/take`)).action, "versions");
+  const version = { id: "0a1b2c", title: "Portal 2 <v1>", source: "Mine", size: "8 GB", date: "2026-01-01", way: "Torrent", fits: true };
+  await ok(pc, "PUT", `/profile/commands/${asked}`, { state: "done", versions: [{ ...version, uris: ["magnet:?x"] }, { ...version, id: "magnet:?x" }] });
+  const heard = await (await phone.go(`/phone/order/${asked}`)).json();
+  assert.deepEqual(heard.versions, [version]);
+  for (const wrong of [undefined, "", "magnet:?x", "https://elsewhere.example/a"]) assert.equal((await put({ id: "d".repeat(32), action: "download", version: wrong })).status, 400);
+  assert.equal((await put({ id: chosen, action: "download", version: version.id, title: "Other", path: "C:\\" })).status, 200);
+  const taken = await ok(pc, "POST", `/profile/commands/${chosen}/take`);
+  assert.deepEqual([taken.action, taken.objectId, taken.version, taken.title, taken.path], ["download", "620", "0a1b2c", undefined, undefined]);
+
   // The catalog of the ports, and a port to install on the PC
   const recomp = await phone.text("/phone/recomps/ext_dusk");
   assert.match(recomp, /data-ask="[^"]*install[^"]*ext_dusk[^"]*">Installer sur Salon/);
@@ -117,7 +138,7 @@ test("signed out, it is a phone no more", async () => {
 
 test("the scripts of the page can be read by a browser", async () => {
   const again = await browser("ana");
-  for (const path of ["/phone/pc", "/phone/tonight", "/phone/recomps/ext_dusk"]) {
+  for (const path of ["/phone/pc", "/phone/tonight", "/phone/recomps/ext_dusk", "/phone/find/steam/620"]) {
     const script = /<script nonce="[^"]+">([\s\S]*)<\/script>/.exec(await again.text(path))![1]!;
     assert.doesNotThrow(() => new Function(script), path);
   }

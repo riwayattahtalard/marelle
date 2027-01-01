@@ -3,7 +3,7 @@
 //! steer the downloads, update or install a port. Off until the player turns
 //! it on here, phone by phone (`pages/settings/phones.rs`).
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
@@ -18,7 +18,7 @@ use hydra_downloads::layout;
 use hydra_emulators::recompilation as recomp;
 use serde_json::{Value, json};
 
-use super::{downloads, games, port_updates};
+use super::{downloads, features, games, port_updates, remote_downloads};
 use crate::{app, ui_thread};
 
 /// The phone asks again every ten seconds while its page is open.
@@ -40,6 +40,8 @@ struct State {
     devices: Vec<Device>,
     /// The ports a phone asked for, and how far they are
     installs: BTreeMap<String, (String, Option<f64>)>,
+    /// The games whose download a phone asked for, until it is in the list
+    starting: BTreeSet<String>,
     last: Option<Last>,
     /// The last game was looked for in what is kept
     looked: bool,
@@ -744,6 +746,21 @@ fn follow(order: Order, cx: &mut App) {
             downloads::cancel_and_remove(&game.shop, &game.object_id);
             answer(id, End::Done(None));
         }
+        Action::Versions(game) => {
+            let means = means(cx);
+            std::thread::spawn(move || {
+                let found = remote_downloads::versions(&game, &means);
+                answer(
+                    id,
+                    if found.is_empty() {
+                        End::Refused("no-version")
+                    } else {
+                        End::Versions(found)
+                    },
+                );
+            });
+        }
+        Action::Download(game, version) => download(id, game, version, cx),
         Action::Install(game) => install(id, game),
         Action::Update(slug) => {
             let can = port_updates::entity(cx).is_some_and(|updates| {
@@ -782,6 +799,74 @@ fn follow(order: Order, cx: &mut App) {
             power(id, off);
         }
     }
+}
+
+fn means(cx: &App) -> remote_downloads::Means {
+    let prefs = app::preferences();
+    let token = |key: &str| {
+        prefs
+            .get(key)
+            .and_then(Value::as_str)
+            .is_some_and(|token| !token.is_empty())
+    };
+    remote_downloads::Means {
+        context: hydra_core::repacks::OptionsContext {
+            real_debrid_token: token("realDebridApiToken"),
+            premiumize_token: token("premiumizeApiToken"),
+            all_debrid_token: token("allDebridApiToken"),
+            torbox_token: token("torBoxApiToken"),
+            subscription: app::session(cx).read(cx).has_subscription,
+        },
+        enabled: features::enabled_downloaders(),
+        multipart: features::enabled("MULTIPART_HOSTER_DOWNLOADS"),
+    }
+}
+
+/// One of the versions this PC told the phone about, as the download dialog
+/// would start it. A game that is here or on its way is left alone: starting
+/// again would throw away what came.
+fn download(id: String, game: Game, version: String, cx: &mut App) {
+    let key = game.key();
+    let there = known(&game);
+    if there.as_ref().is_some_and(|(found, _)| found.is_playable()) {
+        return answer(id, End::Refused("here"));
+    }
+    if layout::get(&app::db(), &key).is_some() {
+        return answer(id, End::Refused("downloading"));
+    }
+    if downloads::manager().is_none() {
+        return answer(id, End::Refused("not-ready"));
+    }
+    if !state(|s| s.starting.insert(key.clone())) {
+        return answer(id, End::Refused("downloading"));
+    }
+    let over = move |id: String, end: End| {
+        state(|s| s.starting.remove(&key));
+        answer(id, end);
+    };
+    let (title, means) = (there.map(|(_, title)| title), means(cx));
+    ui_thread::spawn(
+        "remote-download",
+        move || remote_downloads::prepare(&game, &version, title, &means),
+        move |ready, cx| {
+            let payload = match ready {
+                Ok(payload) => payload,
+                Err(why) => return over(id, End::Refused(why)),
+            };
+            let done = move |started: Result<(), String>, _: &mut App| {
+                if let Err(error) = &started {
+                    log::info!("[remote] the download didn't start: {error}");
+                }
+                let failed = End::Failed("no-start");
+                over(id, started.map_or(failed, |()| End::Done(None)));
+            };
+            if downloads::has_active_download(cx) {
+                downloads::add_to_queue(payload, done, cx);
+            } else {
+                downloads::start(payload, done, cx);
+            }
+        },
+    );
 }
 
 /// Answers first: a PC that sleeps can't. Whoever sits in front of it sees

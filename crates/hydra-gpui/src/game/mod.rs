@@ -5,7 +5,7 @@ mod assets;
 mod content;
 pub(crate) mod data;
 pub(crate) mod desc_clip;
-mod download_flow;
+pub(crate) mod download_flow; // Dev-OS fork: the phone's downloads use its folder
 pub(crate) mod epic_cloud;
 mod epic_details;
 pub(crate) use epic_cloud::available as epic_cloud_available;

@@ -102,6 +102,7 @@ pub mod quit;
 pub mod realtime;
 pub mod redist_install; // Dev-OS fork
 pub mod remote_control; // Dev-OS fork
+pub mod remote_downloads; // Dev-OS fork
 pub mod rendering;
 pub mod run_as_admin;
 pub mod save_stats;

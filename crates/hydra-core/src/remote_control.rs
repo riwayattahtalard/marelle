@@ -94,6 +94,10 @@ pub enum Action {
     Resume(Game),
     First(Game),
     Cancel(Game),
+    /// What this PC's own sources have of a game
+    Versions(Game),
+    /// One of those versions, by the id this PC gave it
+    Download(Game, String),
     /// A port of the catalog
     Install(Game),
     /// Of "Updates ready": its slug
@@ -136,6 +140,11 @@ fn order(answer: &Value) -> Option<Order> {
         "download-resume" => Action::Resume(game()?),
         "download-first" => Action::First(game()?),
         "download-cancel" => Action::Cancel(game()?),
+        "versions" => Action::Versions(game()?),
+        "download" => Action::Download(
+            game()?,
+            text("version").filter(|id| id.bytes().all(|b| b.is_ascii_hexdigit()))?,
+        ),
         "install" => Action::Install(game()?),
         "update" => Action::Update(game()?.object_id),
         "update-all" => Action::UpdateAll,
@@ -152,10 +161,38 @@ fn order(answer: &Value) -> Option<Order> {
     })
 }
 
+/// A version of a game this PC can download, as the phone shows it: never its
+/// link.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct Version {
+    pub id: String,
+    pub title: String,
+    pub source: String,
+    pub size: String,
+    pub date: String,
+    /// The name of what downloads it
+    pub way: String,
+    /// There is room for it here
+    pub fits: bool,
+}
+
+/// The same for as long as the source lists this version.
+pub fn version_id(option: &Value) -> String {
+    use sha2::{Digest, Sha256};
+    let mut hash = Sha256::new();
+    hash.update(option.get("id").map(Value::to_string).unwrap_or_default());
+    hash.update(option.get("uris").map(Value::to_string).unwrap_or_default());
+    hash.finalize()[..12]
+        .iter()
+        .map(|byte| format!("{byte:02x}"))
+        .collect()
+}
+
 /// How an order ended. The word says why, for the phone to put in its own.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum End {
     Done(Option<String>),
+    Versions(Vec<Version>),
     Refused(&'static str),
     Failed(&'static str),
 }
@@ -181,12 +218,17 @@ pub fn take(api: &HydraApi, id: &str) -> Result<Option<Order>, ApiError> {
 pub fn settle(api: &HydraApi, id: &str, end: &End) -> Result<(), ApiError> {
     let (state, reason) = match end {
         End::Done(more) => ("done", more.as_deref()),
+        End::Versions(_) => ("done", None),
         End::Refused(why) => ("refused", Some(*why)),
         End::Failed(why) => ("failed", Some(*why)),
     };
+    let mut body = json!({ "state": state, "reason": reason });
+    if let End::Versions(versions) = end {
+        body["versions"] = json!(versions);
+    }
     api.put(
         &format!("/profile/commands/{id}"),
-        &json!({ "state": state, "reason": reason }),
+        &body,
         Options::default(),
     )
     .map(drop)
@@ -395,6 +437,23 @@ mod tests {
     }
 
     #[test]
+    fn a_download_names_a_version_and_nothing_else() {
+        let said = |version: Value| {
+            order(&json!({ "id": "a", "from": "p", "action": "download", "shop": "steam", "objectId": "400", "version": version }))
+                .map(|o| o.action)
+        };
+        assert!(matches!(said(json!("0a1b")), Some(Action::Download(_, id)) if id == "0a1b"));
+        for wrong in [
+            Value::Null,
+            json!(""),
+            json!("magnet:?xt"),
+            json!("https://a.b/c"),
+        ] {
+            assert_eq!(said(wrong.clone()), None, "{wrong}");
+        }
+    }
+
+    #[test]
     fn a_pc_asks_for_a_game_or_a_port_only() {
         let from = |pc: bool, action: &str| {
             order(&json!({ "id": "a", "from": "p", "pc": pc, "action": action, "shop": "steam", "objectId": "400" }))
@@ -411,7 +470,7 @@ mod tests {
         assert!(!choice.accepts(&from(true, "share")));
         choice.pcs = true;
         assert!(choice.accepts(&from(true, "share")) && choice.accepts(&from(true, "install")));
-        for action in ["launch", "close", "power-off", "update-all"] {
+        for action in ["launch", "close", "versions", "power-off", "update-all"] {
             assert!(!choice.accepts(&from(true, action)), "{action}");
         }
         assert!(!choice.accepts(&from(false, "share")));

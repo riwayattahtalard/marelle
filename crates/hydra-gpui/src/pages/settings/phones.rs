@@ -212,8 +212,8 @@ impl SettingsPage {
         Some(
             group(say("Phone and other PCs", "Téléphone et autres PC").into())
                 .child(muted(say(
-                    "With Marelle on your phone, start this PC's games, follow its downloads and update your ports from the sofa.",
-                    "Avec Marelle sur votre téléphone, lancez les jeux de ce PC, suivez ses téléchargements et mettez vos ports à jour depuis le canapé.",
+                    "With Marelle on your phone, start this PC's games, have it download others, follow its downloads and update your ports from the sofa.",
+                    "Avec Marelle sur votre téléphone, lancez les jeux de ce PC, faites-lui en télécharger d’autres, suivez ses téléchargements et mettez vos ports à jour depuis le canapé.",
                 )))
                 .child(
                     checkbox(
