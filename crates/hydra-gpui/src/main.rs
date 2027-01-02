@@ -25,6 +25,7 @@ mod cloud_mark;
 mod cloud_save;
 mod components;
 mod controllers;
+mod custom_game_form;
 mod custom_theme;
 mod data;
 mod emulation_saves;
@@ -84,9 +85,10 @@ mod souvenir_capture;
 mod souvenir_sync;
 mod startup;
 mod theme;
+mod title_suggestions;
 mod tonight_face; // Dev-OS fork
 mod voice_face; // Dev-OS fork
-mod wishes_face; // Dev-OS fork // Dev-OS fork
+mod wishes_face; // Dev-OS fork
 // Dev-OS fork
 mod oled_theme;
 mod titlebar;
@@ -249,6 +251,12 @@ fn main() {
     {
         services::steam_page_helper::run_if_requested();
         services::hoster_browser::run_if_requested();
+    }
+    // the installer's silent update of the Electron app: removes that app and
+    // exits, before the lock and the window
+    #[cfg(windows)]
+    if services::electron_cleanup::run_if_requested() {
+        return;
     }
     services::mem_stats::tune_allocator();
     services::mem_stats::enable_counting();
@@ -513,6 +521,7 @@ fn main() {
             cx.bind_keys(components::prompt::key_bindings());
             cx.bind_keys(search::key_bindings());
             cx.bind_keys(pages::find::key_bindings()); // Dev-OS fork
+            cx.bind_keys(title_suggestions::key_bindings());
             cx.bind_keys(emulation_saves::key_bindings());
             cx.bind_keys(components::content_report::key_bindings());
             cx.bind_keys(whats_new::key_bindings());

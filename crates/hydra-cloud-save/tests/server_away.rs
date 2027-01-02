@@ -117,6 +117,22 @@ fn pc(client: &reqwest::blocking::Client, dir: &Path) -> Pc {
     }
 }
 
+/// The list of save folders of every game, without any: this game isn't in it,
+/// and a slow line takes longer than the app waits for its 24 MB.
+fn no_save_rules(user_data: &Path) {
+    let index = json!({
+        "version": 1,
+        "fetchedAt": chrono::Utc::now().timestamp_millis(),
+        "sourceUrl": "https://cdn.losbroxas.org/manifest.yaml",
+        "games": {},
+    });
+    std::fs::write(
+        user_data.join("cloud-save-manifest-index.json"),
+        index.to_string(),
+    )
+    .unwrap();
+}
+
 fn copy_dir(from: &Path, to: &Path) {
     std::fs::create_dir_all(to).unwrap();
     for entry in std::fs::read_dir(from).unwrap().flatten() {
@@ -184,6 +200,7 @@ fn a_game_played_without_the_server_is_compared_on_its_return() {
     });
 
     let first = pc(&client, &dir.join("first"));
+    no_save_rules(&dir.join("first"));
     let session = sign_up(&client, &address);
     first.ctx.api.sign_in(
         session["accessToken"].as_str().unwrap(),

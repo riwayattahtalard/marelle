@@ -14,16 +14,16 @@ const GAMES = "/profile/games";
 const ONE = `${GAMES}/:shop/:objectId`;
 const MAX_SECONDS = 100 * 365 * 24 * 3600;
 
-const seconds = (value: unknown) => {
+export const seconds = (value: unknown) => {
   const number = Number(value ?? 0);
   return Number.isFinite(number) ? Math.min(MAX_SECONDS, Math.max(0, Math.trunc(number))) : 0;
 };
 /** A date as the app sends it, or null. A clock ahead of time doesn't make a game "played tomorrow". */
-function date(value: unknown): string | null {
+export function date(value: unknown): string | null {
   const time = typeof value === "string" || typeof value === "number" ? new Date(value).getTime() : NaN;
   return Number.isFinite(time) && time > 0 ? new Date(Math.min(time, Date.now())).toISOString() : null;
 }
-const later = (a: string | null, b: string | null) => (!a || (b && b > a) ? b : a);
+export const later = (a: string | null, b: string | null) => (!a || (b && b > a) ? b : a);
 
 const row = async (ctx: Ctx, userId: string, shop: string, objectId: string) =>
   userGames(ctx.base, userId, await resolveRows([requireRow(userId, shop, objectId)]))[0];
@@ -60,10 +60,10 @@ function setStatus(game: Row, status: unknown, at: unknown) {
   return true;
 }
 
-/** `shop=` picks one shop; without it, every shop but the classics. */
+/** `shop=` picks one shop; without it, every shop but the classics and the games added by hand (`custom-games.ts`). */
 function rows(ctx: Ctx, userId: string, hidden: boolean): Row[] {
   const shops = list(ctx, "shop");
-  const filter = shops.length ? "shop IN (SELECT value FROM json_each(?))" : "shop <> 'launchbox'";
+  const filter = shops.length ? "shop IN (SELECT value FROM json_each(?))" : "shop NOT IN ('launchbox', 'custom')";
   return db.all(
     `SELECT * FROM library WHERE user_id = ? AND ${hidden ? "(hidden = 1 OR concealed = 1)" : "hidden = 0 AND concealed = 0"} AND ${filter} ORDER BY created_at, id`,
     userId, ...(shops.length ? [JSON.stringify(shops)] : []),

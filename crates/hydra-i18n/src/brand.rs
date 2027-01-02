@@ -130,9 +130,9 @@ const WORDS: &[(&str, &str, &str)] = &[
         "« {{name}} » sera définitivement supprimé du cloud. Cette action est irréversible.",
     ),
     (
-        "game_details.download_error_vikingfile_subscription_required",
-        "VikingFile downloads need your own server.",
-        "Les téléchargements VikingFile demandent votre serveur.",
+        "sidebar.custom_game_modal_cloud_description",
+        "Your own server keeps its title, artwork, playtime and saves for your other PCs.",
+        "Votre serveur garde son titre, ses images, son temps de jeu et ses sauvegardes pour vos autres PC.",
     ),
     (
         "settings.cloud_saves_section_description",

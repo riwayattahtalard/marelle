@@ -9,13 +9,14 @@ use crate::ctx::Ctx;
 use crate::custom_path;
 use crate::custom_path_store;
 use crate::error::{fail, Result};
-use crate::merge::{self, Direction, MergeInput, MergeResult, ObservedTarget};
+use crate::merge::{self, Direction, MergeInput, MergeResult, ObservedTarget, Rename};
 use crate::model::{
-    CloudSaveState, CustomPathBindings, FileIdentity, GameId, RemoteSnapshotSummary,
-    RestoreManifest, SnapshotRef, SyncAnchor,
+    AnchorEntry, CloudSaveState, CustomPathBindings, FileIdentity, GameId, RemoteSnapshotSummary,
+    RestoreManifest, SnapshotFile, SnapshotRef, SyncAnchor,
 };
 use crate::remote;
 use crate::restore_plan;
+use crate::shared_targets;
 use crate::snapshot::{self, LocalSnapshot};
 
 #[derive(Default)]
@@ -33,6 +34,10 @@ pub struct Analysis {
     pub installation_owned_custom_path_raw_paths: Vec<String>,
     pub preserve_cloud_only_entry_ids: Vec<String>,
     pub restorable_emulator_entry_ids: Vec<String>,
+    pub restore_missing_entry_ids: HashSet<String>,
+    pub superseded_remote_files: Vec<SnapshotFile>,
+    pub shared_cloud_entries: Vec<AnchorEntry>,
+    pub renames: Vec<Rename>,
     /// The local snapshot, with its context.
     pub local: LocalSnapshot,
     pub environment_id: String,
@@ -47,6 +52,21 @@ pub struct Analysis {
 }
 
 impl Analysis {
+    /// Whether the last sync on this device is the cloud's save, whole.
+    pub fn anchor_has_head(&self) -> bool {
+        matches!(
+            (&self.anchor, &self.active_remote_snapshot),
+            (Some(anchor), Some(head))
+                if anchor.base_snapshot_id == head.id
+                    && anchor.base_version == head.version
+                    && anchor.unresolved_remote_entry_ids.is_empty()
+                    && self.renames.iter().all(|rename| {
+                        let id = rename.scanned.file_key();
+                        anchor.entries.iter().any(|e| e.file_key() == id)
+                    })
+        )
+    }
+
     pub fn remote_custom_path_raw_paths(&self) -> Vec<String> {
         self.remote_manifest
             .as_ref()
@@ -102,6 +122,7 @@ impl Analysis {
             preserve_local_missing_entry_ids: &empty,
             preserve_cloud_only_entry_ids: &cloud_only,
             restorable_emulator_entry_ids: &restorable,
+            restore_missing_entry_ids: &self.restore_missing_entry_ids,
             treat_local_as_new_raw_paths: &pending,
         })
     }
@@ -144,7 +165,7 @@ pub fn analyze(
     if migration.as_ref().is_some_and(|m| m.conflict_count > 0) {
         return fail("cloud_save_retroarch_legacy_battery_conflict");
     }
-    let manifest = match &migration {
+    let mut manifest = match &migration {
         Some(m) => Some(m.manifest.clone()),
         None => original_manifest,
     };
@@ -169,7 +190,7 @@ pub fn analyze(
         identity.assert_snapshot_files(&files, &[])?;
     }
     let current_anchor = anchors::get(ctx, game, &context.environment_id, active.is_none())?;
-    let anchor = match (&retroarch, &active) {
+    let mut anchor = match (&retroarch, &active) {
         (Some((provider, record)), Some(active)) => {
             let original = match current_anchor {
                 Some(anchor) => Some(anchor),
@@ -208,7 +229,7 @@ pub fn analyze(
     } else {
         custom_path_store::reconcile_with_remote(ctx, game, &remote_custom, &custom_context)?
     };
-    let remote_files = manifest
+    let mut remote_files = manifest
         .as_ref()
         .map(|m| m.files.clone())
         .unwrap_or_default();
@@ -264,13 +285,35 @@ pub fn analyze(
         identity.assert_snapshot_files(&local.files, &bindings.ready)?;
     }
     let mut restorable_emulator: HashSet<String> = HashSet::new();
+    let mut restore_missing: HashSet<String> = HashSet::new();
+    let mut superseded: Vec<SnapshotFile> = Vec::new();
+    let mut shared_cloud_entries: Vec<AnchorEntry> = Vec::new();
+    let mut cloud_only: HashSet<String> = HashSet::new();
+    if let Some(original) = &manifest {
+        let local_ids: HashSet<String> = local.files.iter().map(|f| f.file_key()).collect();
+        if let Some(shared) =
+            shared_targets::collapse(ctx, game, &context, original, anchor.as_ref(), &local_ids)?
+        {
+            restore_missing = shared.kept_entry_ids;
+            superseded = shared.superseded;
+            shared_cloud_entries = shared.cloud_entries;
+            cloud_only = shared.cloud_only_entry_ids;
+            remote_files = shared.manifest.files.clone();
+            manifest = Some(shared.manifest);
+        }
+    }
+    preserve_cloud_only.extend(cloud_only.iter().cloned());
+    let mut renames = Vec::new();
 
     if let Some(manifest) = &manifest {
         let local_ids: HashSet<String> = local.files.iter().map(|f| f.file_key()).collect();
         let missing: Vec<_> = manifest
             .files
             .iter()
-            .filter(|f| !local_ids.contains(&f.file_key()))
+            .filter(|f| {
+                let id = f.file_key();
+                !local_ids.contains(&id) && !cloud_only.contains(&id)
+            })
             .cloned()
             .collect();
         if !missing.is_empty() {
@@ -312,14 +355,19 @@ pub fn analyze(
                         plan.blocked.iter().map(|(f, r)| (f, r.clone())).collect();
                     let deferred: Vec<_> =
                         plan.deferred.iter().map(|(f, r)| (f, r.clone())).collect();
-                    local = merge::reconcile_remote_target_observations(
+                    let (reconciled, found) = merge::reconcile_remote_target_observations(
                         &local,
                         &manifest.variants,
-                        &missing,
+                        &manifest.files,
                         &actions,
                         &blocked,
                         &deferred,
                     )?;
+                    local = reconciled;
+                    if let Some(anchor) = &mut anchor {
+                        merge::rename_base_entries(anchor, &found);
+                    }
+                    renames = found;
                 }
                 Err(error) if restore_plan::is_unavailable_environment(&error) => {
                     log::warn!("[Cloud Save] Skipping remote target observation without a usable restore environment ({error})");
@@ -346,6 +394,7 @@ pub fn analyze(
         preserve_local_missing_entry_ids: &preserve_local_missing_ids,
         preserve_cloud_only_entry_ids: &preserve_cloud_only,
         restorable_emulator_entry_ids: &restorable_emulator,
+        restore_missing_entry_ids: &restore_missing,
         treat_local_as_new_raw_paths: &pending_set,
     })?;
     let merged_custom = crate::util::sorted_unique(
@@ -383,6 +432,10 @@ pub fn analyze(
         installation_owned_custom_path_raw_paths: owned,
         preserve_cloud_only_entry_ids: preserve_cloud_only,
         restorable_emulator_entry_ids: restorable_emulator,
+        restore_missing_entry_ids: restore_missing,
+        superseded_remote_files: superseded,
+        shared_cloud_entries,
+        renames,
         local,
         sync_direction: direction,
         anchor,

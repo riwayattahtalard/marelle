@@ -193,7 +193,7 @@ pub(in crate::big_picture) fn live_stats(active: Option<&LibraryGame>) -> LiveSt
             .unwrap_or_else(|| "-- / --".into())
     };
     let torrent = download.get("downloader").and_then(|v| v.as_i64())
-        == Some(hydra_core::repacks::Downloader::Torrent as i64);
+        == Some(hydra_core::repacks::Downloader::Torrent.number());
     let zero_speed = extracting
         || packet
             .as_ref()
@@ -262,7 +262,7 @@ fn seed_action(game: &LibraryGame) -> Option<SeedAction> {
         return Some(SeedAction::Pause);
     }
     let torrent = download.get("downloader").and_then(|v| v.as_i64())
-        == Some(hydra_core::repacks::Downloader::Torrent as i64);
+        == Some(hydra_core::repacks::Downloader::Torrent.number());
     (status == Some("complete") && torrent).then_some(SeedAction::Resume)
 }
 

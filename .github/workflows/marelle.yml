@@ -85,6 +85,7 @@ jobs:
         working-directory: server
       - run: cargo test --locked -p hydra-core --test local_server -- --ignored
       - run: cargo test --locked -p hydra-core --test voice -- --ignored
+      - run: cargo test --locked -p hydra-core --test custom_games -- --ignored
       - run: cargo test --locked -p hydra-cloud-save --test server_away -- --ignored
 
   app:

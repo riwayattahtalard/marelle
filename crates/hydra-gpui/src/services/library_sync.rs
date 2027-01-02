@@ -78,6 +78,7 @@ fn subscription_active(user: Option<&Value>) -> bool {
 
 /// Startup: the upload + merge.
 pub fn init(cx: &mut App) {
+    super::custom_games::init();
     upload_games_batch(cx);
     // the Steam sync (once per session, signed in and linked)
     if app::api().is_logged_in() {
@@ -162,6 +163,7 @@ pub fn upload_games_batch(cx: &mut App) {
         return;
     }
     track_begin(cx);
+    super::custom_games::sync(cx);
     let generation = api.auth_generation();
     let epic_context = super::epic::auth_context();
     ui_thread::spawn(
@@ -330,6 +332,7 @@ pub fn refresh_library_assets(cx: &mut App) {
     if with(|s| s.is_fresh(generation)) {
         library_batch_complete(cx);
     } else {
+        super::custom_games::sync(cx);
         merge_for(generation, Box::new(|_, cx| library_batch_complete(cx)), cx);
     }
 }

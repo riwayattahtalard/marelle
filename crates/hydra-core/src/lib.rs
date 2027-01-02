@@ -28,6 +28,7 @@ pub mod collection_order;
 pub mod collections_dev;
 pub mod config;
 pub mod counted_playtime; // Dev-OS fork
+pub mod custom_games_sync;
 pub mod debrid;
 pub mod decky;
 pub mod dominant_color;
@@ -49,7 +50,9 @@ pub mod game_notes; // Dev-OS fork
 pub mod game_requests;
 pub mod game_visibility_migration;
 pub mod gamification;
+pub mod hosters;
 pub mod html_sanitizer;
+pub mod igdb;
 pub mod integrations;
 pub mod leaderboards;
 pub mod library;
@@ -95,12 +98,14 @@ pub mod steam_shortcuts;
 pub mod steam_store_rpc;
 pub mod steam_sync;
 pub mod steam_sync_run;
+pub mod store_games; // Dev-OS fork
 pub mod subscription;
 pub mod support;
 pub mod system_power;
 pub mod test_mode;
 pub mod tonight; // Dev-OS fork
 pub mod uplay_setup;
+pub mod usage_switch;
 pub mod voice; // Dev-OS fork
 #[cfg(windows)]
 mod windows_sqlite; // Dev-OS fork

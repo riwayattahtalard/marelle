@@ -342,7 +342,7 @@ pub fn adopt_sources(db: &Db) {
     let Some(urls) = db.get::<Vec<String>>(PENDING_SOURCES) else {
         return;
     };
-    let adopted = crate::download_sources::import::from_urls(db, &urls)
+    let adopted = crate::download_sources::from_urls::from_urls(db, &urls)
         .and_then(|()| db.delete(PENDING_SOURCES));
     if let Err(error) = adopted {
         log::warn!("own server: {error}");

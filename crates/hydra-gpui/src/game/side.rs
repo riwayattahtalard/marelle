@@ -356,18 +356,22 @@ impl GamePage {
             });
             sections.extend(self.marelle_facts(running));
         }
+        let is_custom = self.route.shop == "custom";
         // ---- PC versions
         if let Some(section) = self.lazy_part("ports", |p| p.render_ports(now, cx)) {
             sections.push(section);
         }
         // ---- ProtonDB (Linux only)
-        if crate::pages::catalogue::show_proton()
+        if !is_custom
+            && crate::pages::catalogue::show_proton()
             && let Some(section) = self.lazy_part("protondb", |p| p.render_protondb(now, cx))
         {
             sections.push(section);
         }
         // ---- achievements (side_achievements.rs)
-        if !self.lazy.near("achievements") {
+        if is_custom {
+            // no shop to earn them in
+        } else if !self.lazy.near("achievements") {
             sections.push(self.lazy.placeholder("achievements"));
         } else if let Some(section) = self.render_achievements(now, cx) {
             sections.push(self.lazy.track("achievements", section));
@@ -492,7 +496,7 @@ impl GamePage {
             sections.push(section);
         }
 
-        // ---- screenshots (not for custom games)
+        // ---- screenshots
         if let Some(section) =
             self.lazy_part("screenshots", |p| p.render_screenshots(sidebar_w, now, cx))
         {
@@ -510,6 +514,7 @@ impl GamePage {
             sections.push(self.lazy.placeholder("hltb"));
         } else {
             match &self.hltb {
+                None if is_custom => {}
                 None => {
                     let content = div()
                         .p(px(16.))
@@ -695,7 +700,7 @@ impl GamePage {
         // ---- requirements
         if !self.lazy.near("requirements") {
             sections.push(self.lazy.placeholder("requirements"));
-        } else if self.details.is_some() && self.route.shop != "launchbox" {
+        } else if self.details.is_some() && self.route.shop != "launchbox" && !is_custom {
             let recommended = self.requirements_recommended;
             let which = if recommended { 1 } else { 0 };
             let lines: Vec<AnyElement> = self.requirements[which]
@@ -957,15 +962,12 @@ impl GamePage {
 
 impl GamePage {
     /// The screenshots box, created (its feeds asked) on first use: None
-    /// while the SCREENSHOTS flag is off, and for custom games.
+    /// while the SCREENSHOTS flag is off.
     pub(super) fn screenshots_entity(
         &mut self,
         cx: &mut Context<Self>,
     ) -> Option<gpui::Entity<crate::screenshot_ui::GameBox>> {
-        if !crate::screenshot_ui::enabled()
-            || self.route.shop == "custom"
-            || self.route.object_id.is_empty()
-        {
+        if !crate::screenshot_ui::enabled() || self.route.object_id.is_empty() {
             return None;
         }
         if let Some(entity) = &self.screenshots_box {

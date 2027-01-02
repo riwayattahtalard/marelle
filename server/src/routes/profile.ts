@@ -101,7 +101,10 @@ const SORTS: Record<string, string> = {
   achievementCount: "(SELECT COUNT(*) FROM unlocks u WHERE u.user_id = library.user_id AND u.shop = library.shop AND u.object_id = library.object_id) DESC",
 };
 const VISIBLE = "user_id = ? AND concealed = 0 AND (hidden = 0 OR user_id = ?)";
-const libraryCount = (userId: string, viewer: string | null) => db.get(`SELECT COUNT(*) AS n FROM library WHERE ${VISIBLE}`, userId, viewer)!.n as number;
+// The games added by hand show in the library alone, when they are asked for
+const SHOPS = "shop <> 'custom'";
+const count = (shops: string, userId: string, viewer: string | null) => db.get(`SELECT COUNT(*) AS n FROM library WHERE ${VISIBLE} AND ${shops}`, userId, viewer)!.n as number;
+const libraryCount = (userId: string, viewer: string | null) => count(SHOPS, userId, viewer);
 
 export function friendCards(ctx: Ctx, viewer: string | null, ids: string[]) {
   return ids.map((id) => {
@@ -116,7 +119,7 @@ route("GET", "/users/:id", async (ctx) => {
   if (ctx.userId === user.id) giveBadges(user.id);
   const relation = ctx.userId && ctx.userId !== user.id ? friendship(ctx.userId, user.id) : undefined;
   const rows = (order: string) =>
-    open ? db.all(`SELECT * FROM library WHERE ${VISIBLE} ORDER BY ${order} LIMIT 24`, user.id, ctx.userId) : [];
+    open ? db.all(`SELECT * FROM library WHERE ${VISIBLE} AND ${SHOPS} ORDER BY ${order} LIMIT 24`, user.id, ctx.userId) : [];
   const games = async (order: string) => userGames(ctx.base, user.id, await resolveRows(rows(order)));
   const friends = open ? friendIds(user.id) : [];
   return {
@@ -144,13 +147,14 @@ route("GET", "/users/:id/library", async (ctx) => {
   const shops = list(ctx, "shop");
   // The catalog's ports are kept with the console games: `ports=only` or `ports=none` tells them apart
   const ports = { only: " AND object_id GLOB 'ext_*'", none: " AND object_id NOT GLOB 'ext_*'" }[ctx.query.get("ports") ?? ""] ?? "";
-  const filter = (shops.length ? " AND shop IN (SELECT value FROM json_each(?))" : "") + ports;
+  const filter = (shops.length ? " AND shop IN (SELECT value FROM json_each(?))" : ` AND ${SHOPS}`) + ports;
   const args = [user.id, ctx.userId, ...(shops.length ? [JSON.stringify(shops)] : [])];
   const order = SORTS[ctx.query.get("sortBy") ?? ""] ?? SORTS.playtime;
   const page = db.all(`SELECT * FROM library WHERE ${VISIBLE}${filter} ORDER BY ${order}, id LIMIT ? OFFSET ?`, ...args, take(ctx, 12, 100), skip(ctx));
   const pinned = db.all(`SELECT * FROM library WHERE ${VISIBLE}${filter} AND pinned_at IS NOT NULL ORDER BY pinned_at DESC`, ...args);
   return {
     totalCount: db.get(`SELECT COUNT(*) AS n FROM library WHERE ${VISIBLE}${filter}`, ...args)!.n,
+    customGamesCount: count("shop = 'custom'", user.id, ctx.userId),
     library: userGames(ctx.base, user.id, await resolveRows(page)),
     pinnedGames: userGames(ctx.base, user.id, await resolveRows(pinned)),
   };

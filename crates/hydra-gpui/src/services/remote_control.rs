@@ -787,7 +787,7 @@ fn follow(order: Order, cx: &mut App) {
             answer(id, End::Done(None));
         }
         Action::Versions(game) => {
-            let means = means(cx);
+            let means = means();
             std::thread::spawn(move || {
                 let found = remote_downloads::versions(&game, &means);
                 answer(
@@ -841,7 +841,7 @@ fn follow(order: Order, cx: &mut App) {
     }
 }
 
-fn means(cx: &App) -> remote_downloads::Means {
+fn means() -> remote_downloads::Means {
     let prefs = app::preferences();
     let token = |key: &str| {
         prefs
@@ -855,7 +855,6 @@ fn means(cx: &App) -> remote_downloads::Means {
             premiumize_token: token("premiumizeApiToken"),
             all_debrid_token: token("allDebridApiToken"),
             torbox_token: token("torBoxApiToken"),
-            subscription: app::session(cx).read(cx).has_subscription,
         },
         enabled: features::enabled_downloaders(),
         multipart: features::enabled("MULTIPART_HOSTER_DOWNLOADS"),
@@ -884,7 +883,7 @@ fn download(id: String, game: Game, version: String, cx: &mut App) {
         state(|s| s.starting.remove(&key));
         answer(id, end);
     };
-    let (title, means) = (there.map(|(_, title)| title), means(cx));
+    let (title, means) = (there.map(|(_, title)| title), means());
     ui_thread::spawn(
         "remote-download",
         move || remote_downloads::prepare(&game, &version, title, &means),

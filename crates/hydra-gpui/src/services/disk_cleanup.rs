@@ -226,7 +226,7 @@ pub(super) fn by_epic(game: &LibraryGame) -> bool {
             .download()
             .and_then(|d| d.get("downloader"))
             .and_then(Value::as_i64)
-            == Some(hydra_core::repacks::Downloader::Epic as i64)
+            == Some(hydra_core::repacks::Downloader::Epic.number())
 }
 
 /// The games left alone for `since` days, the largest first.

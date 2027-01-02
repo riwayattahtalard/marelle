@@ -26,6 +26,7 @@ pub mod collection_modals;
 pub mod collections;
 pub mod common_redist;
 pub mod covered;
+pub mod custom_games;
 pub mod decky;
 pub mod deeplink;
 pub mod deleting;
@@ -66,6 +67,7 @@ pub mod help;
 #[cfg(windows)]
 pub mod home_app; // Dev-OS fork
 pub mod hoster_browser;
+pub mod hosters;
 pub mod installed_version;
 pub mod installer;
 pub mod installer_signal; // Dev-OS fork
@@ -76,6 +78,7 @@ pub mod library_stores; // Dev-OS fork
 pub mod library_sync;
 pub mod main_window;
 pub mod mem_stats;
+pub mod missing_artwork;
 pub mod network_cards; // Dev-OS fork
 pub mod network_watch;
 pub mod news; // Dev-OS fork

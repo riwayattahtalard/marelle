@@ -117,6 +117,12 @@ CREATE TABLE IF NOT EXISTS library (
   created_at TEXT NOT NULL,
   UNIQUE (user_id, shop, object_id)
 );
+CREATE TABLE IF NOT EXISTS custom_removed (
+  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  object_id TEXT NOT NULL,
+  removed_at INTEGER NOT NULL,
+  PRIMARY KEY (user_id, object_id)
+) WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS play_days (
   user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   day TEXT NOT NULL,
@@ -522,6 +528,8 @@ addColumn("unlocks", "origin", "TEXT NOT NULL DEFAULT ''");
 // To play, playing, finished, given up; NULL as long as nobody said, 'none' once taken back
 addColumn("library", "play_status", "TEXT");
 addColumn("library", "play_status_at", "TEXT");
+// The IGDB game of one added by hand; 0: the player found none
+addColumn("library", "igdb_id", "INTEGER");
 // What is installed on a PC and its size, for the account's other PCs; whether
 // its phones may turn it off and on, and the network cards to wake it by
 // When a game that is waited for comes out, and how well Steam knows it; `waited`: it wasn't out at the last look

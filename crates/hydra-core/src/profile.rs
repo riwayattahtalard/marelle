@@ -153,6 +153,10 @@ pub fn library_query(
     if let Some(ports) = platform.ports() {
         query.push(("ports", ports.to_string()));
     }
+    // only this route lists custom games
+    if !matches!(platform, Platform::Classics | Platform::Recomps) {
+        query.push(("shop", crate::custom_games_sync::SHOP.to_string()));
+    }
     if let Some(sort) = sort {
         query.push(("sortBy", sort.as_str().to_string()));
     }
@@ -188,6 +192,21 @@ pub struct LibraryPage {
     pub more: bool,
     /// Every game of the filter, when the server counted them.
     pub total: Option<f64>,
+    /// The custom games in the whole library, which the stats' `libraryCount`
+    /// leaves out.
+    pub custom_games_count: f64,
+}
+
+/// The query a failed library request is retried with. An API older than
+/// custom games answers 400 to their shop, so the retry goes without it.
+fn library_retry_query(
+    mut query: Vec<(&'static str, String)>,
+    error: &ApiError,
+) -> Vec<(&'static str, String)> {
+    if matches!(error, ApiError::Status { status: 400, .. }) {
+        query.retain(|(key, value)| *key != "shop" || value != crate::custom_games_sync::SHOP);
+    }
+    query
 }
 
 /// A library page, the request retried once when it fails.
@@ -203,8 +222,9 @@ pub fn fetch_library_page(
         needs_auth: false,
         timeout: Some(LIBRARY_TIMEOUT),
     };
-    let response = get_user_library(api, user_id, &query, options)
-        .or_else(|_| get_user_library(api, user_id, &query, options))?;
+    let response = get_user_library(api, user_id, &query, options).or_else(|error| {
+        get_user_library(api, user_id, &library_retry_query(query, &error), options)
+    })?;
     let list = |key: &str| {
         response
             .get(key)
@@ -226,6 +246,10 @@ pub fn fetch_library_page(
         library,
         pinned,
         total,
+        custom_games_count: response
+            .get("customGamesCount")
+            .and_then(Value::as_f64)
+            .unwrap_or(0.0),
     })
 }
 
@@ -791,4 +815,33 @@ pub fn merge_user_details(previous: Option<&Value>, response: &Value) -> Value {
         map.insert("allowCloudGifts".into(), gifts);
     }
     user
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn shops(query: &[(&'static str, String)]) -> Vec<String> {
+        query
+            .iter()
+            .filter(|(key, _)| *key == "shop")
+            .map(|(_, value)| value.clone())
+            .collect()
+    }
+
+    #[test]
+    fn a_rejected_library_request_is_retried_without_custom_games() {
+        let query = library_query(48, Platform::All, Some(Sort::Playtime));
+        let custom = crate::custom_games_sync::SHOP.to_string();
+        assert!(shops(&query).contains(&custom));
+
+        let status = |status| ApiError::Status { status, body: None };
+        let retry = library_retry_query(query.clone(), &status(400));
+        assert!(!shops(&retry).contains(&custom));
+        assert_eq!(retry.len(), query.len() - 1);
+
+        for error in [status(500), ApiError::Network("timeout".into())] {
+            assert_eq!(library_retry_query(query.clone(), &error), query);
+        }
+    }
 }

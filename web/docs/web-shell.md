@@ -39,6 +39,12 @@ the header) and the bell. A 64px tab bar holds Home, Catalogue, Library,
 Friends and You (the account menu, which also lists Leaderboards there).
 The friends and chat panels fill the space between the header and the tab bar.
 
+On the new profile layout, the library, screenshots and souvenirs tabs have
+one 44px row: search or chips, then square filter and sort buttons. A set filter
+turns its button white. The menus of the profile tabs (`showcase/tab-menu.tsx`)
+open as a sheet from the bottom edge. It is the same Radix menu, styled with
+`src/scss/bottom-sheet.scss`.
+
 ## Pages
 
 - The document scrolls. There is no inner page scroller; virtualized lists
@@ -65,6 +71,8 @@ The friends and chat panels fill the space between the header and the tab bar.
   `hydralauncher://two-factor` redirect; a browser tab gets no redirect, so
   there is no toast, and the panel shows the change once `/profile/me` is
   read again (the next page load).
+- Settings > Account & privacy: "18+ games" exists only on the web. It shows
+  18+ games in the Hydra mobile app and changes nothing here or on desktop.
 
 ## Analytics (`src/services/analytics`)
 

@@ -1,6 +1,6 @@
 {
   "name": "marelle-server",
-  "version": "0.11.1",
+  "version": "0.12.0",
   "private": true,
   "description": "Marelle's own backend: accounts, library, saves, friends and catalogue on a Raspberry Pi",
   "license": "MIT",

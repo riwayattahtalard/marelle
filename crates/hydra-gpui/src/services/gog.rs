@@ -17,6 +17,7 @@ use gpui::App;
 use hydra_core::api::Options;
 use hydra_core::library::{LibraryGame, search_key};
 use hydra_core::library_actions::{add_to_library, update_game_record};
+use hydra_core::store_games;
 use hydra_db::keys;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
@@ -587,10 +588,10 @@ fn place_all(products: &[Product], played: &HashMap<String, Played>) -> Report {
                 // no page for it: the installed ones can still be played
                 let added = here.and_then(|game| {
                     let exe = game.program.to_string_lossy();
-                    hydra_core::scan::add_custom_game(&db, &product.title, &exe).ok()
+                    store_games::add(&db, &product.title, &exe, (store_games::GOG, &id)).ok()
                 });
                 match added {
-                    Some((object_id, _)) => {
+                    Some(object_id) => {
                         report.added += 1;
                         Some(keys::game("custom", &object_id))
                     }

@@ -11,6 +11,7 @@ import "./routes/bilan.ts";
 import "./routes/profile.ts";
 import "./routes/retro-link.ts";
 import "./routes/library.ts";
+import "./routes/custom-games.ts";
 import "./routes/souvenirs.ts";
 import "./routes/screenshots.ts";
 import "./routes/saves.ts";

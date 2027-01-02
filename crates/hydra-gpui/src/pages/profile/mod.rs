@@ -112,6 +112,8 @@ pub struct ProfilePage {
     requested_sort: Option<Sort>,
     library: Vec<Value>,
     pinned: Vec<Value>,
+    /// Not in the stats' `libraryCount`.
+    custom_games_count: f64,
     library_page: usize,
     has_more: bool,
     /// The games of the platform filter (none: not counted).
@@ -224,6 +226,7 @@ impl ProfilePage {
             requested_sort: None,
             library: Vec::new(),
             pinned: Vec::new(),
+            custom_games_count: 0.0,
             library_page: 0,
             has_more: true,
             library_total: None,
@@ -748,6 +751,7 @@ impl ProfilePage {
                             page.library_total = loaded.total;
                             page.library = loaded.library;
                             page.pinned = loaded.pinned;
+                            page.custom_games_count = loaded.custom_games_count;
                         }
                         Err(error) => {
                             log::error!(target: "renderer", "profile library: {error}");
@@ -1124,7 +1128,7 @@ impl ProfilePage {
                                 let is_active = tab == shown;
                                 let cell = self.tab_bounds[i].clone();
                                 div()
-                                    .id(("profile-tab", i))
+                                    .id(SharedString::from(format!("profile-tab-{}", tab.as_str())))
                                     .map(crate::components::focus::keyboard_button)
                                     .relative()
                                     .h_full()

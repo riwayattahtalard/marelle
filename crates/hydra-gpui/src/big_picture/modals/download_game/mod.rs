@@ -312,7 +312,10 @@ impl DownloadGameModal {
         let search = InputState::new(cx);
         self._search_changed = Some(cx.subscribe(
             &search.text,
-            |_: &mut BigPicture, _, _: &gpui_elements::editable_text::TextChanged, cx| cx.notify(),
+            |_: &mut BigPicture, state, _: &gpui_elements::editable_text::TextChanged, cx| {
+                crate::services::analytics::searched("download_options", state.read(cx).as_str());
+                cx.notify();
+            },
         ));
         self.search = Some(search);
         let (search, changed) = files::new_search(access, cx);
@@ -360,9 +363,8 @@ impl DownloadGameModal {
         let multipart = crate::services::features::enabled("MULTIPART_HOSTER_DOWNLOADS");
         let enabled = crate::services::features::enabled_downloaders();
         let db = crate::app::db();
-        let api = crate::app::api();
         std::thread::spawn(move || {
-            fetch_download_options(&db, &api, &shop, &object_id, multipart, &enabled, |state| {
+            fetch_download_options(&db, &shop, &object_id, multipart, &enabled, |state| {
                 let state = state.clone();
                 crate::ui_thread::invoke(move |cx| {
                     update(access, cx, |m| {

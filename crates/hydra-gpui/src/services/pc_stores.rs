@@ -20,6 +20,7 @@ use hydra_core::library_actions::{add_to_library, update_game_record};
 use hydra_core::library_stores::Store;
 use hydra_core::pc_store_tables as tables;
 use hydra_core::pc_stores::{self as stores, Found};
+use hydra_core::store_games;
 use hydra_db::keys;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
@@ -209,8 +210,8 @@ fn place_all(found: &[Found]) -> (Report, bool) {
             }
             Ok(None) => {
                 let exe = game.programs.first()?.to_string_lossy();
-                let (object_id, _) =
-                    hydra_core::scan::add_custom_game(&db, &game.title, &exe).ok()?;
+                let store = (store_games::PC_STORE, game.store.key());
+                let object_id = store_games::add(&db, &game.title, &exe, store).ok()?;
                 report.bare.push(game.title.clone());
                 Some(keys::game("custom", &object_id))
             }

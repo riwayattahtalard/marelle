@@ -238,6 +238,8 @@ pub struct SyncAnchor {
     pub base_aggregate_hash: String,
     pub entries: Vec<AnchorEntry>,
     pub unresolved_remote_entry_ids: Vec<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub cloud_entries: Vec<AnchorEntry>,
     pub updated_at: String,
 }
 
@@ -412,6 +414,8 @@ pub struct Overview {
     pub discovered_variant_count: u64,
     pub unresolved_remote_variant_count: u64,
     pub unconfigured_custom_path_count: u64,
+    /// The save locations the user picked on this computer.
+    pub custom_path_count: u64,
     pub warnings: Vec<Coverage>,
 }
 

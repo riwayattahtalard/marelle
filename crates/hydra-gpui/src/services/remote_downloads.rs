@@ -48,7 +48,7 @@ fn choices(found: Vec<Value>, means: &Means) -> Vec<Choice> {
                     .filter(|way| way.available && !way.not_configured)
                     .map(|way| way.downloader)
                     .collect();
-            let downloader = repacks::default_downloader(&ready)?;
+            let downloader = repacks::default_downloader(map, &ready)?;
             let uri = repacks::uri_for(map, downloader)?;
             Some(Choice {
                 id: version_id(&option),
@@ -202,7 +202,6 @@ mod tests {
                 premiumize_token: false,
                 all_debrid_token: false,
                 torbox_token: false,
-                subscription: false,
             },
             enabled: Downloader::ALL.to_vec(),
             multipart: true,

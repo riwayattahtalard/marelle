@@ -814,3 +814,31 @@ Il faut le serveur en version 0.11.0.
   - Faire : **Réglages > Intégrations**, la carte des magasins, **Activer** ou **Synchroniser**.
   - Attendu : leurs jeux installés arrivent dans la bibliothèque et se lancent.
   - Note :
+
+## 22. Nouveautés d'Hydra (5.0.28)
+
+- [ ] **22.1 · Jeu ajouté à la main sur deux PC (P1)**
+  - Avant : serveur en 0.12.0, Marelle à jour sur les deux PC.
+  - Faire : **Bibliothèque > +**, ajouter un jeu avec son programme, y jouer quelques minutes. Ouvrir la bibliothèque sur l'autre PC.
+  - Attendu : il y est, avec son titre, ses images et son temps de jeu, mais sans programme.
+  - Note :
+- [ ] **22.2 · Jeux des magasins (P1)**
+  - Faire : sur les deux PC, regarder les jeux Xbox, Ubisoft, GOG, Battle.net, EA, Amazon ou itch.io.
+  - Attendu : chaque PC montre les siens, aucun n'est en double. En retirer un sur un PC ne change rien sur l'autre.
+  - Note :
+- [ ] **22.3 · Retirer un jeu ajouté à la main (P2)**
+  - Faire : ajouter un jeu d'essai, attendre qu'il soit sur l'autre PC, puis le retirer.
+  - Attendu : il disparaît aussi de l'autre PC, et ne revient pas.
+  - Note :
+- [ ] **22.4 · Vérifier les fichiers d'un torrent (P2)**
+  - Faire : **Téléchargements**, menu d'un torrent terminé, **Vérifier les fichiers**.
+  - Attendu : le contrôle avance, puis un message dit que tout est intact, ou propose **Réparer**.
+  - Note :
+- [ ] **22.5 · Temps de jeu avec un lanceur (P2)**
+  - Faire : lancer depuis Marelle un jeu qui ouvre d'abord son propre lanceur, jouer quelques minutes, quitter.
+  - Attendu : tout le temps passé dans le jeu est compté.
+  - Note :
+- [ ] **22.6 · Retour dans le catalogue (P3)**
+  - Faire : descendre loin dans **Jeux PC**, ouvrir un jeu, puis **Retour**.
+  - Attendu : la liste est là où vous l'aviez laissée.
+  - Note :
