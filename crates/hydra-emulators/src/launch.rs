@@ -502,7 +502,8 @@ fn spawn_with_overlay(
 ) -> std::io::Result<Child> {
     let child = spawn_detached(command, cwd, overlay.as_ref())?;
     if let Some(overlay) = overlay {
-        overlay.started(Some(child.id()));
+        // Dev-OS fork: not into what holds a game run as administrator
+        overlay.started(Some(child.id()).filter(|pid| !hydra_launch::elevated::is_holder(*pid)));
     }
     Ok(child)
 }
@@ -539,7 +540,14 @@ pub fn spawn_detached(
         use std::os::unix::process::CommandExt;
         cmd.process_group(0);
     }
-    cmd.spawn()
+    // Dev-OS fork: an emulator that asks for an administrator
+    cmd.spawn().or_else(|error| {
+        if hydra_launch::elevated::required(&error) {
+            hydra_launch::elevated::spawn(Path::new(&command.command), &command.args, cwd)
+        } else {
+            Err(error)
+        }
+    })
 }
 
 fn parent_dir(path: &str) -> PathBuf {

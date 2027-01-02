@@ -111,7 +111,7 @@ const SETTINGS: &[Place] = &[
         path: ["general", "general"],
         icon: "gear",
         name: ("General", "Général"),
-        words: "general langue language demarrage startup serveur server telephone phone iphone sauvegarde backup mise a jour update fps oled pause break diagnostic",
+        words: "general langue language demarrage startup serveur server telephone phone iphone sauvegarde backup mise a jour update fps oled pause break diagnostic administrateur administrator",
     },
     Place {
         path: ["downloads", "downloads"],

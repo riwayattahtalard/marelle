@@ -235,6 +235,10 @@ fn once_running(job: impl FnOnce(&mut gpui::App) + 'static, cx: &mut gpui::App) 
 }
 
 fn main() {
+    // Dev-OS fork: the copy that deletes one folder as administrator
+    if let Some(code) = hydra_launch::elevated::run_if_asked() {
+        std::process::exit(code);
+    }
     // the hidden Steam reads' child process (Linux): it reads one page and
     // exits, before the lock, the logs and the window
     #[cfg(target_os = "linux")]
@@ -265,10 +269,7 @@ fn main() {
     // the single-instance lock: a second launch on this data folder hands
     // its arguments (a link, --hidden) to the running app and exits
     let raw_args: Vec<String> = std::env::args().skip(1).collect();
-    // Dev-OS fork: the "run as administrator" setting relaunches elevated
-    if services::run_as_admin::relaunch_if_needed(&raw_args) {
-        return;
-    }
+    services::run_as_admin::forget_old_setting(&user_data); // Dev-OS fork
     let restarted = hydra_update::apply::restarted(&raw_args);
     // started by the updater: the old build lets go of the lock first
     services::app_update::wait_for_previous(&raw_args);
@@ -677,6 +678,7 @@ fn main() {
                 screenshots::init();
                 game_overlay::start(cx);
                 services::break_reminder::init(cx); // Dev-OS fork
+                services::run_as_admin::init(cx); // Dev-OS fork
                 services::shared_settings::init(); // Dev-OS fork
                 services::captures::init(); // Dev-OS fork
                 pages::find::init(cx); // Dev-OS fork

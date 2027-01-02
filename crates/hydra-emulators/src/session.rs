@@ -565,6 +565,10 @@ pub fn close(key: &str) -> bool {
     } else if system == "ps4" && cfg!(windows) {
         crate::process_tree::kill_windows_process_tree(pid, "shadPS4");
         return true;
+    } else if hydra_launch::elevated::is_holder(pid) {
+        // Dev-OS fork: the emulator runs as administrator, under this one
+        crate::process_tree::kill_windows_process_tree(pid, "emulator");
+        return true;
     }
     let mut child = child.lock().unwrap_or_else(|e| e.into_inner());
     #[cfg(unix)]

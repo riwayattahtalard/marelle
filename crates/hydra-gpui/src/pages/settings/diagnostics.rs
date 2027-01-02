@@ -94,22 +94,20 @@ impl SettingsPage {
                     cx.notify();
                 }))
             })
-            .child({
-                let admin = crate::services::run_as_admin::enabled();
-                super::look::checkbox(
-                    "settings-run-as-admin",
-                    admin,
-                    t(
-                        "Run Marelle as administrator (overlay and FPS counter in games that run as admin; applies after a restart)",
-                        "Lancer Marelle en administrateur (overlay et compteur FPS dans les jeux lancés en admin ; après redémarrage)",
-                    ),
-                    false,
+            .children((!crate::services::run_as_admin::is_elevated()).then(|| {
+                div().flex().child(
+                    super::ally_back_buttons::value_button(
+                        "settings-restart-as-admin".into(),
+                        t(
+                            "Restart as administrator, this time only (overlay and FPS counter in games that run as admin)",
+                            "Relancer en administrateur, cette fois seulement (overlay et compteur FPS dans les jeux lancés en admin)",
+                        ),
+                    )
+                    .on_click(cx.listener(|_, _, _, cx| {
+                        crate::services::run_as_admin::restart(cx);
+                    })),
                 )
-                .on_click(cx.listener(move |_, _, _, cx| {
-                    crate::services::run_as_admin::set(!admin);
-                    cx.notify();
-                }))
-            })
+            }))
             .child({
                 use crate::services::break_reminder as pause;
                 let minutes = pause::minutes();

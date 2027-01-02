@@ -14,6 +14,7 @@ pub mod anticheat;
 pub mod args;
 pub mod batch;
 mod counted_elsewhere; // Dev-OS fork
+pub mod elevated; // Dev-OS fork
 #[cfg(windows)]
 mod galaxy;
 mod game_children; // Dev-OS fork
@@ -264,6 +265,12 @@ pub fn shell_path(path: &str) -> String {
 
 #[cfg(windows)]
 fn shell_open(path: &str) -> bool {
+    shell_open_with(path, "", None)
+}
+
+/// Dev-OS fork: with `parameters`, in `folder` (the file's own without one).
+#[cfg(windows)]
+fn shell_open_with(path: &str, parameters: &str, folder: Option<&Path>) -> bool {
     // ShellExecute "open", like double-clicking the file.
     use std::os::windows::ffi::OsStrExt;
     use windows_sys::Win32::System::Com::{
@@ -278,11 +285,12 @@ fn shell_open(path: &str) -> bool {
     let verb = wide("open".as_ref());
     let target = wide(shell_target.as_ref());
     let directory = wide(
-        Path::new(&shell_target)
-            .parent()
+        folder
+            .or_else(|| Path::new(&shell_target).parent())
             .unwrap_or(Path::new("."))
             .as_os_str(),
     );
+    let parameters = (!parameters.is_empty()).then(|| wide(parameters.as_ref()));
     let worker = std::thread::Builder::new()
         .name("shell-open".into())
         .spawn(move || unsafe {
@@ -296,6 +304,9 @@ fn shell_open(path: &str) -> bool {
             info.lpVerb = verb.as_ptr();
             info.lpFile = target.as_ptr();
             info.lpDirectory = directory.as_ptr();
+            if let Some(parameters) = &parameters {
+                info.lpParameters = parameters.as_ptr();
+            }
             info.nShow = SW_SHOWNORMAL;
             let opened = ShellExecuteExW(&mut info) != 0;
             if com >= 0 {
@@ -370,9 +381,25 @@ fn launch_natively(
             };
         }
     }
-    spawn_detached(build())
-        .map(Some)
-        .map_err(|e| format!("Failed to launch game: {e}"))
+    let command = build();
+    #[cfg(windows)]
+    let folder = command.get_current_dir().map(Path::to_path_buf);
+    match spawn_detached(command) {
+        // Dev-OS fork: the game asks for an administrator, so Windows' shell
+        // opens it behind its prompt
+        #[cfg(windows)]
+        Err(error) if elevated::required(&error) => {
+            let parameters = elevated::command_line(&resolved.args);
+            if shell_open_with(&resolved.command, &parameters, folder.as_deref()) {
+                Ok(None)
+            } else {
+                Err(format!("Failed to launch game: {error}"))
+            }
+        }
+        spawned => spawned
+            .map(Some)
+            .map_err(|e| format!("Failed to launch game: {e}")),
+    }
 }
 
 fn native_command(

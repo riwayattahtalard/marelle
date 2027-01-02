@@ -692,7 +692,7 @@ pub fn try_again(cx: &mut App) {
 
 /// Something to install on the way out: staged by this run, or waiting on
 /// disk from an earlier one.
-fn has_update() -> bool {
+pub(crate) fn has_update() -> bool {
     PENDING.lock().map(|p| p.is_some()).unwrap_or(false)
         || UPDATER_DIR.get().is_some_and(|dir| {
             hydra_update::apply::waiting(dir, hydra_core::config::app_version()).is_some()

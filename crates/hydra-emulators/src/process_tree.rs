@@ -17,6 +17,11 @@ pub fn kill_windows_process_tree(pid: u32, label: &str) {
         let taskkill = system_root.join("System32").join("taskkill.exe");
         let label = label.to_string();
         std::thread::spawn(move || {
+            // Dev-OS fork: a game run as administrator, under this process
+            if hydra_launch::elevated::is_holder(pid) {
+                close_as_admin(pid, &label);
+                return;
+            }
             // a test run refuses every process, but may close the one
             // stand-in it was allowed to start (HYDRA_DEV_STAND_IN_EMULATOR)
             // so a scripted Close ends its session
@@ -46,14 +51,28 @@ pub fn kill_windows_process_tree(pid: u32, label: &str) {
                     "Failed to close {label} process tree: {}",
                     String::from_utf8_lossy(&output.stderr).trim()
                 ),
-                Ok(output) => log::error!(
-                    "Failed to close {label} process tree: {}",
-                    String::from_utf8_lossy(&output.stderr).trim()
-                ),
+                Ok(output) => {
+                    log::error!(
+                        "Failed to close {label} process tree: {}",
+                        String::from_utf8_lossy(&output.stderr).trim()
+                    );
+                    // Dev-OS fork: still there, so it is out of our reach
+                    if hydra_launch::processes::list().iter().any(|p| p.pid == pid) {
+                        close_as_admin(pid, &label);
+                    }
+                }
                 Err(error) => log::error!("Failed to close {label} process tree: {error}"),
             }
         });
     }
     #[cfg(not(windows))]
     let _ = (pid, label);
+}
+
+/// Dev-OS fork: behind Windows' prompt.
+#[cfg(windows)]
+fn close_as_admin(pid: u32, label: &str) {
+    if let Err(error) = hydra_launch::elevated::kill_tree(pid) {
+        log::error!("Failed to close {label} as administrator: {error}");
+    }
 }

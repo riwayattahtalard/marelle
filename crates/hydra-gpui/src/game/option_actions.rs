@@ -1069,7 +1069,9 @@ pub(crate) fn remove_local_game_folder(
         return started.map(|()| Removed::ByItsStore);
     }
     if folder.is_dir() {
-        std::fs::remove_dir_all(folder).map_err(|e| e.to_string())?;
+        std::fs::remove_dir_all(folder)
+            .or_else(|error| hydra_launch::elevated::delete_folder_after(folder, error))
+            .map_err(|e| e.to_string())?;
     }
     let game_key = keys::game(shop, object_id);
     let _ = library_actions::update_game_record(db, &game_key, |game| {

@@ -1,33 +1,30 @@
-//! Dev-OS fork: the "run Hydra as administrator" setting. Games that run
-//! elevated refuse the overlay (and the FPS counter) unless Hydra is
-//! elevated too. The setting is a marker file in the data folder, read at
-//! startup before the database opens.
+//! Dev-OS fork: Marelle runs as the player, and asks for an administrator
+//! only for what needs one (`hydra_launch::elevated`). One thing can't be
+//! asked apart: a game that runs as administrator refuses the overlay, the
+//! FPS counter and the shortcuts of an app that doesn't. The player is told
+//! so, and can start Marelle again as administrator, for that time only.
 
-use std::path::PathBuf;
+use std::cell::RefCell;
+use std::collections::HashSet;
+use std::time::Duration;
 
-const MARKER: &str = "run-as-admin";
+use gpui::App;
+use hydra_launch::overlay::{self, InjectionStatus};
 
-fn marker() -> Option<PathBuf> {
-    hydra_db::paths::native_user_data().map(|dir| dir.join(MARKER))
+use crate::marelle::say;
+
+/// The file of the former setting, which started every run as administrator.
+const OLD_MARKER: &str = "run-as-admin";
+const LOOK: Duration = Duration::from_secs(10);
+
+thread_local! {
+    /// The games already told about in this run.
+    static TOLD: RefCell<HashSet<String>> = RefCell::default();
 }
 
-pub fn enabled() -> bool {
-    marker().is_some_and(|path| path.exists())
-}
-
-pub fn set(on: bool) {
-    let Some(path) = marker() else { return };
-    let result = if on {
-        std::fs::write(&path, b"1")
-    } else {
-        match std::fs::remove_file(&path) {
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
-            other => other,
-        }
-    };
-    if let Err(error) = result {
-        log::warn!("[run-as-admin] could not save the setting: {error}");
-    }
+/// The former setting no longer does anything: its file goes.
+pub fn forget_old_setting(user_data: &std::path::Path) {
+    let _ = std::fs::remove_file(user_data.join(OLD_MARKER));
 }
 
 #[cfg(windows)]
@@ -40,40 +37,69 @@ pub fn is_elevated() -> bool {
     true
 }
 
-/// With the setting on and Hydra not elevated, starts an elevated copy (the
-/// UAC prompt) and returns true: the caller then exits. A refused prompt
-/// returns false and this run goes on unelevated.
-#[cfg(windows)]
-pub fn relaunch_if_needed(args: &[String]) -> bool {
-    use windows_sys::Win32::UI::{Shell::ShellExecuteW, WindowsAndMessaging::SW_SHOWNORMAL};
-    if !enabled() || is_elevated() || args.iter().any(|a| a == "--no-elevate") {
-        return false;
+pub fn init(cx: &mut App) {
+    if is_elevated() {
+        return;
     }
-    let Ok(exe) = std::env::current_exe() else {
-        return false;
-    };
-    let wide = |s: &str| s.encode_utf16().chain(Some(0)).collect::<Vec<u16>>();
-    let params = args
-        .iter()
-        .map(|a| format!("\"{}\"", a.replace('"', "\\\"")))
-        .chain(Some("--no-elevate".to_string()))
-        .collect::<Vec<_>>()
-        .join(" ");
-    let (verb, file, params) = (wide("runas"), wide(&exe.to_string_lossy()), wide(&params));
-    let result = unsafe {
-        ShellExecuteW(
-            std::ptr::null_mut(),
-            verb.as_ptr(),
-            file.as_ptr(),
-            params.as_ptr(),
-            std::ptr::null(),
-            SW_SHOWNORMAL,
-        )
-    };
-    result as isize > 32
+    cx.spawn(async move |cx| {
+        loop {
+            cx.background_executor().timer(LOOK).await;
+            cx.update(look);
+        }
+    })
+    .detach();
 }
 
-#[cfg(not(windows))]
-pub fn relaunch_if_needed(_: &[String]) -> bool {
-    false
+/// A game that refuses the overlay for want of rights: told once a run.
+fn look(cx: &mut App) {
+    let refused = overlay::sessions().into_iter().find(|session| {
+        let denied = session
+            .status()
+            .members
+            .iter()
+            .any(|member| matches!(member.injection, InjectionStatus::Denied));
+        denied && TOLD.with(|told| told.borrow_mut().insert(session.key().to_string()))
+    });
+    if refused.is_some() {
+        crate::screenshots::feedback::show_note(
+            say(
+                "This game runs as administrator",
+                "Ce jeu tourne en administrateur",
+            )
+            .into(),
+            say(
+                "For the overlay and the FPS counter, restart Marelle as administrator: Settings, General.",
+                "Pour l’overlay et le compteur FPS, relancez Marelle en administrateur : Paramètres, Général.",
+            )
+            .into(),
+            cx,
+        );
+    }
+}
+
+/// Starts Marelle again as administrator, this time only: Windows asks, the
+/// new copy waits for this one to close. Refused, nothing changes.
+pub fn restart(cx: &mut App) {
+    // an update waiting is installed on the way out, over the new copy
+    if super::app_update::has_update() {
+        super::app_update::restart(cx);
+        return;
+    }
+    let Ok(app) = std::env::current_exe() else {
+        return;
+    };
+    let args = hydra_launch::elevated::command_line(&[
+        hydra_update::apply::UPDATED_FROM.to_string(),
+        std::process::id().to_string(),
+    ]);
+    crate::ui_thread::spawn(
+        "restart as administrator",
+        move || hydra_launch::elevated::run(&app, &args, true, false),
+        |started, cx| match started {
+            Ok(_) => {
+                super::main_window::quit_or(cx, Box::new(|_| {}));
+            }
+            Err(error) => log::warn!("not restarted as administrator: {error}"),
+        },
+    );
 }

@@ -2364,6 +2364,8 @@ pub fn uninstall(db: &Db, r: &Ref, downloads: &Path) -> ActionResult {
         }
     } else {
         remove_install_folder(&dir, &on_progress)
+            // Dev-OS fork: a folder only an administrator can change
+            .or_else(|error| hydra_launch::elevated::delete_folder_after(&dir, error))
     };
     set_remove(&UNINSTALLING, &r.slug);
     if let Err(e) = result {
@@ -4383,9 +4385,17 @@ fn spawn_port(
         use std::os::unix::process::CommandExt;
         cmd.process_group(0);
     }
-    let child = cmd.spawn()?;
+    // Dev-OS fork: a port that asks for an administrator
+    let child = cmd.spawn().or_else(|error| {
+        if hydra_launch::elevated::required(&error) {
+            let folder = executable.parent().unwrap_or(Path::new("."));
+            hydra_launch::elevated::spawn(executable, &launch.args, folder)
+        } else {
+            Err(error)
+        }
+    })?;
     if let Some(overlay) = overlay {
-        overlay.started(Some(child.id()));
+        overlay.started(Some(child.id()).filter(|pid| !hydra_launch::elevated::is_holder(*pid)));
     }
     Ok(child)
 }
