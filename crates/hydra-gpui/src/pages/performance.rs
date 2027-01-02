@@ -80,6 +80,7 @@ impl PerformancePage {
         self.shop = shop.into();
         self.object_id = object_id.into();
         self.battery = None;
+        crate::services::advice::left();
         self.scroll.reset();
         cx.notify();
     }
@@ -156,6 +157,11 @@ impl Render for PerformancePage {
                     .flex_col()
                     .gap(px(14.))
                     .children(panels)
+                    .children(crate::advice_face::section(
+                        group,
+                        WINDOW,
+                        &mut |_, acts| super::voice::buttons(acts),
+                    ))
                     .into_any_element()
             }
         };

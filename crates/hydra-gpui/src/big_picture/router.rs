@@ -36,6 +36,8 @@ pub enum Route {
     Bilan,
     /// Dev-OS fork: `cleanup`, the disk cleanup.
     Cleanup,
+    /// Dev-OS fork: `organize`, several games changed at once.
+    Organize,
     Captures {
         id: Option<String>,
     },
@@ -59,6 +61,8 @@ pub enum Route {
     Tonight,
     /// Dev-OS fork: `wishlist`, the followed games and the ones given away.
     Wishlist,
+    /// Dev-OS fork: `voice`, talking with friends.
+    Voice,
     /// Dev-OS fork: `find`, the search of everything.
     Find,
     /// Dev-OS fork: `note/:shop/:objectId`, what the player wrote about a game.
@@ -97,6 +101,7 @@ impl Route {
             ["emulators"] => Route::Emulators,
             ["bilan"] => Route::Bilan,
             ["cleanup"] => Route::Cleanup,
+            ["organize"] => Route::Organize,
             ["captures"] => Route::Captures { id: None },
             ["captures", id] => Route::Captures {
                 id: Some(id.to_string()),
@@ -111,6 +116,7 @@ impl Route {
             },
             ["tonight"] => Route::Tonight,
             ["wishlist"] => Route::Wishlist,
+            ["voice"] => Route::Voice,
             ["find"] => Route::Find,
             ["news", shop, object_id] => Route::News {
                 shop: shop.to_string(),

@@ -98,7 +98,7 @@ fn inside<'a>(xml: &'a str, name: &str) -> Option<&'a str> {
 }
 
 /// A name given relative to a folder, never one that leaves it.
-fn within(folder: &Path, name: &str) -> Option<PathBuf> {
+pub(crate) fn within(folder: &Path, name: &str) -> Option<PathBuf> {
     let name = PathBuf::from(name.replace('\\', "/"));
     let stays = name
         .components()
@@ -466,7 +466,7 @@ pub fn from_elsewhere(folder: &Path) -> bool {
 
 /// The programs a game runs as in a folder that doesn't say: the biggest, and
 /// those near its size.
-fn programs_in(folder: &Path) -> Vec<PathBuf> {
+pub(crate) fn programs_in(folder: &Path) -> Vec<PathBuf> {
     const DEEPEST: usize = 4;
     const MOST: usize = 4;
     const ASIDE: [&str; 9] = [

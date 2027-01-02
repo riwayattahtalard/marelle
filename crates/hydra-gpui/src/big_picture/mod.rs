@@ -26,6 +26,7 @@ pub mod nav;
 pub mod pages;
 pub mod prompts;
 pub mod router;
+pub mod screensaver; // Dev-OS fork
 pub mod text_size; // Dev-OS fork
 pub mod theme;
 

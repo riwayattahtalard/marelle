@@ -606,13 +606,18 @@ pub fn session_delta_seconds(before: Option<f64>, after: Option<f64>, wall_secon
 
 impl Session {
     /// The playtime this session adds so far, in milliseconds.
-    fn delta_ms(&self) -> f64 {
+    fn delta_ms(&self, key: &str) -> f64 {
         let after = self
             .sku
             .as_deref()
             .filter(|_| is_emulator_system(&self.system))
             .and_then(|sku| bios::read_playtime_seconds(&self.system, &self.executable_path, sku));
-        session_delta_seconds(self.before, after, self.started.elapsed().as_secs_f64()) * 1000.0
+        // Dev-OS fork: less the time it was on hold
+        let now = Instant::now();
+        let played = now
+            .duration_since(self.started)
+            .saturating_sub(hydra_launch::freeze::during(key, self.started, now));
+        session_delta_seconds(self.before, after, played.as_secs_f64()) * 1000.0
     }
 }
 
@@ -621,7 +626,7 @@ impl Session {
 pub fn save_playtime_on_quit(db: &Db) {
     let sessions = with_sessions(std::mem::take);
     for (key, session) in sessions {
-        let delta_ms = session.delta_ms();
+        let delta_ms = session.delta_ms(&key);
         let last_played = hydra_core::library_actions::now_iso();
         watcher::persist(db, &key, |g| {
             let number =
@@ -675,7 +680,7 @@ fn finalize(
         }
         return;
     };
-    let delta_ms = removed.delta_ms();
+    let delta_ms = removed.delta_ms(key);
     let last_played = hydra_core::library_actions::now_iso();
     let mut updated = game.clone();
     let current = game

@@ -212,6 +212,14 @@ fn here() -> Vec<Local> {
     found
 }
 
+/// The last pictures taken on this PC, for the screensaver.
+pub fn pictures_here(most: usize) -> Vec<Local> {
+    let mut all = screenshots("");
+    all.sort_by_key(|one| std::cmp::Reverse(one.at));
+    all.truncate(most);
+    all
+}
+
 // ── To the server ────────────────────────────────────────────────────────
 
 fn sent(id: &str) -> bool {

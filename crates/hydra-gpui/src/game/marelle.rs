@@ -145,7 +145,7 @@ impl GamePage {
             if running {
                 rows.push((
                     marelle::say("Right now", "En ce moment").into(),
-                    marelle::say("Running", "En cours").into(),
+                    crate::services::game_pause::now_words(&entry.game).into(),
                 ));
             } else if let Some(at) = marelle::last_played_ms(&entry.game) {
                 rows.push((

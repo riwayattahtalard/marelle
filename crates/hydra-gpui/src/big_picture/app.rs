@@ -556,6 +556,8 @@ impl Render for BigPicture {
             .children(keyboard_dock.map(|dock| gpui::deferred(dock).priority(3)))
             .children(cloud_gift_modal(window, cx))
             .children(diagnostics)
+            // Dev-OS fork: over the portals too
+            .children(super::screensaver::layer(window).map(|l| gpui::deferred(l).priority(9)))
             .child(nav::elements::commit_probe(navigation_revision))
     }
 }

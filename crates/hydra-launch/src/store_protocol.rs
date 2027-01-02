@@ -1,7 +1,7 @@
-//! Dev-OS fork: a game the Xbox app, Ubisoft Connect or Battle.net installed
+//! Dev-OS fork: a game the Xbox app, Ubisoft Connect, Battle.net or Amazon Games installed
 //! starts through its store, as Steam's do: its program alone is refused, or
 //! starts signed out. What starts it is on its record, `pcStoreLaunch`,
-//! written by `hydra_core::pc_stores`; only the three forms below are taken.
+//! written by `hydra_core::pc_stores`; only the forms below are taken.
 
 use serde_json::{Map, Value};
 
@@ -30,6 +30,9 @@ fn way(launch: &str) -> Option<Way<'_>> {
         let id = game.strip_suffix("/0")?;
         return (!id.is_empty() && id.bytes().all(|b| b.is_ascii_digit()))
             .then_some(Way::Address(launch));
+    }
+    if let Some(id) = launch.strip_prefix("amazon-games://play/") {
+        return made_of(id, "._-").then_some(Way::Address(launch));
     }
     let code = launch.strip_prefix("battlenet:")?;
     made_of(code, "_").then_some(Way::BattleNet(code))
@@ -112,6 +115,7 @@ mod tests {
         assert_eq!(way(xbox), Some(Way::Package(xbox)));
         assert_eq!(way("battlenet:WTCG"), Some(Way::BattleNet("WTCG")));
         assert!(way("uplay://launch/5595/0").is_some());
+        assert!(way("amazon-games://play/amzn1.adg.product.1-a").is_some());
         for no in [
             "",
             "calc.exe",
@@ -123,6 +127,8 @@ mod tests {
             "uplay://uninstall/5595",
             "battlenet:X\" --other",
             "battlenet:",
+            "amazon-games://play/",
+            "amazon-games://play/../a",
         ] {
             assert_eq!(way(no), None, "{no}");
         }

@@ -50,9 +50,11 @@ mod library;
 mod library_detail;
 mod library_modals;
 // Dev-OS fork
+mod advice_face; // Dev-OS fork
 mod bilan_face; // Dev-OS fork
 mod captures_face; // Dev-OS fork
 mod cleanup_face; // Dev-OS fork
+mod clip_face; // Dev-OS fork
 mod downloads_face;
 mod empty_art;
 mod emulator_face;
@@ -62,6 +64,7 @@ mod marelle;
 mod mods_face; // Dev-OS fork
 mod nav;
 mod news_face; // Dev-OS fork
+mod organize_face; // Dev-OS fork
 /// Dev-OS fork: what Marelle does without Hydra's company
 mod ours;
 mod overlay;
@@ -82,6 +85,7 @@ mod souvenir_sync;
 mod startup;
 mod theme;
 mod tonight_face; // Dev-OS fork
+mod voice_face; // Dev-OS fork
 mod wishes_face; // Dev-OS fork // Dev-OS fork
 // Dev-OS fork
 mod oled_theme;
@@ -443,6 +447,7 @@ fn main() {
             services::games::init(cx);
             // the power-save blocker's 20 s sync; the network and sleep watch
             services::power_save::init(cx);
+            services::game_pause::init(); // Dev-OS fork
             services::network_watch::init();
             services::steam_sessions::init();
             services::achievements::init(cx);
@@ -678,6 +683,10 @@ fn main() {
                 screenshots::init();
                 game_overlay::start(cx);
                 services::break_reminder::init(cx); // Dev-OS fork
+                big_picture::screensaver::init(cx); // Dev-OS fork
+                services::download_hours::init(cx); // Dev-OS fork
+                services::phone_alerts::init(cx); // Dev-OS fork
+                services::pad_battery::init(cx); // Dev-OS fork
                 services::run_as_admin::init(cx); // Dev-OS fork
                 services::shared_settings::init(); // Dev-OS fork
                 services::captures::init(); // Dev-OS fork

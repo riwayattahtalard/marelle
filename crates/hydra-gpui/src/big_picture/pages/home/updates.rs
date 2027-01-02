@@ -19,6 +19,7 @@ use crate::theme::hex;
 pub const REGION_ID: &str = "home-updates";
 pub const FINISH_REGION_ID: &str = "home-finish";
 pub const FREE_REGION_ID: &str = "home-free";
+pub const VOICE_REGION_ID: &str = "home-voice";
 const ALL_ID: &str = "home-updates-all";
 /// The cells of a row, "all" among them.
 const CELLS: usize = 5;
@@ -186,6 +187,75 @@ pub fn to_finish(
             width,
         )
     })
+}
+
+/// The friends who talk now (services/voice.rs), then the page to call some.
+pub fn voices(
+    up: &FocusOverrideTarget,
+    down: Option<FocusOverrideTarget>,
+    width: f32,
+) -> Option<AnyElement> {
+    use crate::services::voice;
+    let mut cells: Vec<Cell> = voice::rooms()
+        .into_iter()
+        .filter(|room| !room.full)
+        .take(CELLS - 1)
+        .map(|room| {
+            let names: Vec<&str> = room
+                .people
+                .iter()
+                .map(|one| one.display_name.as_str())
+                .collect();
+            Cell {
+                id: format!("{VOICE_REGION_ID}-{}", room.id),
+                title: names.join(", "),
+                line: if room.invited {
+                    say("You are called", "On vous appelle")
+                } else {
+                    say("Join them", "Les rejoindre")
+                }
+                .into(),
+                citron: room.invited,
+                failed: false,
+                go: Handler::new(move |_, cx| {
+                    voice::enter(Some(room.id.clone()), cx);
+                    crate::big_picture::navigate("/voice", cx);
+                }),
+            }
+        })
+        .collect();
+    cells.push(Cell {
+        id: format!("{VOICE_REGION_ID}-open"),
+        title: if voice::in_call() {
+            say("Your call", "Votre appel")
+        } else {
+            say("Talk with friends", "Parler avec vos amis")
+        }
+        .into(),
+        line: if voice::in_call() {
+            say(
+                "Microphone, people, hang up",
+                "Micro, personnes, raccrocher",
+            )
+        } else {
+            say("Call them or open a room", "Les appeler ou ouvrir un salon")
+        }
+        .into(),
+        citron: false,
+        failed: false,
+        go: Handler::new(|_, cx| {
+            crate::big_picture::navigate("/voice", cx);
+        }),
+    });
+    row(
+        VOICE_REGION_ID,
+        crate::voice_face::title(),
+        cells,
+        up,
+        down,
+        width,
+    )
+    .into()
 }
 
 /// The games given away (services/wishes.rs), then the wishlist.

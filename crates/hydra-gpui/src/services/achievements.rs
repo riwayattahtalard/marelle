@@ -142,6 +142,15 @@ fn notifications_enabled() -> bool {
 /// The unlock's custom card (achievement_notification: Linux's focused main
 /// window, Windows' own window), else the OS notification.
 fn publish_unlock(notice: UnlockNotice, cx: &mut App) {
+    // Dev-OS fork: a clip of this moment says where it is
+    if !notice.achievements.is_empty() {
+        let titles: Vec<&str> = notice
+            .achievements
+            .iter()
+            .map(|a| a.title.as_str())
+            .collect();
+        crate::screenshots::clips::mark(titles.join(", "));
+    }
     if notice.achievements.is_empty() || !notifications_enabled() {
         return;
     }

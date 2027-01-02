@@ -131,18 +131,27 @@ fn hints(route: &Route) -> Vec<(&'static str, &'static str)> {
         ],
         Route::Captures { id: None } => vec![
             ("A", t("Open", "Ouvrir")),
+            ("X", t("Cut the clip", "Couper l’extrait")),
             ("Y", t("Remove from the server", "Retirer du serveur")),
             back,
         ],
         Route::Wishlist => vec![
             ("A", t("Open", "Ouvrir")),
-            ("X", t("Price to wait for", "Prix à attendre")),
+            (
+                "X",
+                t("Follow, price to wait for", "Suivre, prix à attendre"),
+            ),
             ("Y", t("Stop following", "Ne plus suivre")),
             back,
         ],
         Route::News { .. } => vec![
             ("A", t("Read on", "Lire la suite")),
             ("X", t("Open in the browser", "Ouvrir dans le navigateur")),
+            back,
+        ],
+        Route::Organize => vec![
+            ("A", t("Tick", "Cocher")),
+            ("Y", t("What to change", "Ce qui change")),
             back,
         ],
         Route::Cleanup => vec![

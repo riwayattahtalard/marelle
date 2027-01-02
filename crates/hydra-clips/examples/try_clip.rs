@@ -148,7 +148,7 @@ mod windows_only {
         let writing = Instant::now();
         println!(
             "saved: {:?} in {:?}",
-            recorder.save(&path, "Essai"),
+            recorder.save(&path, "Essai", &[]),
             writing.elapsed()
         );
         drop(recorder);

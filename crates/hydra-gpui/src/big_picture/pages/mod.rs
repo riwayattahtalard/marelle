@@ -24,6 +24,7 @@ pub(in crate::big_picture) mod library;
 mod mods; // Dev-OS fork
 mod news; // Dev-OS fork
 mod note; // Dev-OS fork
+mod organize; // Dev-OS fork
 mod performance; // Dev-OS fork
 mod profile;
 mod recomp_catalog;
@@ -31,6 +32,7 @@ mod recomp_detail;
 pub(in crate::big_picture) mod screenshots;
 pub(in crate::big_picture) mod settings;
 mod tonight; // Dev-OS fork
+mod voice; // Dev-OS fork
 mod wishlist; // Dev-OS fork
 pub(in crate::big_picture) use game::assets_record as game_assets_record;
 pub(crate) use game::dev_open as game_dev_open;
@@ -60,12 +62,14 @@ pub struct Pages {
     emulators: emulators::EmulatorsPage,
     bilan: bilan::BilanPage,
     cleanup: cleanup::CleanupPage,
+    organize: organize::OrganizePage,
     captures: captures::CapturesPage,
     health: health::HealthPage,
     news: news::NewsPage,
     note: note::NotePage,
     tonight: tonight::TonightPage,
     wishlist: wishlist::WishlistPage,
+    voice: voice::VoicePage,
     find: find::FindPage,
     performance: performance::PerformancePage,
     mods: mods::ModsPage,
@@ -116,12 +120,14 @@ impl Pages {
             emulators: emulators::EmulatorsPage::new(),
             bilan: bilan::BilanPage::new(),
             cleanup: cleanup::CleanupPage::new(),
+            organize: organize::OrganizePage::new(),
             captures: captures::CapturesPage::new(),
             health: health::HealthPage::new(),
             news: news::NewsPage::new(),
             note: note::NotePage::new(cx),
             tonight: tonight::TonightPage::new(),
             wishlist: wishlist::WishlistPage::new(),
+            voice: voice::VoicePage::new(),
             find: find::FindPage::new(cx),
             performance: performance::PerformancePage::new(),
             mods: mods::ModsPage::default(),
@@ -250,6 +256,11 @@ impl Pages {
         }
         self.news.left();
         self.cleanup.left();
+        self.organize.left();
+        self.voice.left();
+        if !matches!(location.route(), Route::Performance { .. }) {
+            crate::services::advice::left();
+        }
         if !matches!(location.route(), Route::Captures { .. }) {
             self.captures.left();
         }
@@ -313,11 +324,13 @@ impl Pages {
             Route::News { shop, object_id } => return Some(self.news.render(shop, object_id)),
             Route::Tonight => return Some(self.tonight.render(window)),
             Route::Wishlist => return Some(self.wishlist.render(window)),
+            Route::Voice => return Some(self.voice.render(window, cx)),
             Route::Find => return Some(self.find.render(window, cx)),
             Route::Note { shop, object_id } => {
                 return Some(self.note.render(shop, object_id, window, cx));
             }
             Route::Mods { slug } => return Some(self.mods.render(slug, window, cx)),
+            Route::Organize => return Some(self.organize.render(window, cx)),
             Route::Cleanup => return Some(self.cleanup.render(window, cx)),
             Route::Captures { id } => {
                 return Some(self.captures.render(id.as_deref(), window, cx));

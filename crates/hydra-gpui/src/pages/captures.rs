@@ -12,10 +12,12 @@ use super::home::marelle_view::{chip, tile_width};
 use super::wishlist::Pictures;
 use crate::bilan_face::{self, WINDOW};
 use crate::captures_face as face;
+use crate::clip_face;
 use crate::components::scroll_area::ScrollArea;
 use crate::components::{ButtonTheme, button};
 use crate::marelle::{self, say};
 use crate::services::captures::{self, Capture, Kind};
+use crate::services::clip_cut;
 use crate::theme::hex;
 
 const GAP: f32 = 16.;
@@ -47,6 +49,9 @@ impl CapturesPage {
             self.scroll.reset();
         }
         self.open = id.map(str::to_string);
+        if id.is_none() {
+            clip_cut::close();
+        }
         captures::look(cx);
         cx.notify();
     }
@@ -54,6 +59,7 @@ impl CapturesPage {
     /// Another page is shown: hundreds of pictures would stay in memory.
     pub fn left(&mut self, cx: &mut Context<Self>) {
         self.images.let_go(cx);
+        clip_cut::close();
         self.shown = PAGE;
     }
 
@@ -80,6 +86,7 @@ impl CapturesPage {
                             crate::shell::navigate(format!("/captures/{}", capture.id), cx)
                         }
                     })
+                    .when(face::can_cut(one), |d| d.child(cut_button(one)))
                     .into_any_element()
             })
             .collect();
@@ -91,6 +98,28 @@ impl CapturesPage {
             .into_any_element()
     }
 
+    /// The part of a clip to keep.
+    fn clip(capture: &Capture, room: f32, tall: f32) -> AnyElement {
+        div()
+            .flex()
+            .flex_col()
+            .gap(px(14.))
+            .child(marelle::title(capture.title.clone(), 30.))
+            .child(
+                div()
+                    .text_size(px(15.))
+                    .text_color(hex(marelle::MUTE))
+                    .child(face::line(capture)),
+            )
+            .child(clip_face::page(
+                capture,
+                (room, tall - 560.),
+                WINDOW,
+                &mut |_, acts| super::voice::buttons(acts),
+            ))
+            .into_any_element()
+    }
+
     fn one(
         &self,
         capture: &Capture,
@@ -99,6 +128,9 @@ impl CapturesPage {
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let room = crate::shell::container_width() - 9. - 56.;
+        if capture.kind == Kind::Video {
+            return Self::clip(capture, room, tall);
+        }
         // the buttons under it stay in sight
         let width = room.min((tall - 270.).max(240.) / face::WIDE);
         let mut buttons = Vec::new();
@@ -143,6 +175,27 @@ impl CapturesPage {
             .child(div().flex().flex_wrap().gap(px(8.)).children(buttons))
             .into_any_element()
     }
+}
+
+/// On a clip's tile: the tile itself plays it.
+fn cut_button(capture: &Capture) -> AnyElement {
+    let to = format!("/captures/{}", capture.id);
+    div()
+        .absolute()
+        .top(px(8.))
+        .right(px(8.))
+        .child(
+            button(
+                SharedString::from(format!("cut-{}", capture.id)),
+                ButtonTheme::Dark,
+            )
+            .label(face::cut_word())
+            .on_click(move |_, _, cx| {
+                cx.stop_propagation();
+                crate::shell::navigate(to.clone(), cx)
+            }),
+        )
+        .into_any_element()
 }
 
 impl Render for CapturesPage {

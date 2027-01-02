@@ -1,6 +1,7 @@
 //! Dev-OS fork: the captures and clips of all the PCs in Big Picture
 //! (`/captures`), and one of them (`/captures/<id>`): A opens a capture or
-//! plays a clip, Y twice takes it off the server.
+//! plays a clip, X chooses the part of it to keep, Y twice takes it off the
+//! server.
 
 use gpui::{
     AnyElement, App, ImageSource, InteractiveElement, IntoElement, ObjectFit, ParentElement,
@@ -21,11 +22,14 @@ use crate::big_picture::nav::{
 use crate::big_picture::theme;
 use crate::bilan_face::{self, BIG_PICTURE};
 use crate::captures_face as face;
+use crate::clip_face;
 use crate::marelle::{self, say};
 use crate::services::captures::{self, Capture, Kind};
+use crate::services::clip_cut;
 use crate::theme::hex;
 
 const SCROLL_ID: &str = "captures-page-scroll";
+const CLIP_SCROLL_ID: &str = "clip-page-scroll";
 const GAP: f32 = 18.;
 const TILE: f32 = 330.;
 /// The newest; the window mode shows them all.
@@ -33,6 +37,7 @@ const MOST: usize = 120;
 
 pub struct CapturesPage {
     scroll: ScrollHandle,
+    clip_scroll: ScrollHandle,
     looked: bool,
     /// The one last seen whole: going back lands on it.
     last: Option<String>,
@@ -46,6 +51,7 @@ impl CapturesPage {
     pub fn new() -> Self {
         Self {
             scroll: ScrollHandle::new(),
+            clip_scroll: ScrollHandle::new(),
             looked: false,
             last: None,
         }
@@ -55,6 +61,7 @@ impl CapturesPage {
     pub fn left(&mut self) {
         self.looked = false;
         self.last = None;
+        clip_cut::close();
     }
 
     pub fn restored_focus(&self) -> Option<&str> {
@@ -69,8 +76,12 @@ impl CapturesPage {
         let all = captures::shown();
         if let Some(id) = open {
             self.last = Some(format!("capture-{id}"));
-            return one(id, &all, window);
+            return match all.iter().find(|one| one.id == id) {
+                Some(one) if one.kind == Kind::Video => clip(one, &self.clip_scroll, window),
+                _ => one(id, &all, window),
+            };
         }
+        clip_cut::close();
         let scale = window.scale_factor();
         let room = f32::from(window.viewport_size().width) - 2. * theme::spacing(16.);
         let (columns, width) = marelle::tiles(room, TILE, GAP);
@@ -189,6 +200,12 @@ fn draw(capture: &Capture, last: bool, width: f32, scale: f32) -> AnyElement {
     });
     let mut actions = ItemActions::default();
     actions.press.y = Some(Handler::new(move |_, cx| captures::ask_remove(&gone, cx)));
+    if face::can_cut(capture) {
+        let to = format!("/captures/{}", capture.id);
+        actions.press.x = Some(Handler::new(move |_, cx| {
+            crate::big_picture::navigate(&to, cx);
+        }));
+    }
     let mut overrides = FocusOverrides::new();
     if last {
         overrides.set(FocusDirection::Right, Some(FocusOverrideTarget::Block));
@@ -205,6 +222,87 @@ fn draw(capture: &Capture, last: bool, width: f32, scale: f32) -> AnyElement {
                 .id(SharedString::from(id))
                 .children(focused.then(|| ring(12.))),
         )
+        .into_any_element()
+}
+
+/// The start, the end and what is done with the clip stand side by side,
+/// though they are lines of their own.
+fn beside(id: &str) -> FocusOverrides {
+    let now = clip_cut::open_now();
+    let marks = now.as_ref().is_some_and(|now| !now.marks().is_empty());
+    let last = if now.is_some_and(|now| now.can_save() || now.saving) {
+        "clip-save"
+    } else {
+        "clip-play"
+    };
+    let mut to = FocusOverrides::new();
+    let mut go = |direction, item: &str| {
+        to.set(direction, Some(FocusOverrideTarget::item(item)));
+    };
+    match id {
+        "clip-start-5" => go(FocusDirection::Right, "clip-end--5"),
+        "clip-end--5" => go(FocusDirection::Left, "clip-start-5"),
+        "clip-end-5" => go(FocusDirection::Right, last),
+        _ if id == last => go(FocusDirection::Left, "clip-end-5"),
+        _ => {}
+    }
+    if id.starts_with("clip-start-") {
+        to.set(FocusDirection::Down, Some(FocusOverrideTarget::Block));
+    } else if !id.starts_with("clip-mark-") && marks {
+        to.set(
+            FocusDirection::Up,
+            Some(FocusOverrideTarget::item("clip-mark-0")),
+        );
+    }
+    to
+}
+
+/// The part of a clip to keep; B goes back to the others.
+fn clip(capture: &Capture, scroll: &ScrollHandle, window: &mut Window) -> AnyElement {
+    let size = window.viewport_size();
+    let width = f32::from(size.width) - 2. * theme::spacing(16.);
+    let tall = f32::from(size.height) - theme::BOTTOM_BAR_HEIGHT - 510.;
+    Group::vertical(CAPTURE_PAGE_REGION_ID)
+        .scope(|| {
+            let content = nav::elements::in_scroll(CLIP_SCROLL_ID, || {
+                div()
+                    .w_full()
+                    .flex()
+                    .flex_col()
+                    .gap(px(16.))
+                    .child(catalogue_tile::heading(capture.title.clone(), Vec::new()))
+                    .child(
+                        div()
+                            .text_size(px(BIG_PICTURE.small + 1.))
+                            .text_color(hex(marelle::MUTE))
+                            .child(face::line(capture)),
+                    )
+                    .child(clip_face::page(
+                        capture,
+                        (width, tall),
+                        BIG_PICTURE,
+                        &mut |name, acts| {
+                            super::voice::buttons_to(&format!("clip-{name}"), acts, beside)
+                        },
+                    ))
+            });
+            div()
+                .relative()
+                .size_full()
+                .child(nav::elements::scroll_probe(CLIP_SCROLL_ID, scroll))
+                .child(
+                    div()
+                        .id("clip-page")
+                        .size_full()
+                        .overflow_y_scroll()
+                        .track_scroll(scroll)
+                        .px(px(theme::spacing(16.)))
+                        .pt(px(16.))
+                        .pb(px(44.))
+                        .child(content),
+                )
+                .into_any_element()
+        })
         .into_any_element()
 }
 

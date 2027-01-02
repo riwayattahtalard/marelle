@@ -985,7 +985,10 @@ impl CloudState {
                         .into_any_element(),
                 },
             };
-            let snapshot = card().child(copy).when(!no_action, |c| c.child(action_el));
+            let snapshot = card()
+                .child(copy)
+                .when(!no_action, |c| c.child(action_el))
+                .children(crate::cloud_save::older::bp_rows(window)); // Dev-OS fork
             // the emulator destinations (the file details'
             // `emulatorDestinations`): "Saves: <hint>", unavailable, Select
             // (the folder picker, then a sync) or Remove

@@ -940,6 +940,23 @@ impl GamePage {
                     .when(!downloading, |b| b.on_click(open_modal))
                     .into_any_element()
                 })
+                // Dev-OS fork: the game put on hold, or resumed
+                .children(
+                    (running && crate::services::game_pause::possible()).then(|| {
+                        use crate::services::game_pause;
+                        let key = format!("{op_shop}:{op_id}");
+                        let held = game_pause::is_held(&key);
+                        outline_button_in(
+                            crate::custom_theme::slot::HERO_PANEL_ACTION,
+                            "hero-hold",
+                            Some(game_pause::icon(held)),
+                            Some(game_pause::label(held).into()),
+                            border,
+                            true,
+                        )
+                        .on_click(move |_, _, _| game_pause::toggle(&key))
+                    }),
+                )
                 // Dev-OS fork: a game that isn't here, from a PC that has it or GOG
                 .children(
                     (!playable && !running)

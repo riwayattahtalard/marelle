@@ -1,5 +1,6 @@
 //! Dev-OS fork: the card of the stores without an account to link: Xbox,
-//! Ubisoft Connect, the EA app, Battle.net (services/pc_stores.rs).
+//! Ubisoft Connect, the EA app, Battle.net, Amazon Games and itch.io
+//! (services/pc_stores.rs).
 
 use gpui::{App, SharedString};
 use hydra_core::library_stores::Store;
@@ -111,7 +112,7 @@ pub(super) fn card() -> Card {
     }
     Card {
         id: "pc-stores",
-        title: "Xbox, Ubisoft, EA, Battle.net".into(),
+        title: "Xbox, Ubisoft, EA, Battle.net, Amazon, itch.io".into(),
         status: if stores.on {
             say("On", "Activé").into()
         } else {

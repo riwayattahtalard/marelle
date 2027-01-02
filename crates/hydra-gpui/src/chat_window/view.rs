@@ -2274,6 +2274,7 @@ impl Render for ChatWindow {
         let header = self.render_header(now, window, cx);
         let messages = self.render_messages(now, window, cx);
         let composer = self.render_composer(now, window, cx);
+        let quick = self.quick_replies(cx); // Dev-OS fork
         let picker = self.render_picker(window, cx);
         let handle = self
             .friend_picker
@@ -2356,6 +2357,7 @@ impl Render for ChatWindow {
                             .flex()
                             .flex_col()
                             .child(messages)
+                            .children(quick)
                             .child(composer)
                             .children(drop_target),
                     )

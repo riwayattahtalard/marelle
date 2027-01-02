@@ -76,12 +76,12 @@ pub(super) fn error_text(error: &ApiError) -> String {
 }
 
 impl ChatWindow {
-    fn is_cooling_down(&self) -> bool {
+    pub(super) fn is_cooling_down(&self) -> bool {
         self.cooldown.is_some_and(|c| c.until > now_ms())
     }
 
     /// A refused send: the box shakes (400ms).
-    fn reject_send(&mut self, cx: &mut Context<Self>) {
+    pub(super) fn reject_send(&mut self, cx: &mut Context<Self>) {
         self.shake = Some(Instant::now());
         cx.notify();
     }
@@ -280,7 +280,7 @@ impl ChatWindow {
     }
 
     /// POSTs the text message.
-    fn deliver(
+    pub(super) fn deliver(
         &mut self,
         friend_id: &str,
         text: &str,

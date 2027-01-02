@@ -35,6 +35,7 @@ use windows::Win32::System::WinRT::{RO_INIT_MULTITHREADED, RoInitialize};
 use windows::Win32::UI::WindowsAndMessaging::IsWindow;
 use windows::core::{Interface, factory};
 
+use crate::cut::Mark;
 use crate::loopback::Listener;
 use crate::ring::{Packet, Ring};
 use crate::save::{self, Format, Track};
@@ -139,8 +140,13 @@ impl Recorder {
     }
 
     /// Writes the last seconds; the recording goes on meanwhile. The clip's
-    /// length.
-    pub fn save(&self, path: &Path, title: &str) -> Result<Duration, Error> {
+    /// length. `marks`: how long ago each thing happened, and its words.
+    pub fn save(
+        &self,
+        path: &Path,
+        title: &str,
+        marks: &[(Duration, String)],
+    ) -> Result<Duration, Error> {
         let (packets, format) = {
             let state = self.shared.state();
             let clip = state.ring.as_ref().map(Ring::clip).unwrap_or_default();
@@ -160,8 +166,18 @@ impl Recorder {
                 rate: sound.rate(),
                 samples: sound.read(first.at, end),
             });
-        save::write(path, &format, &packets, track.as_ref(), title)?;
-        Ok(Duration::from_micros((end - first.at).max(0) as u64))
+        let length = Duration::from_micros((end - first.at).max(0) as u64);
+        let marks: Vec<Mark> = marks
+            .iter()
+            .filter_map(|(ago, words)| {
+                Some(Mark {
+                    at: length.checked_sub(*ago)?.as_secs_f64(),
+                    words: words.clone(),
+                })
+            })
+            .collect();
+        save::write(path, &format, &packets, track.as_ref(), title, &marks)?;
+        Ok(length)
     }
 }
 

@@ -17,6 +17,7 @@ pub(crate) mod compat;
 mod debrid;
 mod developer;
 mod diagnostics;
+mod download_hours; // Dev-OS fork
 pub(crate) mod emulation;
 // Dev-OS fork: Marelle's look
 pub(crate) mod emulator_detail;
@@ -1785,6 +1786,7 @@ impl SettingsPage {
                             .child(tr("settings.network_interface_hint")),
                         Some((longest as f32 * 7.6 + 54.0).max(180.0)),
                     ))
+                    .child(self.download_hours(cx)) // Dev-OS fork
                     .child(self.check(
                         "seedAfterDownloadComplete",
                         tr("settings.seed_after_download_complete"),

@@ -71,8 +71,13 @@ pub fn open_folder() {
     }
 }
 
+/// Clips are on here, and can be asked for.
+pub fn ready() -> bool {
+    super::service().is_some_and(|s| Config::from_prefs(&s.preferences()).enabled)
+}
+
 #[cfg(windows)]
-pub use live::{follow, save};
+pub use live::{follow, mark, save};
 
 /// The games running or the settings changed.
 #[cfg(not(windows))]
@@ -80,6 +85,10 @@ pub fn follow() {}
 
 #[cfg(not(windows))]
 pub fn save() {}
+
+/// Something happened in the game: the clip that has this moment says where.
+#[cfg(not(windows))]
+pub fn mark(_: String) {}
 
 #[cfg(windows)]
 mod live {
@@ -102,6 +111,8 @@ mod live {
     /// A window that isn't a game's is asked about again after this long: a
     /// game that starts isn't known at once.
     const AGAIN_AFTER: Duration = Duration::from_secs(15);
+    /// Longer than the longest clip.
+    const MARKS_KEPT: Duration = Duration::from_secs(120);
     /// Smaller is a launcher's box or a message, not the game.
     const SMALLEST: (i32, i32) = (480, 270);
 
@@ -114,11 +125,25 @@ mod live {
     }
 
     static LIVE: Mutex<Option<Live>> = Mutex::new(None);
+    /// What happened lately, for the clips that will have it.
+    static MARKS: Mutex<Vec<(Instant, String)>> = Mutex::new(Vec::new());
     static FOLLOWING: AtomicBool = AtomicBool::new(false);
     static CHANGED: (Mutex<bool>, Condvar) = (Mutex::new(false), Condvar::new());
 
     fn live() -> MutexGuard<'static, Option<Live>> {
         LIVE.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    fn marks() -> MutexGuard<'static, Vec<(Instant, String)>> {
+        MARKS.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    /// Something happened in the game: the clip that has this moment says
+    /// where.
+    pub fn mark(words: String) {
+        let mut marks = marks();
+        marks.retain(|(at, _)| at.elapsed() < MARKS_KEPT);
+        marks.push((Instant::now(), words));
     }
 
     fn wanted(service: &Service) -> Option<Config> {
@@ -220,6 +245,7 @@ mod live {
         drop(live.take());
         match Recorder::start(handle, settings) {
             Ok(recorder) => {
+                marks().clear();
                 log::info!("[clips] recording {}", target.game_key);
                 *live = Some(Live {
                     recorder,
@@ -268,8 +294,12 @@ mod live {
                     let game = screenshot_folder_name(&live.title);
                     let name = format!("{game} {}.mp4", format_timestamp(now_ms()));
                     let path = super::folder().join(&game).join(name);
+                    let marks: Vec<(Duration, String)> = marks()
+                        .iter()
+                        .map(|(at, words)| (at.elapsed(), words.clone()))
+                        .collect();
                     live.recorder
-                        .save(&path, &live.title)
+                        .save(&path, &live.title, &marks)
                         .map(|length| (path, live.title.clone(), length))
                 }
                 None => Err(Error::Empty),

@@ -425,6 +425,29 @@ fn behavior_section() -> AnyElement {
             true,
         ));
     }
+    // Dev-OS fork: before the last one, which the rest of the page knows
+    {
+        use crate::services::download_hours as when;
+        let last = items.len() - 1;
+        items.insert(
+            last,
+            check(
+                "settings-downloads-hours",
+                &when::hours_title(&when::Choice::get()),
+                when::HOURS,
+                false,
+            ),
+        );
+        items.insert(
+            last,
+            check(
+                "settings-downloads-wait",
+                when::wait_title(),
+                when::WAIT,
+                false,
+            ),
+        );
+    }
     let down = FocusOverrideTarget::Region {
         region_id: ACTIONS_REGION_ID.into(),
         entry_direction: Some(FocusDirection::Down),

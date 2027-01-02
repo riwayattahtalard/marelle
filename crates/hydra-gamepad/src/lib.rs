@@ -21,6 +21,7 @@
 //!   [`NavAction`]s answered by a callback.
 
 pub mod backend;
+pub mod battery; // Dev-OS fork
 pub mod hub;
 pub mod input;
 pub mod input_mode;

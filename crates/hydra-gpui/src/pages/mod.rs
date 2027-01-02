@@ -4,7 +4,7 @@ pub mod achievements;
 pub mod bilan; // Dev-OS fork
 pub mod captures; // Dev-OS fork
 pub mod catalogue;
-pub mod cleanup; // Dev-OS fork
+pub mod cleanup;
 pub mod downloads;
 pub mod health; // Dev-OS fork
 pub mod home;
@@ -13,6 +13,7 @@ pub mod leaderboards;
 pub mod mods; // Dev-OS fork
 pub mod notifications;
 pub(crate) mod notifications_data;
+pub mod organize; // Dev-OS fork
 pub mod performance; // Dev-OS fork
 pub mod profile;
 pub mod recompilation;
@@ -34,4 +35,5 @@ pub mod recomp_words;
 pub mod settings;
 pub mod shop;
 pub mod tonight; // Dev-OS fork
+pub mod voice; // Dev-OS fork
 pub mod wishlist; // Dev-OS fork

@@ -58,29 +58,15 @@ debug = 0
 opt-level = 3
 [profile.dev.package.libwebp-sys]
 opt-level = 3
-[profile.dev.package.zune-jpeg]
-opt-level = 3
-[profile.dev.package.png]
-opt-level = 3
-[profile.dev.package.fdeflate]
-opt-level = 3
 [profile.dev.package.flate2]
-opt-level = 3
-[profile.dev.package.miniz_oxide]
 opt-level = 3
 [profile.dev.package.moxcms]
 opt-level = 3
 [profile.dev.package.resvg]
 opt-level = 3
-[profile.dev.package.tiny-skia]
-opt-level = 3
 [profile.dev.package.dav1d]
 opt-level = 3
 [profile.dev.package.gpui-ce]
-opt-level = 3
-[profile.dev.package.gpui_ce_parley]
-opt-level = 3
-[profile.dev.package.gpui_ce_render]
 opt-level = 3
 [profile.dev.package.gpui_ce_wgpu]
 opt-level = 3
@@ -91,18 +77,9 @@ opt-level = 3
 # over the reader): their crate is optimized in dev builds too.
 [profile.dev.package.hydra-anim]
 opt-level = 3
-
-[profile.dev.package.hydra-achievement-hook]
-opt-level = 3
 [profile.dev.package.hydra-overlay-protocol]
 opt-level = 3
 [profile.dev.package.hydra-overlay-client]
-opt-level = 3
-[profile.dev.package.hydra-overlay-hook]
-opt-level = 3
-[profile.dev.package.hydra-overlay-vulkan]
-opt-level = 3
-[profile.dev.package.hydra-overlay-gl]
 opt-level = 3
 
 # ffmpeg-sys-next's bindgen overflows the 1 MB main-thread stack of an

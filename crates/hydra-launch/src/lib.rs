@@ -15,6 +15,7 @@ pub mod args;
 pub mod batch;
 mod counted_elsewhere; // Dev-OS fork
 pub mod elevated; // Dev-OS fork
+pub mod freeze; // Dev-OS fork
 #[cfg(windows)]
 mod galaxy;
 mod game_children; // Dev-OS fork

@@ -14,6 +14,8 @@ mod images;
 mod jump;
 mod keyframes;
 mod list_extras;
+mod quick; // Dev-OS fork
+pub use quick::answers as quick_answers;
 mod support;
 pub use composer::key_bindings as composer_key_bindings;
 pub use friend_picker::key_bindings as window_key_bindings;

@@ -246,6 +246,11 @@ fn first_url(game: &LibraryGame, keys: &[&str]) -> Option<String> {
         .map(crate::data::resolve_source)
 }
 
+/// A game's large picture, to fill a screen.
+pub fn hero_url(game: &LibraryGame) -> Option<String> {
+    first_url(game, &["customHeroImageUrl", "libraryHeroImageUrl"])
+}
+
 /// A game's 3:4 art: the user's, the catalogue's, then what is left.
 pub fn portrait_url(game: &LibraryGame) -> Option<String> {
     first_url(game, &["customCoverImageUrl", "coverImageUrl"]).or_else(|| {

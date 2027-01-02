@@ -65,6 +65,7 @@ pub mod logger;
 pub mod local_server;
 pub mod name_list;
 pub mod own_server;
+pub mod pc_store_tables; // Dev-OS fork
 pub mod pc_stores; // Dev-OS fork
 pub mod play_status;
 pub mod port_looks;
@@ -100,5 +101,8 @@ pub mod system_power;
 pub mod test_mode;
 pub mod tonight; // Dev-OS fork
 pub mod uplay_setup;
+pub mod voice; // Dev-OS fork
+#[cfg(windows)]
+mod windows_sqlite; // Dev-OS fork
 pub mod wine;
 mod work_pace;

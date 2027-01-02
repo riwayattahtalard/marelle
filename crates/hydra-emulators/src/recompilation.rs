@@ -4967,9 +4967,14 @@ fn end_session(id: u64) -> Option<EndedSession> {
     let index = sessions.iter().position(|s| s.id == id)?;
     let session = sessions.remove(index);
     watcher::clear_external_running(&session.r.port_key());
+    // Dev-OS fork: less the time it was on hold
+    let now = std::time::Instant::now();
+    let asleep = hydra_launch::freeze::during(&session.r.base_key(), session.started, now);
     Some((
         session.r,
-        session.started.elapsed().as_millis() as f64,
+        now.duration_since(session.started)
+            .saturating_sub(asleep)
+            .as_millis() as f64,
         session.trophy_watcher,
     ))
 }

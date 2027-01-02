@@ -494,6 +494,10 @@ fn actions(props: &HeroProps, dominant: Option<Rgba>, window: &mut Window) -> An
     // Dev-OS fork: a Steam game that isn't here can be waited for; the button
     // stands after the others, before the options
     let (shop, object_id) = props.identity;
+    let hold = game
+        .filter(|_| props.is_game_running && crate::services::game_pause::possible())
+        .map(|g| format!("{}:{}", g.shop(), g.object_id()));
+    let has_stream = offer.is_some() || hold.is_some();
     let wishable = !props.is_game_running
         && !game.is_some_and(|g| g.is_playable())
         && crate::services::wishes::offered(shop, object_id);
@@ -509,7 +513,7 @@ fn actions(props: &HeroProps, dominant: Option<Rgba>, window: &mut Window) -> An
     };
     let primary_right = if has_second {
         item(ids::HERO_DOWNLOAD_OPTIONS_ID)
-    } else if offer.is_some() {
+    } else if has_stream {
         item(ids::HERO_STREAM_ID)
     } else {
         before_settings.clone()
@@ -517,7 +521,7 @@ fn actions(props: &HeroProps, dominant: Option<Rgba>, window: &mut Window) -> An
     let primary_overrides = overrides(home.clone(), primary_right);
     let wish_left = if has_second && !primary_disabled {
         item(ids::HERO_DOWNLOAD_OPTIONS_ID)
-    } else if offer.is_some() {
+    } else if has_stream {
         item(ids::HERO_STREAM_ID)
     } else if has_primary && !primary_disabled {
         item(ids::HERO_PRIMARY_ACTION_ID)
@@ -643,11 +647,29 @@ fn actions(props: &HeroProps, dominant: Option<Rgba>, window: &mut Window) -> An
     };
 
     // Dev-OS fork
-    let stream = offer.map(|offer| {
-        let mut b = Button::new(ids::HERO_STREAM_ID, offer.label())
+    let second: Option<(String, &'static str, Handler)> = if let Some(key) = hold {
+        use crate::services::game_pause;
+        let held = game_pause::is_held(&key);
+        Some((
+            game_pause::label(held).into(),
+            if held { "play-fill" } else { "pause-fill" },
+            Handler::new(move |_, _| game_pause::toggle(&key)),
+        ))
+    } else {
+        offer.map(|offer| {
+            let (label, icon) = (offer.label(), offer.icons().1);
+            (
+                label,
+                icon,
+                Handler::new(move |_, cx| offer.clone().take(cx)),
+            )
+        })
+    };
+    let stream = second.map(|(label, icon, action)| {
+        let mut b = Button::new(ids::HERO_STREAM_ID, label)
             .variant(Variant::Secondary)
-            .icon(offer.icons().1, 22.)
-            .on_click(Handler::new(move |_, cx| offer.clone().take(cx)))
+            .icon(icon, 22.)
+            .on_click(action)
             .accept_mouse_in_gamepad_mode()
             .navigation_overrides(overrides(
                 item(ids::HERO_PRIMARY_ACTION_ID),

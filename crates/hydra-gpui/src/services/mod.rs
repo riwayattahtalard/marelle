@@ -31,6 +31,7 @@ pub mod deeplink;
 pub mod deleting;
 pub mod device_profile; // Dev-OS fork
 pub mod disk_cleanup; // Dev-OS fork
+pub mod download_hours; // Dev-OS fork
 pub mod download_indicator;
 pub mod download_sources;
 pub mod downloads;
@@ -52,7 +53,8 @@ pub mod file_icon;
 pub mod find; // Dev-OS fork
 pub mod game_assets;
 pub mod game_menu;
-pub mod game_notes; // Dev-OS fork
+pub mod game_notes;
+pub mod game_pause; // Dev-OS fork // Dev-OS fork
 pub mod game_shortcuts;
 pub mod game_transfer;
 pub mod games;
@@ -91,16 +93,23 @@ pub mod prefs;
 pub mod ps4_pkg;
 pub mod screen_rate;
 pub mod tonight; // Dev-OS fork // Dev-OS fork
+pub mod voice; // Dev-OS fork
 pub mod wishes; // Dev-OS fork // Dev-OS fork
 // Dev-OS fork
+pub mod advice;
 pub mod captures;
+pub mod clip_cut;
 pub mod health;
+pub mod many_games;
+pub mod pad_battery; // Dev-OS fork
 pub mod pad_support;
 pub mod pc_stores; // Dev-OS fork
+pub mod phone_alerts; // Dev-OS fork
 pub mod play_status;
 pub mod quit;
 pub mod realtime;
 pub mod redist_install; // Dev-OS fork
+pub mod release_calendar; // Dev-OS fork
 pub mod remote_control; // Dev-OS fork
 pub mod remote_downloads; // Dev-OS fork
 pub mod rendering;

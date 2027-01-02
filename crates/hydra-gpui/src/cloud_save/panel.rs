@@ -983,7 +983,8 @@ pub fn panel(section: bool, window: &mut Window) -> AnyElement {
                         .flex()
                         .flex_col()
                         .gap(px(8.))
-                        .child(actions),
+                        .child(actions)
+                        .children(super::older::window_rows()), // Dev-OS fork
                 ),
             );
         }

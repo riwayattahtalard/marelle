@@ -459,6 +459,11 @@ pub fn turn(group: &Presentation, on_battery: bool, dial: &str, value: Option<u3
         "hertz" => values.hertz = value,
         _ => values.fps = value,
     }
+    keep(group, profile, cx);
+}
+
+/// Writes `profile` on every copy of the game.
+pub fn keep(group: &Presentation, profile: Profile, cx: &mut App) {
     let members: Vec<String> = group
         .members
         .iter()

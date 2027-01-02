@@ -81,7 +81,7 @@ impl Facts {
             if running {
                 rows.push((
                     marelle::say("Right now", "En ce moment").into(),
-                    marelle::say("Running", "En cours").into(),
+                    crate::services::game_pause::now_words(game).into(),
                 ));
             } else if let Some(at) = marelle::last_played_ms(game) {
                 rows.push((

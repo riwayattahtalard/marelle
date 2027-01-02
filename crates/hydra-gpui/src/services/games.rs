@@ -121,14 +121,15 @@ pub fn init(cx: &mut App) {
         if std::env::var_os("HYDRA_DEV_WATCH").is_some()
             && std::env::var_os("HYDRA_USER_DATA").is_some()
         {
-            Watcher::new(
+            let watcher = Watcher::new(
                 app::core().db.clone(),
                 None,
                 Box::new(|running: Vec<Running>| {
                     ui_thread::invoke(move |cx| on_running(running, cx));
                 }),
-            )
-            .spawn();
+            );
+            watcher.spawn();
+            let _ = WATCHER.set(watcher);
             return;
         }
         // HYDRA_DEV_STAND_IN_EMULATOR: the stand-in's emulator session is
@@ -536,6 +537,7 @@ pub fn close(shop: &str, object_id: &str) {
     let db = app::db();
     let (shop, object_id) = (shop.to_string(), object_id.to_string());
     std::thread::spawn(move || {
+        super::game_pause::let_go(&keys::game(&shop, &object_id)); // Dev-OS fork
         if hydra_emulators::session::close(&keys::game(&shop, &object_id)) {
             return;
         }
@@ -556,6 +558,7 @@ pub fn refresh_running() {
 /// At quit: every running session closes as if its game had exited.
 pub fn close_all_for_quit(timeout: std::time::Duration) {
     super::device_profile::quit(); // Dev-OS fork
+    hydra_launch::freeze::wake_all(); // Dev-OS fork
     hydra_emulators::session::save_playtime_on_quit(&app::db());
     if let Some(watcher) = WATCHER.get() {
         watcher.close_all_for_quit(timeout);

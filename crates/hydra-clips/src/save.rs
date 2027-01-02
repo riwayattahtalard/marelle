@@ -6,6 +6,7 @@ use std::path::Path;
 use ffmpeg_next as ff;
 
 use crate::Error;
+use crate::cut::Mark;
 use crate::ring::Packet;
 use crate::sound::Sample;
 
@@ -59,6 +60,7 @@ pub fn write(
     packets: &[Packet],
     sound: Option<&Track>,
     title: &str,
+    marks: &[Mark],
 ) -> Result<(), Error> {
     if packets.is_empty() {
         return Err(Error::Empty);
@@ -68,7 +70,8 @@ pub fn write(
         std::fs::create_dir_all(folder).map_err(|e| failed(e.to_string()))?;
     }
     let part = path.with_extension("part");
-    let written = mux(&part, format, packets, sound, title).map_err(|e| failed(e.to_string()));
+    let written =
+        mux(&part, format, packets, sound, title, marks).map_err(|e| failed(e.to_string()));
     let written = written.and_then(|()| {
         std::fs::rename(&part, path).map_err(|e| failed(format!("{}: {e}", path.display())))
     });
@@ -84,12 +87,11 @@ fn mux(
     packets: &[Packet],
     sound: Option<&Track>,
     title: &str,
+    marks: &[Mark],
 ) -> Result<(), ff::Error> {
     ff::init()?;
     let mut out = ff::format::output_as(path, "mp4")?;
-    let mut data = ff::Dictionary::new();
-    data.set("title", title);
-    out.set_metadata(data);
+    out.set_metadata(crate::cut::data(title, marks));
 
     let video = {
         let mut stream = out.add_stream(ff::codec::Id::H264)?;
@@ -273,7 +275,7 @@ mod tests {
     #[test]
     fn nothing_recorded_writes_nothing() {
         let path = std::env::temp_dir().join("marelle-no-clip.mp4");
-        let written = write(&path, &Format::default(), &[], None, "");
+        let written = write(&path, &Format::default(), &[], None, "", &[]);
         assert_eq!(written, Err(Error::Empty));
         assert!(!path.exists());
     }

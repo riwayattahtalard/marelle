@@ -246,6 +246,18 @@ fn items(open: &Open, cx: &App) -> Vec<Item> {
         // Dev-OS fork
         Item::new("note", super::game_notes::label(), "note").disabled(deleting),
     ];
+    // Dev-OS fork: the game put on hold, or resumed
+    if running && super::game_pause::possible() {
+        let held = super::game_pause::is_held(game.id());
+        list.insert(
+            1,
+            Item::new(
+                "hold",
+                super::game_pause::label(held),
+                super::game_pause::icon(held),
+            ),
+        );
+    }
     // Dev-OS fork: the PCs that can send this game here, and GOG
     for (i, offer) in super::elsewhere::offers(game).iter().enumerate() {
         list.push(Item::new(
@@ -756,6 +768,7 @@ fn activated(id: &str, window: &mut Window, cx: &mut App) {
                 crate::game::open_page_with(route, crate::game::PageModal::Repacks, cx);
             }
         }
+        "hold" => super::game_pause::toggle(game.id()), // Dev-OS fork
         "favorite" => toggle_favorite(cx),
         // Dev-OS fork
         "performance" => crate::shell::navigate(

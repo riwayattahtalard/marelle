@@ -52,6 +52,28 @@ pub fn choice(
     suppress_auto_scroll: bool,
     handler: Handler,
 ) -> AnyElement {
+    choice_on(
+        theme::glass(),
+        id,
+        face,
+        active,
+        overrides,
+        suppress_auto_scroll,
+        handler,
+    )
+}
+
+/// [`choice`], its ground being `ground` when off: on a panel, the usual one
+/// can't be told from the panel.
+pub fn choice_on(
+    ground: Rgba,
+    id: &str,
+    face: Face,
+    active: bool,
+    overrides: FocusOverrides,
+    suppress_auto_scroll: bool,
+    handler: Handler,
+) -> AnyElement {
     let focused = nav::is_focus_visible(id);
     let pointer = nav::pointer_events();
     let ink = if active {
@@ -64,11 +86,7 @@ pub fn choice(
         .relative()
         .h(px(40.))
         .rounded(px(11.))
-        .bg(if active {
-            theme::primary()
-        } else {
-            theme::glass()
-        })
+        .bg(if active { theme::primary() } else { ground })
         .text_color(ink)
         .flex()
         .flex_none()

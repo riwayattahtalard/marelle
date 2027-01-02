@@ -436,6 +436,14 @@ impl LibraryPage {
             }),
         ));
         line.push((
+            "library-organize".into(),
+            Face::Icon("check-circle", crate::organize_face::title().into()),
+            false,
+            Handler::new(|_, cx| {
+                crate::big_picture::navigate("/organize", cx);
+            }),
+        ));
+        line.push((
             "library-cleanup".into(),
             Face::Icon(
                 "hard-drive-18",

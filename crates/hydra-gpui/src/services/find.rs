@@ -75,6 +75,18 @@ const PAGES: &[Place] = &[
         words: "wishlist envies souhaits promotions soldes prix gratuits free deals price discount",
     },
     Place {
+        path: ["/wishlist", "/wishlist"],
+        icon: "calendar",
+        name: ("Release calendar", "Calendrier des sorties"),
+        words: "calendar calendrier sorties dates bientot prochains jeux annonces release upcoming coming soon",
+    },
+    Place {
+        path: ["/voice", "/voice"],
+        icon: "bp-fe-headphones",
+        name: ("Voice: talk with friends", "Vocal : parler avec vos amis"),
+        words: "voice vocal chat parler talk micro microphone salon amis friends appeler call discord groupe group",
+    },
+    Place {
         path: ["/bilan", "/bilan"],
         icon: "calendar",
         name: ("Look back and goals", "Bilan et objectifs"),
@@ -85,6 +97,12 @@ const PAGES: &[Place] = &[
         icon: "trash",
         name: ("Free up space", "Libérer de la place"),
         words: "cleanup nettoyage espace disque space disk desinstaller uninstall",
+    },
+    Place {
+        path: ["/organize", "/organize"],
+        icon: "check-circle",
+        name: ("Sort my games", "Trier mes jeux"),
+        words: "organize trier ranger plusieurs jeux cocher statut collection etagere masquer favoris many games hide status",
     },
     Place {
         path: ["/captures", "/captures"],
@@ -153,7 +171,7 @@ const SETTINGS: &[Place] = &[
         path: ["integrations", "integrations"],
         icon: "cloud",
         name: ("Integrations", "Intégrations"),
-        words: "integrations steam epic gog retroachievements compte account xbox ubisoft",
+        words: "integrations steam epic gog retroachievements compte account xbox ubisoft ea battlenet amazon prime gaming itch itchio",
     },
     Place {
         path: ["compatibility", "compatibility"],

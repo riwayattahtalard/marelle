@@ -535,6 +535,11 @@ fn api_content(n: &Value, badges: &[Value]) -> (String, String, &'static str, bo
             );
             (title, description, "gift", false)
         }
+        "WISH_OUT" => {
+            let (title, description) =
+                crate::services::release_calendar::notification(var(n, "gameTitle"));
+            (title, description, "gift", false)
+        }
         _ => (
             tw("notification", &[]),
             tw("unknown_description", &[]),

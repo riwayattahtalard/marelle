@@ -116,7 +116,12 @@ pub fn clear_external_running(session_key: &str) {
     EXTERNAL
         .lock()
         .unwrap_or_else(|e| e.into_inner())
-        .retain(|(k, _)| k != session_key);
+        .retain(|(k, external)| {
+            if k == session_key {
+                crate::freeze::forget(&external.game_key); // Dev-OS fork
+            }
+            k != session_key
+        });
 }
 
 /// Whether an emulator or recompilation session runs this game.
@@ -128,6 +133,12 @@ pub fn is_external_running(game_key: &str) -> bool {
         .any(|(_, e)| e.game_key == game_key)
 }
 
+/// Dev-OS fork: the time between two moments, less the time the game slept.
+fn awake(key: &str, from: Instant, to: Instant) -> Duration {
+    to.duration_since(from)
+        .saturating_sub(crate::freeze::during(key, from, to))
+}
+
 fn external_running(now: Instant) -> Vec<Running> {
     EXTERNAL
         .lock()
@@ -135,7 +146,7 @@ fn external_running(now: Instant) -> Vec<Running> {
         .iter()
         .map(|(_, e)| Running {
             id: e.game_key.clone(),
-            session_millis: now.duration_since(e.started).as_millis() as u64,
+            session_millis: awake(&e.game_key, e.started, now).as_millis() as u64,
             recompilation_slug: e.recompilation_slug.clone(),
         })
         .collect()
@@ -306,7 +317,7 @@ impl Watcher {
             .iter()
             .map(|(id, s)| Running {
                 id: id.clone(),
-                session_millis: now.duration_since(s.first_tick).as_millis() as u64,
+                session_millis: awake(id, s.first_tick, now).as_millis() as u64,
                 recompilation_slug: None,
             })
             .collect();
@@ -729,12 +740,12 @@ impl Watcher {
         let sessions = self.sessions.lock().unwrap_or_else(|e| e.into_inner());
         let s = *sessions.get(key)?;
         let local = if s.count_hydra_playtime {
-            now.duration_since(s.last_tick).as_millis() as f64
+            awake(key, s.last_tick, now).as_millis() as f64
         } else {
             0.0
         };
         let sync = if s.count_hydra_playtime {
-            now.duration_since(s.last_sync_tick).as_millis() as f64
+            awake(key, s.last_sync_tick, now).as_millis() as f64
         } else {
             0.0
         } + pending;
@@ -784,7 +795,7 @@ impl Watcher {
         let elsewhere = counted_elsewhere::to_send(
             &game,
             session.count_hydra_playtime,
-            now.duration_since(session.last_sync_tick),
+            awake(&key, session.last_sync_tick, now),
         );
         let first_tick = session.first_tick;
         let sessions = self.sessions.clone();
@@ -840,6 +851,7 @@ impl Watcher {
             .unwrap_or_else(|e| e.into_inner())
             .remove(key);
         forget_launched_pid(key);
+        crate::freeze::forget(key); // Dev-OS fork
         crate::power_save::mark_game_closed(key);
         if let Some(hooks) = MANAGED.get() {
             hooks.on_close(key, game);
@@ -879,7 +891,7 @@ impl Watcher {
         let elsewhere = counted_elsewhere::to_send(
             &game,
             session.count_hydra_playtime,
-            now.duration_since(session.last_sync_tick),
+            awake(&key, session.last_sync_tick, now),
         );
         track_close_sync(std::thread::spawn(move || {
             let Some(api) = api else { return };

@@ -153,6 +153,15 @@ impl Sidebar {
                 RouteName::Leaderboards,
             ));
         }
+        if crate::services::voice::possible() {
+            entries.push(entry(
+                "voice",
+                "bp-fe-headphones",
+                crate::voice_face::title().into(),
+                "/voice",
+                RouteName::Voice,
+            ));
+        }
         entries.push(entry(
             "settings",
             "bp-gear-six",
@@ -220,8 +229,14 @@ impl Sidebar {
         let mut items = Vec::new();
         for entry in self.rail_entries() {
             let active = entry.route == section;
+            // a call goes on, or friends are talking
+            let lit = entry.route == RouteName::Voice
+                && (crate::services::voice::in_call()
+                    || !crate::services::voice::rooms().is_empty());
             let ink = hex(if active {
                 marelle::ON_ACCENT
+            } else if lit {
+                marelle::CITRON
             } else {
                 marelle::MUTE
             });

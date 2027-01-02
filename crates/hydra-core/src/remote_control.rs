@@ -88,6 +88,12 @@ impl Game {
 pub enum Action {
     Launch(Game),
     Close(Game),
+    /// Put on hold where it is, and resumed
+    Hold(Game),
+    Unhold(Game),
+    /// A screenshot, or the last seconds, of the game in front
+    Screenshot,
+    Clip,
     /// The game's exact name in Sunshine's list
     Stream(Game),
     Pause(Game),
@@ -135,6 +141,10 @@ fn order(answer: &Value) -> Option<Order> {
     let action = match text("action")?.as_str() {
         "launch" => Action::Launch(game()?),
         "close" => Action::Close(game()?),
+        "hold" => Action::Hold(game()?),
+        "unhold" => Action::Unhold(game()?),
+        "screenshot" => Action::Screenshot,
+        "clip" => Action::Clip,
         "stream" => Action::Stream(game()?),
         "download-pause" => Action::Pause(game()?),
         "download-resume" => Action::Resume(game()?),

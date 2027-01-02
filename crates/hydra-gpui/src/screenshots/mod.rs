@@ -25,14 +25,14 @@
 // Dev-OS fork: the ROG Ally M1/M2 back buttons and Xbox button
 pub mod ally;
 pub mod ally_xbox;
-mod capture;
+pub(crate) mod capture;
 // Dev-OS fork: video clips of the last seconds
 pub mod clips;
 mod feature;
 pub(crate) mod feedback;
-mod foreground;
+pub(crate) mod foreground;
 mod hydra_window;
-mod input;
+pub(crate) mod input;
 mod notifier;
 pub mod quit_combo;
 mod removal;

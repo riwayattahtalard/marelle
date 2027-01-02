@@ -100,6 +100,7 @@ pub fn reaches_other_people(method: &str, path: &str) -> bool {
     path.starts_with("/profile/friend-requests")
         || path.starts_with("/profile/friends")
         || path.starts_with("/profile/chats")
+        || path.starts_with("/profile/voice") // Dev-OS fork
         || path.starts_with("/users/")
         || path.contains("/reviews")
         || path.starts_with("/changelogs/")

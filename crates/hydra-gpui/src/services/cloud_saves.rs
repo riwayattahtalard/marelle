@@ -23,6 +23,7 @@ pub fn init() {
         temp_dir: std::env::temp_dir(),
         is_game_running: Box::new(is_game_running),
         emit: Box::new(|event| {
+            super::phone_alerts::on_save(&event); // Dev-OS fork
             // the game page's cloud saves follow these events
             ui_thread::invoke(move |_| crate::cloud_save::page::on_event(event));
         }),

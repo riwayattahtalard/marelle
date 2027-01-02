@@ -13,6 +13,7 @@ use sdl3_sys::hints::{
 };
 use sdl3_sys::init::{SDL_InitSubSystem, SDL_QuitSubSystem, SDL_INIT_GAMEPAD};
 use sdl3_sys::joystick::*;
+use sdl3_sys::power::*; // Dev-OS fork
 use sdl3_sys::properties::SDL_GetBooleanProperty;
 use sdl3_sys::stdinc::SDL_free;
 
@@ -40,6 +41,7 @@ pub struct SdlBackend {
     devices: BTreeMap<u32, Device>,
     rejected: HashSet<u32>,
     next_scan: Instant,
+    next_charge: Instant, // Dev-OS fork
 }
 
 impl SdlBackend {
@@ -70,6 +72,7 @@ impl SdlBackend {
             devices: BTreeMap::new(),
             rejected: HashSet::new(),
             next_scan: Instant::now(),
+            next_charge: Instant::now(), // Dev-OS fork
         })
     }
 
@@ -80,6 +83,10 @@ impl SdlBackend {
             return;
         }
         let connected = unsafe { std::slice::from_raw_parts(ids, count as usize) };
+        // Dev-OS fork: one came or went
+        if connected.len() != self.devices.len() + self.rejected.len() {
+            self.next_charge = Instant::now();
+        }
         self.devices
             .retain(|id, _| connected.contains(&SDL_JoystickID(*id)));
         self.rejected
@@ -112,6 +119,11 @@ impl Backend for SdlBackend {
             self.next_scan = now + DEVICE_SCAN_INTERVAL;
         }
         self.devices.retain(|_, device| device.connected());
+        // Dev-OS fork: what is left in their batteries
+        if now >= self.next_charge {
+            crate::battery::set(self.devices.values().filter_map(Device::charge).collect());
+            self.next_charge = now + crate::battery::PERIOD;
+        }
         out.extend(
             self.devices
                 .iter_mut()
@@ -204,6 +216,19 @@ impl Device {
 
     fn connected(&self) -> bool {
         unsafe { SDL_JoystickConnected(self.joystick.as_ptr()) }
+    }
+
+    /// Dev-OS fork: nothing for a wired controller, or one that doesn't say.
+    fn charge(&self) -> Option<crate::battery::PadCharge> {
+        let mut percent = -1;
+        let state = unsafe { SDL_GetJoystickPowerInfo(self.joystick.as_ptr(), &mut percent) };
+        let charging = match state {
+            SDL_POWERSTATE_ON_BATTERY => false,
+            SDL_POWERSTATE_CHARGING | SDL_POWERSTATE_CHARGED => true,
+            _ => return None,
+        };
+        let percent = u8::try_from(percent).ok().filter(|p| *p <= 100)?;
+        Some(crate::battery::PadCharge { percent, charging })
     }
 
     fn sample(&mut self) -> RawGamepad {

@@ -1,5 +1,6 @@
 //! Dev-OS fork: the games that Xbox (Game Pass included), Ubisoft Connect,
-//! the EA app and Battle.net installed on this computer, in the library.
+//! the EA app, Battle.net, Amazon Games and itch.io installed on this
+//! computer, in the library.
 //!
 //! Off until the player turns it on. No account is asked: the stores' own
 //! files and registry keys say what is here ([`hydra_core::pc_stores`]). Like
@@ -17,6 +18,7 @@ use hydra_core::executables::{self, Scope};
 use hydra_core::library::LibraryGame;
 use hydra_core::library_actions::{add_to_library, update_game_record};
 use hydra_core::library_stores::Store;
+use hydra_core::pc_store_tables as tables;
 use hydra_core::pc_stores::{self as stores, Found};
 use hydra_db::keys;
 use serde::{Deserialize, Serialize};
@@ -351,7 +353,7 @@ fn subfolders(folder: &Path) -> Vec<PathBuf> {
         .collect()
 }
 
-/// Every game the four stores have here, in an order that doesn't change.
+/// Every game these stores have here, in an order that doesn't change.
 fn installed() -> Vec<Found> {
     let sample = sample();
     let drives: Vec<PathBuf> = match &sample {
@@ -402,12 +404,36 @@ fn installed() -> Vec<Found> {
             .map(|bytes| stores::battle_net(&bytes))
             .unwrap_or_default(),
     );
+    found.extend(tables(sample.as_deref()));
     found.sort_by(|a, b| {
         let place = |s: Store| Store::ALL.iter().position(|o| *o == s);
         (place(a.store), &a.title, &a.id).cmp(&(place(b.store), &b.title, &b.id))
     });
     let mut seen = HashSet::new();
     found.retain(|game| seen.insert((game.store.key(), game.id.clone())));
+    found
+}
+
+/// The games of the stores that keep a database of their own.
+fn tables(sample: Option<&Path>) -> Vec<Found> {
+    let under = |folder: &str, inside: &[&str], file: &str| match sample {
+        Some(sample) => Some(sample.join(file)),
+        None if cfg!(windows) => {
+            let mut path = PathBuf::from(std::env::var_os(folder)?);
+            path.extend(inside);
+            Some(path.join(file))
+        }
+        None => None,
+    };
+    let itch = under("APPDATA", &["itch", "db"], "butler.db");
+    let amazon = under(
+        "LOCALAPPDATA",
+        &["Amazon Games", "Data", "Games", "Sql"],
+        "GameInstallInfo.sqlite",
+    );
+    let mut found = itch.map(|file| tables::itch(&file)).unwrap_or_default();
+    found.extend(amazon.map(|file| tables::amazon(&file)).unwrap_or_default());
+    found.retain(|game| !stores::from_elsewhere(&game.folder));
     found
 }
 
@@ -534,13 +560,20 @@ pub fn icon(source: &str) -> Option<(&'static str, f32)> {
         Store::Ubisoft => ("ubisoft", 14.),
         Store::Ea => ("ea", 15.),
         Store::BattleNet => ("battle-net", 15.),
+        Store::Amazon => ("amazon-games", 15.),
+        Store::Itch => ("itch", 15.),
     })
 }
 
 /// The store and the game's page there, for one that isn't here any more.
 pub fn page_of(game: &LibraryGame) -> Option<(Store, String)> {
     let page = game.str("pcStorePage")?;
-    let ours = ["msxbox://game/", "uplay://install/", "battlenet://"];
+    let ours = [
+        "msxbox://game/",
+        "uplay://install/",
+        "battlenet://",
+        "itch://games/",
+    ];
     let store = Store::from_key(game.str("pcStore")?)?;
     ours.iter()
         .any(|start| page.starts_with(start))
@@ -574,7 +607,11 @@ pub fn uninstall(shop: &str, object_id: &str) -> Option<Result<(), String>> {
         (Store::Ubisoft, id) if id.bytes().all(|b| b.is_ascii_digit()) => {
             format!("uplay://uninstall/{id}")
         }
-        // Windows' own list, which has the three others' games
+        // the itch app's page of the game, which Windows' list doesn't have
+        (Store::Itch, id) if id.bytes().all(|b| b.is_ascii_digit()) => {
+            format!("itch://games/{id}")
+        }
+        // Windows' own list, which has the others' games
         _ => "ms-settings:appsfeatures".to_string(),
     };
     let started = super::checkout::open_external_checked(&url);

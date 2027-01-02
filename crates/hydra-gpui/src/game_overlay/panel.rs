@@ -11,6 +11,7 @@ use serde_json::Value;
 
 use crate::app::{self, tr};
 
+use super::left_to_get::Left;
 use super::route::{drawing, presenting};
 use super::telemetry::{Charts, Telemetry};
 
@@ -23,6 +24,8 @@ const NOTE_LINE: f32 = 18.0;
 const NOTE_COLUMNS: usize = 72;
 /// Lines of the note the panel makes room for.
 static NOTE: AtomicUsize = AtomicUsize::new(0);
+/// The height of the achievements still to get.
+static LEFT: AtomicUsize = AtomicUsize::new(0);
 const PADDING: f32 = 16.0;
 const SECONDS_PER_MINUTE: u64 = 60;
 const MINUTES_PER_HOUR: u64 = 60;
@@ -37,12 +40,14 @@ const BUTTONS: [(&str, f32); OverlayPreview::ALL.len()] = [
 ];
 const EMPTY: &str = "—";
 
-/// Dev-OS fork: the panel's height, with the note when the game has one.
+/// Dev-OS fork: the panel's height, with the note and the achievements when
+/// the game has some.
 pub fn height() -> f32 {
-    match NOTE.load(Ordering::Relaxed) {
-        0 => HEIGHT,
-        lines => HEIGHT + 26.0 + lines as f32 * NOTE_LINE,
-    }
+    let note = match NOTE.load(Ordering::Relaxed) {
+        0 => 0.0,
+        lines => 26.0 + lines as f32 * NOTE_LINE,
+    };
+    HEIGHT + note + LEFT.load(Ordering::Relaxed) as f32
 }
 
 /// The lines a note takes, at most `NOTE_LINES`.
@@ -65,6 +70,7 @@ pub struct Info {
     notification: SharedString,
     pending: usize,
     note: SharedString,
+    left: Left,
 }
 
 impl Info {
@@ -215,6 +221,8 @@ impl Info {
         };
         let note = hydra_core::game_notes::of_key(&app::db(), key);
         NOTE.store(note_lines(&note), Ordering::Relaxed);
+        let left = super::left_to_get::of(key);
+        LEFT.store(left.height().ceil() as usize, Ordering::Relaxed);
         Self {
             title: title.to_string(),
             key: key.to_string(),
@@ -225,6 +233,7 @@ impl Info {
             notification,
             pending,
             note: note.trim().to_string().into(),
+            left,
         }
     }
 
@@ -330,6 +339,8 @@ impl Info {
                     )),
             )
             // Dev-OS fork
+            .children((!self.left.is_empty()).then(divider))
+            .children((!self.left.is_empty()).then(|| self.left.render()))
             .children((!self.note.is_empty()).then(divider))
             .children((!self.note.is_empty()).then(|| {
                 div()

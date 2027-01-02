@@ -16,12 +16,15 @@ use crate::bilan_face::{self, WINDOW};
 use crate::components::scroll_area::ScrollArea;
 use crate::components::{ButtonTheme, button};
 use crate::marelle::{self, say};
+use crate::services::release_calendar::{self, Soon};
 use crate::services::wishes::{self, Load, Wish};
 use crate::wishes_face as face;
 
 const GAP: f32 = 16.;
 /// The narrowest card of a game given away.
 const FREE_WIDTH: f32 = 230.;
+/// The narrowest cover of a game to come.
+const SOON_WIDTH: f32 = 150.;
 
 pub struct WishlistPage {
     scroll: ScrollArea,
@@ -71,7 +74,22 @@ impl Pictures {
         if !self.0.contains_key(&key) {
             self.0.insert(key.clone(), None);
             let (this, kept) = (cx.entity().downgrade(), key.clone());
-            crate::images::load_max_width(url.to_string(), device, move |image, cx| {
+            // cut to the shape shown: a wide picture in an upright place would
+            // otherwise come far too small
+            let (wide, tall) = (device as f32, device as f32 * h / w);
+            let cut = move |image: image::DynamicImage| {
+                let (iw, ih) = (image.width() as f32, image.height() as f32);
+                let k = (iw / wide).min(ih / tall).min(1.);
+                let side = |side: f32| ((side * k).round() as u32).max(1);
+                hydra_anim::resize::resize_to_fill(
+                    &image,
+                    side(wide),
+                    side(tall),
+                    image::imageops::FilterType::CatmullRom,
+                )
+                .into_rgba8()
+            };
+            crate::images::load_processed(url.to_string(), cut, move |image, cx| {
                 let _ = this.update(cx, |view, cx| {
                     of(view).0.insert(kept, Some(image));
                     cx.notify();
@@ -135,6 +153,39 @@ impl WishlistPage {
             .into_any_element();
         face::wish(wish, picture, WINDOW, end).into_any_element()
     }
+
+    fn soon(&mut self, one: &Soon, cx: &mut Context<Self>) -> AnyElement {
+        let width = tile_width(SOON_WIDTH, GAP);
+        let size = (width, (width * face::TALL).round());
+        let picture = one.cover_image_url.as_deref().and_then(|url| {
+            self.images
+                .rounded(url, size, 0., |page: &mut Self| &mut page.images, cx)
+        });
+        let follow = one.follow_words().map(|words| {
+            let game = one.clone();
+            div()
+                .pt(px(8.))
+                .child(
+                    button(
+                        SharedString::from(format!("soon-follow-{}", one.object_id)),
+                        ButtonTheme::Outline,
+                    )
+                    .label(words)
+                    .on_click(move |_, _, cx| {
+                        cx.stop_propagation();
+                        game.follow(cx)
+                    }),
+                )
+                .into_any_element()
+        });
+        let path = one.path();
+        face::soon(one, picture, width, WINDOW, follow)
+            .id(SharedString::from(format!("soon-{}", one.object_id)))
+            .cursor_pointer()
+            .map(crate::components::focus::keyboard_button)
+            .on_click(move |_, _, cx| crate::shell::navigate(&path, cx))
+            .into_any_element()
+    }
 }
 
 /// The games given away, as cards; both the page and the home draw them.
@@ -195,6 +246,9 @@ impl Render for WishlistPage {
                     .into_any_element()
             }
         };
+        let (soon, games) = release_calendar::soon();
+        let mut tiles: Vec<AnyElement> = soon.iter().map(|one| self.soon(one, cx)).collect();
+        let ports = tiles.split_off(games);
         let section = |title: &'static str, size: f32, body: AnyElement| {
             div()
                 .flex()
@@ -217,6 +271,20 @@ impl Render for WishlistPage {
                     face::free_title(),
                     24.,
                     free_row(free).into_any_element(),
+                ))
+            })
+            .when(!tiles.is_empty(), |d| {
+                d.child(section(
+                    face::soon_title(),
+                    24.,
+                    free_row(tiles).into_any_element(),
+                ))
+            })
+            .when(!ports.is_empty(), |d| {
+                d.child(section(
+                    face::announced_title(),
+                    24.,
+                    free_row(ports).into_any_element(),
                 ))
             });
         let body = self.scroll.render(Instant::now(), window, column);

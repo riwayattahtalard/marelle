@@ -8,6 +8,7 @@ pub(crate) mod emulator;
 mod files;
 mod layers;
 mod modals;
+pub(crate) mod older; // Dev-OS fork
 pub mod page;
 pub(crate) mod panel;
 pub mod ui;

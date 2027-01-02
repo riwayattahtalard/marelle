@@ -32,6 +32,8 @@ hydra-i18n = { path = "../hydra-i18n" }
 hydra-bp-data = { path = "../hydra-bp-data" }
 hydra-bp-nav = { path = "../hydra-bp-nav" }
 # Big Picture's controllers and its stores and helpers
+# Dev-OS fork: talking with friends
+hydra-voice = { path = "../hydra-voice" }
 hydra-gamepad = { path = "../hydra-gamepad" }
 hydra-media = { path = "../hydra-media" }
 hydra-store = { path = "../hydra-store" }

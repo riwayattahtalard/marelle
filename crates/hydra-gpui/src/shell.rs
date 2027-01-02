@@ -70,12 +70,14 @@ pub struct Shell {
     /// Dev-OS fork
     bilan: Option<Entity<crate::pages::bilan::BilanPage>>,
     cleanup: Option<Entity<crate::pages::cleanup::CleanupPage>>,
+    organize: Option<Entity<crate::pages::organize::OrganizePage>>,
     captures: Option<Entity<crate::pages::captures::CapturesPage>>,
     health: Option<Entity<crate::pages::health::HealthPage>>,
     performance: Option<Entity<crate::pages::performance::PerformancePage>>,
     news: Option<Entity<crate::pages::news::NewsPage>>,
     tonight: Option<Entity<crate::pages::tonight::TonightPage>>,
     wishlist: Option<Entity<crate::pages::wishlist::WishlistPage>>,
+    voice: Option<Entity<crate::pages::voice::VoicePage>>,
     find: Option<Entity<crate::pages::find::FindPage>>,
     mods: Option<Entity<crate::pages::mods::ModsPage>>,
     shop: Option<Entity<crate::pages::shop::ShopPage>>,
@@ -617,12 +619,14 @@ impl Shell {
             recomp_catalog: None,
             bilan: None,
             cleanup: None,
+            organize: None,
             captures: None,
             health: None,
             performance: None,
             news: None,
             tonight: None,
             wishlist: None,
+            voice: None,
             find: None,
             mods: None,
             shop: None,
@@ -1114,6 +1118,13 @@ impl Shell {
                 .clone();
             page.update(cx, |p, cx| p.open(cx));
         }
+        if route == RouteName::Voice {
+            let page = self
+                .voice
+                .get_or_insert_with(|| cx.new(crate::pages::voice::VoicePage::new))
+                .clone();
+            page.update(cx, |p, cx| p.open(cx));
+        }
         if route == RouteName::Find {
             let page = self
                 .find
@@ -1146,6 +1157,15 @@ impl Shell {
                 .get_or_insert_with(|| cx.new(crate::pages::health::HealthPage::new))
                 .clone();
             page.update(cx, |p, cx| p.open(cx));
+        }
+        if route == RouteName::Organize {
+            let page = self
+                .organize
+                .get_or_insert_with(|| cx.new(crate::pages::organize::OrganizePage::new))
+                .clone();
+            page.update(cx, |p, cx| p.open(cx));
+        } else if let Some(page) = &self.organize {
+            page.clone().update(cx, |p, cx| p.left(cx));
         }
         if route == RouteName::Cleanup {
             let page = self
@@ -1591,6 +1611,9 @@ impl Render for Shell {
             (RouteName::Wishlist, _) if self.wishlist.is_some() => {
                 self.wishlist.clone().unwrap().into_any_element()
             }
+            (RouteName::Voice, _) if self.voice.is_some() => {
+                self.voice.clone().unwrap().into_any_element()
+            }
             (RouteName::Find, _) if self.find.is_some() => {
                 self.find.clone().unwrap().into_any_element()
             }
@@ -1602,6 +1625,9 @@ impl Render for Shell {
             }
             (RouteName::Health, _) if self.health.is_some() => {
                 self.health.clone().unwrap().into_any_element()
+            }
+            (RouteName::Organize, _) if self.organize.is_some() => {
+                self.organize.clone().unwrap().into_any_element()
             }
             (RouteName::Cleanup, _) if self.cleanup.is_some() => {
                 self.cleanup.clone().unwrap().into_any_element()

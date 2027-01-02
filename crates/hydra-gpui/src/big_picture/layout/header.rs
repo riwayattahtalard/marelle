@@ -1019,6 +1019,21 @@ impl BigPicture {
                                     .child(format!("{percent} %"))
                             }),
                         )
+                        // Dev-OS fork: a call, its microphone open or not
+                        .children(crate::services::voice::in_call().then(|| {
+                            let open = crate::services::voice::heard();
+                            icon(
+                                if open { "fe-headphones" } else { "mic-off" },
+                                18. * k,
+                                hex(if open {
+                                    crate::marelle::CITRON
+                                } else {
+                                    crate::marelle::CORAL
+                                }),
+                            )
+                        }))
+                        // Dev-OS fork: the controller's battery
+                        .children(crate::services::pad_battery::face(k))
                         .child(clock),
                 )
                 .into_any_element()

@@ -19,10 +19,14 @@ pub enum Action {
     ToggleOverlay,
     /// Writes the last seconds of the game (`clips.rs`).
     SaveClip,
+    /// Puts the game on hold, or goes on with it (`game_pause.rs`).
+    HoldGame,
+    /// Closes and opens the microphone of a call, or answers one (`voice.rs`).
+    Microphone,
 }
 
 impl Action {
-    pub const ALL: [Action; 7] = [
+    pub const ALL: [Action; 9] = [
         Action::None,
         Action::Screenshot,
         Action::QuitGame,
@@ -30,6 +34,8 @@ impl Action {
         Action::OpenBigPicture,
         Action::ToggleOverlay,
         Action::SaveClip,
+        Action::HoldGame,
+        Action::Microphone,
     ];
 
     pub fn id(self) -> &'static str {
@@ -41,6 +47,8 @@ impl Action {
             Action::OpenBigPicture => "openBigPicture",
             Action::ToggleOverlay => "toggleOverlay",
             Action::SaveClip => "saveClip",
+            Action::HoldGame => "holdGame",
+            Action::Microphone => "microphone",
         }
     }
 
@@ -293,6 +301,8 @@ pub fn run(action: Action, cx: &mut gpui::App) {
         Action::OpenBigPicture => crate::big_picture::open(cx),
         Action::ToggleOverlay => crate::game_overlay::toggle(),
         Action::SaveClip => super::clips::save(),
+        Action::HoldGame => crate::services::game_pause::toggle_latest(),
+        Action::Microphone => crate::services::voice::press(cx),
     }
 }
 

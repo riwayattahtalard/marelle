@@ -5,11 +5,14 @@ use gpui::{AnyElement, FontWeight, ParentElement, Styled, div, prelude::*, px};
 
 use crate::bilan_face::Sizes;
 use crate::marelle::{self, say};
+use crate::services::release_calendar::Soon;
 use crate::services::wishes::{FreeGame, Wish};
 use crate::theme::hex;
 
 /// The shape of the shops' wide pictures.
 pub const WIDE: f32 = 215. / 460.;
+/// A cover.
+pub const TALL: f32 = 4. / 3.;
 
 pub fn free_title() -> &'static str {
     say("Free right now", "Gratuits en ce moment")
@@ -164,4 +167,73 @@ pub fn wish(wish: &Wish, picture: Option<AnyElement>, s: Sizes, end: AnyElement)
                 .child(line(told)),
         )
         .child(end)
+}
+
+pub fn soon_title() -> &'static str {
+    say("Coming soon", "Ce qui sort bientôt")
+}
+
+pub fn announced_title() -> &'static str {
+    say("Announced ports", "Ports annoncés")
+}
+
+/// A game to come or an announced port: its cover, its name and its date,
+/// then `end`.
+pub fn soon(
+    one: &Soon,
+    picture: Option<AnyElement>,
+    width: f32,
+    s: Sizes,
+    end: Option<AnyElement>,
+) -> gpui::Div {
+    div()
+        .relative()
+        .w(px(width))
+        .flex_none()
+        .rounded(px(14.))
+        .bg(hex(marelle::PANEL))
+        .flex()
+        .flex_col()
+        .child(
+            div()
+                .w_full()
+                .h(px((width * TALL).round()))
+                .rounded_t(px(14.))
+                .overflow_hidden()
+                .bg(hex(marelle::RAISED))
+                .flex()
+                .items_center()
+                .justify_center()
+                .map(|d| match picture {
+                    Some(picture) => d.child(picture),
+                    None => d.child(marelle::mark(s.text * 2., hex(marelle::MUTE))),
+                }),
+        )
+        .child(
+            div()
+                .w_full()
+                .px(px(12.))
+                .py(px(10.))
+                .flex()
+                .flex_col()
+                .gap(px(2.))
+                .child(
+                    div()
+                        .truncate()
+                        .text_size(px(s.text))
+                        .line_height(px(s.text + 6.))
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .text_color(hex(marelle::INK))
+                        .child(one.title.clone()),
+                )
+                .child(
+                    div()
+                        .truncate()
+                        .text_size(px(s.small))
+                        .line_height(px(s.small + 6.))
+                        .text_color(hex(marelle::MUTE))
+                        .child(one.line()),
+                )
+                .children(end),
+        )
 }

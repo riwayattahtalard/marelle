@@ -663,6 +663,46 @@ fn follow(order: Order, cx: &mut App) {
                 !games::is_running_now(&key)
             });
         }
+        Action::Hold(game) => {
+            let key = game.key();
+            if !games::is_running_now(&key) && !games::running_keys().contains(&key) {
+                return refuse("not-running");
+            }
+            std::thread::spawn(move || {
+                let end = match super::game_pause::hold(&key) {
+                    Ok(()) => End::Done(None),
+                    Err(why) => End::Refused(why.word()),
+                };
+                answer(id, end);
+                ui_thread::invoke(|cx| cx.refresh_windows());
+            });
+        }
+        Action::Unhold(game) => {
+            std::thread::spawn(move || {
+                let end = match super::game_pause::resume(&game.key()) {
+                    Ok(()) => End::Done(None),
+                    Err(why) => End::Refused(why.word()),
+                };
+                answer(id, end);
+                ui_thread::invoke(|cx| cx.refresh_windows());
+            });
+        }
+        Action::Screenshot | Action::Clip => {
+            if !games::any_running() {
+                return refuse("not-running");
+            }
+            if action == Action::Screenshot {
+                crate::screenshots::input::trigger(
+                    crate::screenshots::capture::TriggerSource::Keyboard,
+                );
+            } else {
+                if !crate::screenshots::clips::ready() {
+                    return refuse("no-clips");
+                }
+                crate::screenshots::clips::save();
+            }
+            answer(id, End::Done(None));
+        }
         Action::Stream(game) => {
             let Some((_, name)) = known(&game).filter(|(found, _)| found.is_playable()) else {
                 return refuse("not-installed");
@@ -1044,7 +1084,15 @@ fn now(cx: &mut App) -> Value {
     };
     let running: Vec<Value> = games::running_sessions()
         .into_iter()
-        .map(|(key, ms)| json!({ "key": key, "title": title(&key), "minutes": ms / 60_000 }))
+        .map(|(key, ms)| {
+            json!({
+                "key": key,
+                "title": title(&key),
+                "minutes": ms / 60_000,
+                "held": super::game_pause::is_held(&key),
+                "canHold": super::game_pause::possible(),
+            })
+        })
         .collect();
 
     let live = downloads::state(cx).map(|d| {
@@ -1146,6 +1194,7 @@ fn now(cx: &mut App) -> Value {
         "downloads": rows.into_iter().map(|(_, row)| row).take(100).collect::<Vec<_>>(),
         "updates": updates,
         "installs": installs,
+        "clips": crate::screenshots::clips::ready(),
         "battery": super::battery::charge()
             .map(|(percent, plugged)| json!({ "percent": percent, "plugged": plugged })),
         // their free room is read by the thread that tells

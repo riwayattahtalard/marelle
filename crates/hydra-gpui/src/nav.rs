@@ -65,12 +65,14 @@ impl Location {
             "emulators" => RouteName::Emulators,
             "bilan" => RouteName::Bilan,
             "cleanup" => RouteName::Cleanup,
+            "organize" => RouteName::Organize,
             "captures" => RouteName::Captures,
             "health" => RouteName::Health,
             "performance" => RouteName::Performance,
             "news" => RouteName::News,
             "tonight" => RouteName::Tonight,
             "wishlist" => RouteName::Wishlist,
+            "voice" => RouteName::Voice, // Dev-OS fork
             "find" => RouteName::Find,
             "mods" => RouteName::Mods,
             "settings" => RouteName::Settings,
@@ -141,6 +143,8 @@ pub enum RouteName {
     Bilan,
     /// Dev-OS fork: the disk cleanup.
     Cleanup,
+    /// Dev-OS fork: several games changed at once.
+    Organize,
     Captures,
     Health,
     /// Dev-OS fork: what a game changes on the machine.
@@ -151,6 +155,8 @@ pub enum RouteName {
     Tonight,
     /// Dev-OS fork: the followed games and the ones given away.
     Wishlist,
+    /// Dev-OS fork: talking with friends.
+    Voice,
     /// Dev-OS fork: the search of everything.
     Find,
     Mods,

@@ -227,6 +227,10 @@ pub fn pointer_used() {
 
 fn touch() {
     with(|nav| nav.input.last_input = Some(Instant::now()));
+    // Dev-OS fork: the press that ends the screensaver does nothing else
+    if let Some(time) = crate::big_picture::screensaver::wake() {
+        shield(time);
+    }
 }
 
 /// How long ago the last press was. None while a button or a direction key

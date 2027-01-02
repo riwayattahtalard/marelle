@@ -10,6 +10,7 @@ use gpui::{
 use hydra_bp_nav::layout::PERFORMANCE_PAGE_REGION_ID;
 use hydra_bp_nav::{FocusDirection, FocusOverrideTarget, FocusOverrides};
 
+use crate::advice_face;
 use crate::big_picture::components::catalogue_tile::{self, Face};
 use crate::big_picture::nav::{self, Handler, elements::Group};
 use crate::big_picture::theme;
@@ -118,9 +119,19 @@ impl PerformancePage {
                             ),
                             BIG_PICTURE,
                         )],
-                        Some(group) => (0..dials.len())
-                            .map(|i| panel(group, on_battery, &dials, i, above.clone()))
-                            .collect(),
+                        Some(group) => {
+                            let advice =
+                                advice_face::section(group, BIG_PICTURE, &mut |name, acts| {
+                                    super::voice::buttons(name, acts)
+                                });
+                            let more = advice.is_some();
+                            (0..dials.len())
+                                .map(|i| panel(group, on_battery, &dials, i, above.clone(), more))
+                                .collect::<Vec<_>>()
+                                .into_iter()
+                                .chain(advice)
+                                .collect()
+                        }
                     };
                     div()
                         .w_full()
@@ -165,6 +176,7 @@ fn panel(
     dials: &[Dial],
     index: usize,
     above: Option<FocusOverrideTarget>,
+    more: bool,
 ) -> AnyElement {
     let dial = &dials[index];
     // up and down reach the choice that is on in the next row
@@ -181,10 +193,14 @@ fn panel(
             .flex_wrap()
             .gap(px(10.))
             .children(dial.choices.iter().map(|(value, words)| {
-                let mut overrides = FocusOverrides::new().with(
-                    FocusDirection::Down,
-                    down.clone().unwrap_or(FocusOverrideTarget::Block),
-                );
+                let mut overrides = FocusOverrides::new();
+                // after the last one come the other players' settings
+                if let Some(down) = down
+                    .clone()
+                    .or((!more).then_some(FocusOverrideTarget::Block))
+                {
+                    overrides = overrides.with(FocusDirection::Down, down);
+                }
                 if let Some(up) = &up {
                     overrides = overrides.with(FocusDirection::Up, up.clone());
                 }

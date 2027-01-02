@@ -218,6 +218,12 @@ impl LibraryPage {
                 "image",
             ))
             .child(tool(
+                "library-organize",
+                crate::organize_face::title(),
+                "/organize",
+                "check-circle",
+            ))
+            .child(tool(
                 "library-cleanup",
                 say("Disk cleanup", "Ménage du disque"),
                 "/cleanup",

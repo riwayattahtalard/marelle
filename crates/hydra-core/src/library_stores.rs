@@ -17,10 +17,12 @@ pub enum Store {
     Ubisoft,
     Ea,
     BattleNet,
+    Amazon,
+    Itch,
 }
 
 impl Store {
-    pub const ALL: [Store; 7] = [
+    pub const ALL: [Store; 9] = [
         Store::Steam,
         Store::Epic,
         Store::Gog,
@@ -28,6 +30,8 @@ impl Store {
         Store::Ubisoft,
         Store::Ea,
         Store::BattleNet,
+        Store::Amazon,
+        Store::Itch,
     ];
 
     pub fn key(self) -> &'static str {
@@ -39,6 +43,8 @@ impl Store {
             Store::Ubisoft => "ubisoft",
             Store::Ea => "ea",
             Store::BattleNet => "battlenet",
+            Store::Amazon => "amazon",
+            Store::Itch => "itch",
         }
     }
 
@@ -52,6 +58,8 @@ impl Store {
             Store::Ubisoft => "store:ubisoft",
             Store::Ea => "store:ea",
             Store::BattleNet => "store:battlenet",
+            Store::Amazon => "store:amazon",
+            Store::Itch => "store:itch",
         }
     }
 
@@ -64,6 +72,8 @@ impl Store {
             Store::Ubisoft => "Ubisoft",
             Store::Ea => "EA",
             Store::BattleNet => "Battle.net",
+            Store::Amazon => "Amazon Games",
+            Store::Itch => "itch.io",
         }
     }
 

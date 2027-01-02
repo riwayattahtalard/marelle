@@ -51,9 +51,11 @@ pub const NOTE_PAGE_REGION_ID: &str = "note-page";
 pub const NEWS_PAGE_REGION_ID: &str = "news-page";
 pub const TONIGHT_PAGE_REGION_ID: &str = "tonight-page";
 pub const WISHLIST_PAGE_REGION_ID: &str = "wishlist-page";
+pub const VOICE_PAGE_REGION_ID: &str = "voice-page";
 pub const FIND_PAGE_REGION_ID: &str = "find-page";
 pub const MODS_PAGE_REGION_ID: &str = "mods-page";
 pub const CLEANUP_PAGE_REGION_ID: &str = "cleanup-page";
+pub const ORGANIZE_PAGE_REGION_ID: &str = "organize-page";
 pub const CAPTURE_PAGE_REGION_ID: &str = "capture-page";
 pub const CAPTURES_PAGE_REGION_ID: &str = "captures-page";
 pub const HEALTH_PAGE_REGION_ID: &str = "health-page";
@@ -251,6 +253,10 @@ pub fn get_big_picture_content_entry_region_id_from_pathname(
         return Some(WISHLIST_PAGE_REGION_ID);
     }
 
+    if normalized_pathname == "/voice" {
+        return Some(VOICE_PAGE_REGION_ID);
+    }
+
     if normalized_pathname == "/find" {
         return Some(FIND_PAGE_REGION_ID);
     }
@@ -277,6 +283,10 @@ pub fn get_big_picture_content_entry_region_id_from_pathname(
 
     if normalized_pathname == "/health" {
         return Some(HEALTH_PAGE_REGION_ID);
+    }
+
+    if normalized_pathname == "/organize" {
+        return Some(ORGANIZE_PAGE_REGION_ID);
     }
 
     if normalized_pathname.starts_with("/cleanup") {

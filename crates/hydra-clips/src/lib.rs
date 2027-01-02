@@ -6,6 +6,7 @@
 //! sound played is kept beside ([`sound`]). Nothing is written on the disk
 //! until a clip is asked for ([`save`]).
 
+pub mod cut;
 pub mod ring;
 pub mod save;
 pub mod sound;

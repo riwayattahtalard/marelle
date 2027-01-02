@@ -50,16 +50,22 @@ pub fn nothing() -> &'static str {
     )
 }
 
+/// "31/12/2026"
+pub fn day(at: i64) -> String {
+    chrono::DateTime::from_timestamp_millis(at)
+        .map(|at| {
+            at.with_timezone(&chrono::Local)
+                .format(if french() { "%d/%m/%Y" } else { "%Y-%m-%d" })
+                .to_string()
+        })
+        .unwrap_or_default()
+}
+
 /// "31/12/2026 · ROG"
 pub fn line(capture: &Capture) -> String {
-    let day = chrono::DateTime::from_timestamp_millis(capture.at).map(|at| {
-        at.with_timezone(&chrono::Local)
-            .format(if french() { "%d/%m/%Y" } else { "%Y-%m-%d" })
-            .to_string()
-    });
-    let source = Some(capture.source.clone()).filter(|s| !s.is_empty());
-    day.into_iter()
-        .chain(source)
+    [day(capture.at), capture.source.clone()]
+        .into_iter()
+        .filter(|part| !part.is_empty())
         .collect::<Vec<_>>()
         .join(" · ")
 }
@@ -124,6 +130,15 @@ pub fn tile(capture: &Capture, picture: Option<AnyElement>, width: f32, s: Sizes
                         .child(line(capture)),
                 ),
         )
+}
+
+/// A clip can be cut where its file is.
+pub fn can_cut(capture: &Capture) -> bool {
+    capture.kind == Kind::Video && capture.path.is_some()
+}
+
+pub fn cut_word() -> &'static str {
+    say("Cut", "Couper")
 }
 
 /// An address, and its picture once it is loaded.

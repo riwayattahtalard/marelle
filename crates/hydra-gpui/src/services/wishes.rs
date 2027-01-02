@@ -81,13 +81,13 @@ impl<T> Clone for Load<T> {
     }
 }
 
-struct Kept<T> {
+pub(super) struct Kept<T> {
     load: Load<T>,
     /// When to ask again; none while asking.
     due: Option<Instant>,
 }
 
-type Slot<T> = RefCell<Option<Kept<T>>>;
+pub(super) type Slot<T> = RefCell<Option<Kept<T>>>;
 
 thread_local! {
     static WISHES: Slot<Wish> = const { RefCell::new(None) };
@@ -182,7 +182,7 @@ fn own_server() -> bool {
     hydra_core::own_server::saved().is_some() || hydra_core::own_server::overridden()
 }
 
-fn sampled() -> bool {
+pub(super) fn sampled() -> bool {
     std::env::var_os("HYDRA_DEV_WISHES").is_some()
 }
 
@@ -237,7 +237,7 @@ pub fn of(shop: &str, object_id: &str) -> Option<Wish> {
         .cloned()
 }
 
-fn get<T: DeserializeOwned + Send + 'static>(
+pub(super) fn get<T: DeserializeOwned + Send + 'static>(
     slot: &'static std::thread::LocalKey<Slot<T>>,
     path: &'static str,
     fresh: Duration,
@@ -330,6 +330,7 @@ fn get<T: DeserializeOwned + Send + 'static>(
 pub fn forget() {
     WISHES.with(|s| *s.borrow_mut() = None);
     FREE.with(|s| *s.borrow_mut() = None);
+    super::release_calendar::forget();
 }
 
 /// Changes the list on screen at once.
@@ -405,8 +406,8 @@ pub fn add(shop: &str, object_id: &str, title: &str, cx: &mut App) {
     super::server_away::tell(
         Kind::Success,
         say(
-            "Followed: you will be told of its next discount",
-            "Jeu suivi : vous saurez quand son prix baisse",
+            "Followed: you will be told of its next discount, or when it comes out",
+            "Jeu suivi : vous saurez quand son prix baisse, ou quand il sort",
         ),
         String::new(),
         cx,

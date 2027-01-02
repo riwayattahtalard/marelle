@@ -34,6 +34,7 @@ const ALLY_XBOX_BUTTON: &str = "big-picture-ally-xbox-button";
 const HOME_APP: &str = "big-picture-home-app";
 const TEXT_SIZE: &str = "big-picture-text-size";
 const BREAK_REMINDER: &str = "big-picture-break-reminder";
+const SCREENSAVER: &str = "big-picture-screensaver"; // Dev-OS fork
 const POSITION_SELECT_ID: &str = "big-picture-diagnostics-position-select";
 
 fn set(key: &'static str, value: Value, cx: &mut gpui::App) {
@@ -397,6 +398,29 @@ pub fn render(width: f32, window: &mut Window) -> AnyElement {
                             before_size
                         }),
                     )
+                    .with(FocusDirection::Down, item(SCREENSAVER)),
+            )
+            .render(window),
+        );
+    }
+    {
+        use crate::big_picture::screensaver as saver;
+        let options = saver::CHOICES
+            .iter()
+            .map(|minutes| DropdownOption::new(minutes.to_string(), saver::label(*minutes)))
+            .collect();
+        input_items.push(
+            DropdownSelect::new(
+                SCREENSAVER,
+                saver::minutes().to_string(),
+                options,
+                |value, _, cx| saver::set(value.parse().unwrap_or(0), cx),
+            )
+            .label(saver::title())
+            .width(width)
+            .navigation_overrides(
+                FocusOverrides::new()
+                    .with(FocusDirection::Up, item(BREAK_REMINDER))
                     .with(FocusDirection::Down, item(ENABLE_DIAGNOSTICS)),
             )
             .render(window),
@@ -407,7 +431,7 @@ pub fn render(width: f32, window: &mut Window) -> AnyElement {
         ENABLE_DIAGNOSTICS,
         "settings_enable_diagnostics",
         diagnostics,
-        item(BREAK_REMINDER),
+        item(SCREENSAVER),
         if diagnostics {
             item(POSITION_SELECT_ID)
         } else {

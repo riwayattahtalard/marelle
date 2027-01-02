@@ -30,6 +30,8 @@ pub(crate) fn action_label(action: Action) -> &'static str {
         Action::OpenBigPicture => t("Open Big Picture", "Ouvrir Big Picture"),
         Action::ToggleOverlay => t("Open the overlay", "Ouvrir l'overlay"),
         Action::SaveClip => t("Save a clip", "Enregistrer un extrait"),
+        Action::HoldGame => t("Pause the game", "Mettre le jeu en pause"),
+        Action::Microphone => t("Microphone of a call", "Micro du vocal"),
     }
 }
 
