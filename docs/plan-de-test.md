@@ -748,3 +748,69 @@ Il faut le serveur en version 0.9.0, et la même version de Marelle sur les deux
   - Faire : sur la page du téléphone, **Jeux**, **Télécharger sur le PC**, chercher un petit jeu, **Voir les versions**, en choisir une, toucher deux fois **Télécharger**. Recommencer avec le même jeu.
   - Attendu : les mêmes versions que sur le PC. Le téléchargement part dans le dossier habituel et se suit dans **Mon PC**. La seconde fois, c'est refusé : il est déjà dans les téléchargements.
   - Note :
+
+## 21. Vocal, pause, extraits et autres ajouts de janvier 2027
+
+Il faut le serveur en version 0.11.0.
+
+- [ ] **21.1 · Parler avec un ami (P1)** — jamais essayé entre deux vrais PC
+  - Avant : deux comptes amis sur le même serveur en 0.11.0, un casque sur chaque PC.
+  - Faire : ouvrir **Vocal**, créer un salon, inviter l'ami, qui accepte. Parler chacun à son tour, puis ensemble, puis pendant un jeu. Couper et rétablir le micro.
+  - Attendu : on s'entend clairement, sans écho ni retard gênant. Le nom de celui qui parle s'allume. Sans parler, le clavier et le ventilateur ne passent pas.
+  - Note :
+- [ ] **21.2 · Mettre un jeu en pause (P1)** — jamais essayé avec un vrai jeu
+  - Faire : lancer un jeu hors ligne, le mettre en pause depuis sa page, puis le reprendre. Recommencer avec M1/M2 et depuis le téléphone. Une fois, fermer Marelle pendant la pause.
+  - Attendu : le jeu s'arrête net, sans son, puis reprend où il en était. Fermer Marelle le fait reprendre. Ne pas essayer avec un jeu en ligne : il serait déconnecté.
+  - Note :
+- [ ] **21.3 · Revenir à une ancienne sauvegarde (P1)** — jamais essayé pour de vrai
+  - Avant : un jeu avec plusieurs sauvegardes envoyées. Garder une copie de la sauvegarde à part.
+  - Faire : dans les sauvegardes du jeu, choisir une ancienne version. Recommencer depuis la page du téléphone.
+  - Attendu : le jeu s'ouvre avec l'ancienne partie, et celle d'avant reste dans la liste.
+  - Note :
+- [ ] **21.4 · Heures de téléchargement (P2)**
+  - Faire : **Réglages > Téléchargements** : choisir des heures et la pause pendant le jeu. Lancer un téléchargement, puis un jeu.
+  - Attendu : le téléchargement attend pendant le jeu et en dehors des heures, puis reprend seul.
+  - Note :
+- [ ] **21.5 · Couper un extrait (P1)**
+  - Avant : un extrait pris avec Alt+G ou M1/M2, si possible juste après un succès.
+  - Faire : **Bibliothèque > Captures et extraits**, **Couper** sur l'extrait (X en Big Picture). Changer le début et la fin, toucher le bouton du succès, **Enregistrer cette partie**.
+  - Attendu : un second fichier apparaît à côté, image et son ensemble. L'original est toujours là. Il peut commencer jusqu'à deux secondes plus tôt que choisi.
+  - Note :
+- [ ] **21.6 · Sorties à venir (P2)**
+  - Faire : ouvrir la page des prix suivis, en bas : **Ce qui sort bientôt**. Suivre un jeu qui sort dans les prochains jours.
+  - Attendu : les dates sont justes, et une notification arrive le jour de la sortie.
+  - Note :
+- [ ] **21.7 · Page « En ce moment » et notifications (P1)** — jamais essayé sur un vrai téléphone
+  - Avant : serveur en 0.11.0, notifications activées (20.5).
+  - Faire : lancer un jeu sur le PC, ouvrir **En ce moment** sur le téléphone, obtenir un succès, laisser la batterie de la ROG descendre.
+  - Attendu : le jeu et sa durée se suivent sur le téléphone, et les notifications choisies arrivent.
+  - Note :
+- [ ] **21.8 · Réponses rapides (P3)**
+  - Faire : dans une discussion, toucher une des réponses toutes prêtes, dans la fenêtre et sur le téléphone.
+  - Attendu : elle part aussitôt.
+  - Note :
+- [ ] **21.9 · Écran de veille (P2)**
+  - Faire : en Big Picture, ne toucher à rien pendant cinq minutes, puis appuyer sur A. Le délai est dans **Réglages > Big Picture**.
+  - Attendu : vos jeux et vos captures défilent avec l'heure. La première touche ramène Big Picture sans rien ouvrir. Rien ne s'affiche pendant un jeu.
+  - Note :
+- [ ] **21.10 · Succès dans l'overlay (P2)** — jamais essayé dans un vrai jeu
+  - Faire : dans un jeu qui a des succès, ouvrir l'overlay (Alt+H ou M1/M2).
+  - Attendu : le compte des succès, les cinq prochains, puis votre note. Un succès secret reste secret.
+  - Note :
+- [ ] **21.11 · Batterie de la manette (P2)**
+  - Faire : brancher une manette sans fil, regarder le haut de Big Picture.
+  - Attendu : sa batterie est affichée, et un message prévient en jeu quand il en reste 15 %.
+  - Note :
+- [ ] **21.12 · Modifier plusieurs jeux (P2)**
+  - Faire : **Bibliothèque > Trier mes jeux**, cocher quelques jeux, changer le statut, la collection, les favoris. Recommencer en Big Picture.
+  - Attendu : tous les jeux cochés changent, et eux seulement.
+  - Note :
+- [ ] **21.13 · Réglages conseillés (P2)** — jamais essayé entre deux vrais joueurs
+  - Avant : serveur en 0.11.0.
+  - Faire : menu d'un jeu, **Performance**, tout en bas : **Partager les miens**. Sur le compte de l'ami, **Reprendre**.
+  - Attendu : l'ami voit la machine et les valeurs, et elles s'appliquent à son prochain lancement.
+  - Note :
+- [ ] **21.14 · Amazon Games et itch.io (P3)** — jamais essayé avec ces magasins installés
+  - Faire : **Réglages > Intégrations**, la carte des magasins, **Activer** ou **Synchroniser**.
+  - Attendu : leurs jeux installés arrivent dans la bibliothèque et se lancent.
+  - Note :

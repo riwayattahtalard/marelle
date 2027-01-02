@@ -78,12 +78,13 @@ jobs:
           cargo test --locked --no-fail-fast --lib --tests
           -p hydra-recomp -p hydra-update -p hydra-core -p hydra-overlay-protocol
           -p hydra-emulators -p hydra-launch -p hydra-cloud-save -p hydra-capture
-          -p hydra-clips -p hydra-home-app
+          -p hydra-clips -p hydra-home-app -p hydra-voice
       # the app and its own server understand each other, also when the
       # server is switched off for a while
       - run: npm ci --omit=dev --ignore-scripts
         working-directory: server
       - run: cargo test --locked -p hydra-core --test local_server -- --ignored
+      - run: cargo test --locked -p hydra-core --test voice -- --ignored
       - run: cargo test --locked -p hydra-cloud-save --test server_away -- --ignored
 
   app:
