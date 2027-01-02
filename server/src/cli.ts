@@ -7,6 +7,7 @@ import { backupDaily } from "./backup.ts";
 import { catalogue, db } from "./db.ts";
 import { usedBytes } from "./files.ts";
 import { MoveError, moveTo } from "./move.ts";
+import { putBack } from "./save-versions.ts";
 
 const HELP = `Commands:
   users                          the accounts, and the room each one uses
@@ -70,16 +71,8 @@ switch (command) {
     break;
   case "restore-save": {
     const row = db.get("SELECT * FROM snapshots WHERE id = ?", args[0] ?? "") ?? fail("No save with this id");
-    const old = db.get("SELECT * FROM snapshot_history WHERE snapshot_id = ? AND version = ?", row.id, Number(args[1])) ?? fail("This version isn't kept");
-    const files = JSON.parse(old.manifest).files as { sizeBytes: number }[];
-    db.tx(() => {
-      db.run("INSERT OR REPLACE INTO snapshot_history VALUES (?, ?, ?, ?, ?)", row.id, row.version, row.manifest, row.aggregate_hash, row.updated_at);
-      db.run(
-        "UPDATE snapshots SET version = version + 1, manifest = ?, aggregate_hash = ?, file_count = ?, total_size = ?, updated_at = ? WHERE id = ?",
-        old.manifest, old.aggregate_hash, files.length, files.reduce((sum, file) => sum + file.sizeBytes, 0), new Date().toISOString(), row.id,
-      );
-    });
-    console.log(`Version ${args[1]} is back, as version ${row.version + 1}. The app offers it at the next sync.`);
+    const version = await putBack(row.user_id, row.id, Number(args[1])).catch((error) => fail(`Refused: ${error.message}`));
+    console.log(`Version ${args[1]} is back, as version ${version}. The app offers it at the next sync.`);
     break;
   }
   case "backup": {

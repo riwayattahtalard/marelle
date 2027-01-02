@@ -21,6 +21,10 @@ export interface Port {
   released: string;
   /** Runs on a PC with Windows, and can be downloaded */
   pc: boolean;
+  /** Announced, nothing to download yet */
+  soon?: boolean;
+  /** The day the catalog took it in */
+  added?: string;
 }
 type Ports = Record<string, Port>;
 
@@ -67,6 +71,7 @@ export async function readPorts(chunks: AsyncIterable<string>): Promise<Ports> {
       name: text(one.name, 120), cover: typeof one.cover === "string" && URL.canParse(one.cover) && one.cover.startsWith("https:") ? one.cover : null,
       game: text(one.game, 120), origin: text(one.origin, 40), short: text(one.origin, 40), blurb: text(one.blurb), version: text(one.version, 40), size: text(one.size, 20), needs: text(one.needs, 200),
       released: text(one.released_at, 30) || text(one.released, 30), pc: Array.isArray(one.systems) && one.systems.includes("windows") && !one.soon,
+      ...(one.soon ? { soon: true, added: text(one.added, 30) } : {}),
     };
   }
   if (!Object.keys(ports).length) throw new Error("The catalog of the ports is empty");
@@ -83,7 +88,7 @@ async function load() {
     if (!response.ok || !response.body) throw new Error(`answered ${response.status}`);
     // A port that left the catalog keeps its name and cover, but isn't offered
     const now = await readPorts(response.body.pipeThrough(new TextDecoderStream()) as unknown as AsyncIterable<string>);
-    const gone = Object.entries(known ?? {}).filter(([id]) => !Object.hasOwn(now, id)).map(([id, port]) => [id, { ...port, pc: false }]);
+    const gone = Object.entries(known ?? {}).filter(([id]) => !Object.hasOwn(now, id)).map(([id, port]) => [id, { ...port, pc: false, soon: false }]);
     known = { ...Object.fromEntries(gone), ...now };
     keep(KEY, known);
   } catch (error) {
@@ -112,6 +117,14 @@ export function portOf(objectId: string): Port | null {
   known ??= cached<Ports>(KEY);
   const id = objectId.slice(PREFIX.length).toLowerCase();
   return known && Object.hasOwn(known, id) ? known[id]! : null;
+}
+
+/** Those that are announced, the latest first. */
+export function soonPorts(): { objectId: string; port: Port }[] {
+  known ??= cached<Ports>(KEY);
+  return Object.entries(known ?? {}).filter(([, port]) => port.soon)
+    .sort(([, a], [, b]) => (b.added ?? "").localeCompare(a.added ?? ""))
+    .map(([id, port]) => ({ objectId: PREFIX + id, port }));
 }
 
 /** Those a PC can install, the latest first; every word asked is in the name, the game or the console. */

@@ -6,12 +6,11 @@ import { requireUser } from "../auth.ts";
 import { db, type Row } from "../db.ts";
 import { assertRoom, downloadUrl, pathOf, uploadUrl } from "../files.ts";
 import { ApiError, route, str, type Ctx } from "../http.ts";
+import { keepVersion, putBack, versionsOf } from "../save-versions.ts";
 import { longId, nowIso, parseJson } from "../util.ts";
 
 const HASH = /^[a-f0-9]{64}$/;
 const PENDING_MS = 6 * 60 * 60 * 1000;
-/** The versions kept beside the current one, for `cli.ts saves restore`. */
-const HISTORY = 3;
 
 interface SaveFile { variantId: string; rawPath: string; relativePath: string; hash: string; sizeBytes: number; lastModifiedAt: string; stateMetadata?: unknown }
 interface Manifest { shop: string; objectId: string; recompilationSlug?: string; customPathRawPaths: unknown[]; variants: unknown[]; files: SaveFile[] }
@@ -69,6 +68,18 @@ route("GET", "/profile/cloud-saves/snapshot-download-urls", (ctx) => {
   return manifest.files.map((file) => ({ ...file, downloadUrl: downloadUrl(ctx.base, blobKey(row.user_id, file.hash)) }));
 });
 
+// ---- the older ones, which the app shows and puts back
+
+route("GET", "/profile/cloud-saves/versions", (ctx) => {
+  const row = db.get("SELECT * FROM snapshots WHERE user_id = ? AND game_key = ?", requireUser(ctx), queryKey(ctx));
+  return row ? { snapshotId: row.id, versions: versionsOf(row) } : { snapshotId: null, versions: [] };
+});
+route("POST", "/profile/cloud-saves/versions", async (ctx) => {
+  const userId = requireUser(ctx);
+  const { snapshotId, version } = await ctx.json();
+  return { version: await putBack(userId, String(snapshotId ?? ""), Number(version)) };
+});
+
 const versionOf = (userId: string, key: string) => (db.get("SELECT version FROM snapshots WHERE user_id = ? AND game_key = ?", userId, key)?.version ?? 0) as number;
 
 route("POST", "/profile/cloud-saves/prepare-snapshot", async (ctx) => {
@@ -121,10 +132,7 @@ route("POST", "/profile/cloud-saves/commit-snapshot", async (ctx) => {
       snapshotId: current?.id ?? longId(), version: pending.base_version + 1, fileCount: files.length,
       totalSizeBytes: files.reduce((sum, file) => sum + file.sizeBytes, 0), aggregateHash: pending.aggregate_hash,
     };
-    if (current) {
-      db.run("INSERT OR REPLACE INTO snapshot_history VALUES (?, ?, ?, ?, ?)", current.id, current.version, current.manifest, current.aggregate_hash, current.updated_at);
-      db.run("DELETE FROM snapshot_history WHERE snapshot_id = ? AND version <= ?", current.id, current.version - HISTORY);
-    }
+    if (current) keepVersion(current);
     db.run(
       `INSERT INTO snapshots VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (id) DO UPDATE SET version = excluded.version,
          aggregate_hash = excluded.aggregate_hash, manifest = excluded.manifest, file_count = excluded.file_count,

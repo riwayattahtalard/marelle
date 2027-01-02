@@ -22,7 +22,8 @@ if(buttons.length){const acts=el("div","acts");acts.append(...buttons);p.append(
 const room=n=>{const g=n/1073741824;return g>=1000?(g/1024).toLocaleString(undefined,{maximumFractionDigits:1})+" T"+W.octet:Math.round(g)+" G"+W.octet};
 function draw(box,pc,s){const out=[];const facts=[];if(s.battery)facts.push(W.battery+" "+s.battery.percent+" %"+(s.battery.plugged?" ("+W.plugged+")":""));for(const d of s.disks??[])facts.push(W.free.replace("{disk}",d.name).replace("{size}",room(d.free)));
 if(facts.length)out.push(el("p","meta",facts.join(" · ")));const part=(title,cards)=>{if(cards.length)out.push(el("h2","",title),...cards)};
-part(W.running,s.running.map(g=>card(g.title??g.key,g.minutes+" min",null,[button(pc,W.close,{action:"close",...split(g.key)},true,W.closeSure)])));
+part(W.running,s.running.map(g=>{const one=split(g.key),b=[];if(g.canHold)b.push(button(pc,g.held?W.unhold:W.hold,{action:g.held?"unhold":"hold",...one},!g.held));b.push(button(pc,W.close,{action:"close",...one},true,W.closeSure));
+const p=card(g.title??g.key,g.minutes+" min"+(g.held?" · "+W.held:""),null,b),a=el("a","",W.follow);a.href="/phone/now";const m=el("p","meta");m.append(a);p.append(m);return p}));
 part(W.downloads,s.downloads.map(d=>{const g=split(d.key),line=[W[d.state],Math.round(d.progress*100)+" %"];if(d.speed)line.push((d.speed/1048576).toFixed(1)+" M"+W.octet+"/s");if(d.seconds)line.push(W.left+" "+long(d.seconds));
 const b=[];if(d.state==="active")b.push(button(pc,W.pause,{action:"download-pause",...g},true));if(d.state==="paused"||d.state==="error"||d.state==="queued")b.push(button(pc,W.resume,{action:"download-resume",...g},true));if(d.state==="queued")b.push(button(pc,W.first,{action:"download-first",...g},true));
 return card(d.title??d.key,line.join(" · "),d.progress,b)}));

@@ -23,6 +23,12 @@ const MAX_GAMES = 5000;
 const ACTIONS: Record<string, boolean> = {
   launch: true,
   close: true,
+  // Puts the running game to sleep and wakes it
+  hold: true,
+  unhold: true,
+  // Of whatever game is in front on the PC
+  screenshot: false,
+  clip: false,
   stream: true,
   "download-pause": true,
   "download-resume": true,

@@ -51,6 +51,19 @@ test("a cloud save goes up, comes back whole, and refuses a stale version", asyn
   assert.equal(await (await fetch(urls[1].downloadUrl)).text(), "two!");
   assert.equal((await fetch(urls[1].downloadUrl.replace(/sign=.{4}/, "sign=AAAA"))).status, 403);
 
+  // The version before is kept, and comes back as the newest
+  const { snapshotId, versions } = await ok(user, "GET", `/profile/cloud-saves/versions?${query}`);
+  assert.equal(snapshotId, snapshot.id);
+  assert.deepEqual(versions.map((one: any) => [one.version, one.totalSizeBytes, one.current]), [[2, 7, true], [1, 6, false]]);
+  assert.equal((await call(user, "POST", "/profile/cloud-saves/versions", { snapshotId, version: 2 })).status, 404);
+  assert.equal((await call(await account("trent"), "POST", "/profile/cloud-saves/versions", { snapshotId, version: 1 })).status, 404);
+  assert.deepEqual(await ok(user, "POST", "/profile/cloud-saves/versions", { snapshotId, version: 1 }), { version: 3 });
+  const [back] = await ok(user, "GET", `/profile/cloud-saves/snapshots?${query}`);
+  assert.deepEqual([back.version, back.aggregateHash, back.totalSizeBytes], [3, first.snapshotHash, 6]);
+  // And that can be undone
+  assert.deepEqual(await ok(user, "POST", "/profile/cloud-saves/versions", { snapshotId, version: 2 }), { version: 4 });
+  assert.deepEqual((await ok(user, "GET", `/profile/cloud-saves/versions?${query}`)).versions.map((one: any) => one.version), [4, 3, 2, 1]);
+
   const stranger = await account("mallory");
   assert.equal((await call(stranger, "GET", `/profile/cloud-saves/snapshot-download-urls?snapshotId=${snapshot.id}`)).status, 404);
   assert.equal((await commit(stranger, second.pendingSnapshotId)).status, 404);

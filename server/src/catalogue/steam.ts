@@ -65,6 +65,16 @@ export async function fetchItems(appIds: string[], language = "english"): Promis
   return answer.response?.store_items ?? [];
 }
 
+/** The games to come that Steam's players wait for most. */
+export async function fetchUpcoming(count = 80): Promise<any[]> {
+  const answer = await store("IStoreQueryService/Query", {
+    query: { start: 0, count, sort: 12, filters: { coming_soon_only: true, type_filters: { include_games: true } } },
+    context: { language: "english", country_code: "US" },
+    data_request: REQUEST,
+  });
+  return answer.response?.store_items ?? [];
+}
+
 /** Every released game, 1000 at a time, or only the first `pages` of the most popular. */
 /** How far the whole list got: a PC is often turned off before the end. */
 const PROGRESS = "job-progress:steam";

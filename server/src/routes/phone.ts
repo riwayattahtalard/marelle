@@ -33,7 +33,7 @@ const TEXTS = {
     all: "Tout", todo: "À faire", playing: "En cours", finished: "Terminé", abandoned: "Abandonné", noStatus: "Sans statut", status: "Statut", note: "Note", noteHint: "Où j'en suis, un code, une idée…",
     save: "Enregistrer", played: "Temps de jeu", last: "Dernière partie", never: "Jamais lancé", achievements: "Succès", savedNote: "Enregistré.", now: "En ce moment",
     hours: "de jeu", days: "jours joués", games: "jeux lancés", streak: "jours de suite", year: "Année", month: "Mois", before: "Avant", after: "Après", top: "Vos jeux", nothing: "Rien sur cette période.",
-    copies: "Copies du serveur", copiesText: "Une copie par jour, les sept dernières sont gardées.", noCopies: "Aucune copie pour l'instant.", cloud: "Sauvegardes des jeux", noCloud: "Aucune sauvegarde pour l'instant.", used: "utilisés sur le serveur", files: "fichiers", file: "fichier", back: "Bibliothèque", choose: "Choisir",
+    copies: "Copies du serveur", copiesText: "Une copie par jour, les sept dernières sont gardées.", noCopies: "Aucune copie pour l'instant.", cloud: "Sauvegardes des jeux", noCloud: "Aucune sauvegarde pour l'instant.", used: "utilisés sur le serveur", files: "fichiers", file: "fichier", olderSaves: "Versions d'avant", back: "Bibliothèque", choose: "Choisir",
   },
   en: {
     library: "Library", gamesTab: "Games", tonight: "Tonight", recomps: "Ports", friends: "Friends", allAchievements: "See the achievements", pc: "My PC", wishes: "Wishlist", bilan: "Look back", saves: "Copies", captures: "Captures", goals: "Goals", otherGame: "A game you don't have", getIt: "Download on the PC", goalOf: "of", goalFinished: "games finished", goalHours: "hours played", goalDays: "days with a game", signIn: "Sign in", signOut: "Sign out", login: "Username or email", password: "Password",
@@ -41,7 +41,7 @@ const TEXTS = {
     all: "All", todo: "To play", playing: "Playing", finished: "Finished", abandoned: "Given up", noStatus: "No status", status: "Status", note: "Note", noteHint: "Where I stopped, a code, an idea…",
     save: "Save", played: "Time played", last: "Last played", never: "Never launched", achievements: "Achievements", savedNote: "Saved.", now: "Right now",
     hours: "played", days: "days with a game", games: "games", streak: "days in a row", year: "Year", month: "Month", before: "Before", after: "After", top: "Your games", nothing: "Nothing in this period.",
-    copies: "Copies of the server", copiesText: "One copy a day, the last seven are kept.", noCopies: "No copy yet.", cloud: "Saves of the games", noCloud: "No save yet.", used: "used on the server", files: "files", file: "file", back: "Library", choose: "Choose",
+    copies: "Copies of the server", copiesText: "One copy a day, the last seven are kept.", noCopies: "No copy yet.", cloud: "Saves of the games", noCloud: "No save yet.", used: "used on the server", files: "files", file: "file", olderSaves: "Earlier versions", back: "Library", choose: "Choose",
   },
 };
 export type Texts = (typeof TEXTS)["fr"];
@@ -143,8 +143,8 @@ export const time = (seconds: number) => {
   return minutes < 60 ? `${minutes} min` : minutes < 600 ? `${Math.floor(minutes / 60)} h${minutes % 60 ? ` ${String(minutes % 60).padStart(2, "0")}` : ""}` : `${Math.round(minutes / 60)} h`;
 };
 export const day = (locale: string, at: string | number) => new Date(at).toLocaleDateString(locale, { dateStyle: "medium" });
-const moment = (locale: string, at: string | number) => new Date(at).toLocaleString(locale, { dateStyle: "medium", timeStyle: "short" });
-const size = (locale: string, bytes: number) => {
+export const moment = (locale: string, at: string | number) => new Date(at).toLocaleString(locale, { dateStyle: "medium", timeStyle: "short" });
+export const size = (locale: string, bytes: number) => {
   const [value, unit] = bytes >= 1024 ** 3 ? [bytes / 1024 ** 3, "G"] : bytes >= 1024 ** 2 ? [bytes / 1024 ** 2, "M"] : [Math.ceil(bytes / 1024), "K"];
   return `${value.toLocaleString(locale, { maximumFractionDigits: 1 })} ${unit}${locale === "fr" ? "o" : "B"}`;
 };
@@ -160,7 +160,7 @@ mine("/phone", async (ctx, userId, texts) => {
   await readyFor(rows.map((row) => row.object_id));
   const games = userGames(ctx.base, userId, await resolveRows(rows)).filter((game) => !wanted || game.playStatus === wanted);
   const now = currentSession(userId);
-  const live = now ? `<a class="game" href="${pageOf(now.shop, now.objectId)}"><p class="panel row"><span>${texts.now} : <b>${escape(titleOf(userId, now.shop, now.objectId))}</b></span><span>${time(now.seconds)}</span></p></a>` : "";
+  const live = now ? `<a class="game" href="/phone/now"><p class="panel row"><span>${texts.now} : <b>${escape(titleOf(userId, now.shop, now.objectId))}</b></span><span>${time(now.seconds)}</span></p></a>` : "";
   const filters = `<nav class="small">${[undefined, ...STATUSES].map((status) => `<a href="/phone${status ? `?status=${status}` : ""}"${status === wanted ? ' aria-current="true"' : ""}>${texts[status ?? "all"]}</a>`).join("")}</nav>`;
   const grid = games.map((game) => {
     const name = named(game.shop, game.objectId, game.title);
@@ -242,17 +242,18 @@ mine("/phone/bilan", async (ctx, userId, texts) => {
 
 // ---- what is kept safe
 
+/** The game of a cloud save. */
+export function saveName(userId: string, row: Row) {
+  const [kind, ...rest] = String(row.game_key).split(":");
+  return kind === "recompilation" ? named("launchbox", `ext_${rest.join(":")}`, `ext_${rest.join(":")}`) : titleOf(userId, kind!, rest.join(":"));
+}
 mine("/phone/saves", async (ctx, userId, texts) => {
   const locale = localeOf(ctx);
   const copies = existsSync(BACKUPS) ? backupsIn(BACKUPS).reverse() : [];
   const saves = db.all("SELECT * FROM snapshots WHERE user_id = ? ORDER BY updated_at DESC", userId);
-  const nameOf = (row: Row) => {
-    const [kind, ...rest] = String(row.game_key).split(":");
-    return kind === "recompilation" ? named("launchbox", `ext_${rest.join(":")}`, `ext_${rest.join(":")}`) : titleOf(userId, kind!, rest.join(":"));
-  };
   const line = (name: string, meta: string, value: string) => `<div class="panel"><div class="row"><b>${escape(name)}</b><span>${value}</span></div><span class="meta">${meta}</span></div>`;
   const body = `<h2>${texts.copies}</h2><p>${texts.copiesText}</p>${copies.map((file) => line(day(locale, `${file.slice(5, 15)}T12:00:00Z`), "", size(locale, statSync(join(BACKUPS, file)).size))).join("") || `<p>${texts.noCopies}</p>`}
-<h2>${texts.cloud}</h2><p>${size(locale, await usedBytes(userId))} ${texts.used} (${size(locale, config.quotaBytes)})</p>${saves.map((row) => line(nameOf(row), `${moment(locale, row.updated_at)} · ${row.file_count} ${row.file_count === 1 ? texts.file : texts.files}`, size(locale, row.total_size))).join("") || `<p>${texts.noCloud}</p>`}`;
+<h2>${texts.cloud}</h2><p>${size(locale, await usedBytes(userId))} ${texts.used} (${size(locale, config.quotaBytes)})</p>${saves.map((row) => line(saveName(userId, row), `${moment(locale, row.updated_at)} · ${row.file_count} ${row.file_count === 1 ? texts.file : texts.files} · <a href="/phone/saves/${row.id}">${texts.olderSaves}</a>`, size(locale, row.total_size))).join("") || `<p>${texts.noCloud}</p>`}`;
   return show(ctx, "saves", texts.saves, body);
 });
 

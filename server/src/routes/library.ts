@@ -5,8 +5,9 @@ import { removeFile, reserveImage, storedImage } from "../files.ts";
 import { ApiError, list, route, skip, str, take, type Ctx } from "../http.ts";
 import { achievementsOf, ensureGame, findRow, gameAssets, requireRow, resolveRows, userGames } from "../library.ts";
 import { card, findUser, friendIds } from "../people.ts";
+import { tellAchievements } from "../push.ts";
 import { playing, publish } from "../realtime.ts";
-import { longId, nowIso, parseJson } from "../util.ts";
+import { logError, longId, nowIso, parseJson } from "../util.ts";
 import { keepSouvenirs } from "./souvenirs.ts";
 
 const GAMES = "/profile/games";
@@ -159,10 +160,13 @@ route("PUT", `${GAMES}/achievements`, async (ctx) => {
   const game = db.get("SELECT * FROM library WHERE id = ? AND user_id = ?", String(body.id ?? ""), userId);
   if (!game) throw new ApiError(404, "game/not-found");
   if (!Array.isArray(body.achievements) || body.achievements.length > 20_000) throw new ApiError(400, "request/bad-body");
+  const had = new Set(db.all("SELECT name FROM unlocks WHERE user_id = ? AND shop = ? AND object_id = ?", userId, game.shop, game.object_id).map((row) => String(row.name).toUpperCase()));
+  const fresh: { name: string; at: number }[] = [];
   db.tx(() => {
     for (const entry of body.achievements) {
       if (typeof entry?.name !== "string" || !entry.name || entry.name.length > 300) continue;
       const time = seconds(Number(entry.unlockTime) / 1000) * 1000 || Date.now();
+      if (Number(entry.unlockTime) > 0 && !had.has(entry.name.toUpperCase())) fresh.push({ name: entry.name, at: time });
       // The first time it was unlocked is the one that counts
       db.run(
         `INSERT INTO unlocks (user_id, shop, object_id, name, unlock_time, hardcore_time) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT DO UPDATE SET unlock_time = MIN(unlock_time, excluded.unlock_time),
@@ -172,6 +176,7 @@ route("PUT", `${GAMES}/achievements`, async (ctx) => {
     }
   });
   void achievementsOf(game.shop, game.object_id, "en").catch(() => {});
+  void tellAchievements(userId, game.shop, game.object_id, fresh).catch((error) => logError("Notification of a phone", error));
   const souvenirs = await keepSouvenirs(userId, game, body.souvenirs);
   giveBadges(userId);
   const all = db.all("SELECT name, unlock_time FROM unlocks WHERE user_id = ? AND shop = ? AND object_id = ?", userId, game.shop, game.object_id);

@@ -38,6 +38,7 @@ test("messages go both ways, once, and count until they are read", async () => {
   await bobs.send(`/phone/friends/${ana.id}/read`, { seq: got.messages[0].seq });
   assert.doesNotMatch(await bobs.text("/phone/friends"), /Amis \(1\)/);
   const page = await bobs.text(`/phone/friends/${ana.id}`);
+  assert.match(page, /data-quick>J&#39;arrive<|data-quick>J'arrive</);
   assert.doesNotThrow(() => new Function(/<script nonce="[^"]+">([\s\S]*)<\/script>/.exec(page)![1]!));
 });
 

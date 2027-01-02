@@ -39,6 +39,12 @@ import "./routes/phone-recomps.ts";
 import "./routes/phone-downloads.ts";
 import "./routes/phone-achievements.ts";
 import "./routes/phone-friends.ts";
+import "./routes/phone-saves.ts";
+import "./routes/phone-now.ts";
+import "./routes/alerts.ts";
+import "./routes/calendar.ts";
+import "./routes/advice.ts";
+import "./routes/voice.ts";
 import "./routes/wishlist.ts";
 import "./routes/goals.ts";
 

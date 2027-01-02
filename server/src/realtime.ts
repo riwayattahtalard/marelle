@@ -5,6 +5,7 @@ import type { IncomingMessage, Server } from "node:http";
 import { WebSocketServer, type WebSocket } from "ws";
 import { readClaims } from "./auth.ts";
 import { db } from "./db.ts";
+import { baseUrl } from "./http.ts";
 import { friendIds } from "./people.ts";
 import { cable } from "./support.ts";
 import { longId, nowIso } from "./util.ts";
@@ -13,6 +14,10 @@ interface Device { id: string; phone: boolean }
 /** Each account's connections, and the device behind them when it said so. */
 const sockets = new Map<string, Map<WebSocket, Device | null>>();
 const alive = new WeakSet<WebSocket>();
+/** The connections of `voice.ts`, which gives what answers them: it needs this file. */
+const voices = new Set<WebSocket>();
+let startVoice: ((socket: WebSocket, base: string, userId: string, room: string) => void) | undefined;
+export const answerVoice = (answer: NonNullable<typeof startVoice>) => void (startVoice = answer);
 /** The app reports a running game every 3 minutes. */
 const SESSION_MS = 3.5 * 60 * 1000;
 const sessions = new Map<string, { shop: string; objectId: string; startedAt: number; seenAt: number }>();
@@ -107,24 +112,35 @@ export function startRealtime(server: Server) {
       return;
     }
     const token = /^Bearer (.+)$/.exec(String(req.headers.authorization ?? ""))?.[1] ?? "";
-    const claims = url.pathname === "/realtime" ? readClaims(token, "realtime") : null;
+    const claims = url.pathname === "/realtime" || url.pathname === "/voice" ? readClaims(token, "realtime") : null;
     if (!claims) {
       socket.end("HTTP/1.1 401 Unauthorized\r\nConnection: close\r\nContent-Length: 0\r\n\r\n");
+      return;
+    }
+    if (url.pathname === "/voice") {
+      const room = String(url.searchParams.get("room") ?? "");
+      wss.handleUpgrade(req, socket, head, (ws) => {
+        // A PC that vanished must not stay in the room
+        alive.add(ws);
+        ws.on("pong", () => alive.add(ws));
+        ws.on("message", () => alive.add(ws));
+        voices.add(ws);
+        ws.on("close", () => voices.delete(ws));
+        startVoice?.(ws, baseUrl(req), claims.userId, room);
+      });
       return;
     }
     const known = claims.device ? db.get("SELECT id, kind FROM devices WHERE id = ?", claims.device) : undefined;
     const device = known ? { id: known.id, phone: known.kind === "phone" } : null;
     wss.handleUpgrade(req, socket, head, (ws) => connected(ws, claims.userId, device));
   });
+  const check = (socket: WebSocket) => {
+    if (!alive.has(socket)) return socket.terminate();
+    alive.delete(socket);
+    socket.ping();
+  };
   setInterval(() => {
-    for (const open of sockets.values()) {
-      for (const socket of open.keys()) {
-        if (!alive.has(socket)) socket.terminate();
-        else {
-          alive.delete(socket);
-          socket.ping();
-        }
-      }
-    }
+    for (const open of sockets.values()) for (const socket of open.keys()) check(socket);
   }, 45_000).unref();
+  setInterval(() => voices.forEach(check), 15_000).unref();
 }

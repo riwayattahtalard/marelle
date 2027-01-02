@@ -475,6 +475,16 @@ CREATE TABLE IF NOT EXISTS wishes (
   checked_at INTEGER,
   PRIMARY KEY (user_id, shop, object_id)
 ) WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS advice (
+  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  shop TEXT NOT NULL,
+  object_id TEXT NOT NULL,
+  machine TEXT NOT NULL,
+  choices TEXT NOT NULL,
+  words TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  PRIMARY KEY (shop, object_id, user_id, machine)
+) WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS goals (
   user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   scale TEXT NOT NULL,
@@ -514,6 +524,11 @@ addColumn("library", "play_status", "TEXT");
 addColumn("library", "play_status_at", "TEXT");
 // What is installed on a PC and its size, for the account's other PCs; whether
 // its phones may turn it off and on, and the network cards to wake it by
+// When a game that is waited for comes out, and how well Steam knows it; `waited`: it wasn't out at the last look
+addColumn("wishes", "release_at", "INTEGER");
+addColumn("wishes", "release_shown", "TEXT");
+addColumn("wishes", "waited", "INTEGER NOT NULL DEFAULT 0");
+addColumn("wishes", "release_checked", "INTEGER NOT NULL DEFAULT 0");
 addColumn("devices", "installed", "TEXT NOT NULL DEFAULT '{}'");
 addColumn("devices", "power", "INTEGER NOT NULL DEFAULT 0");
 addColumn("devices", "macs", "TEXT NOT NULL DEFAULT '[]'");

@@ -2,6 +2,7 @@
 // read a few times a day; a lower one makes a notification, once.
 
 import { db, type Row } from "./db.ts";
+import { checkReleases } from "./calendar.ts";
 import { ApiError } from "./http.ts";
 import { ensureGames, gameAssets } from "./library.ts";
 import { tell as tellPhones } from "./push.ts";
@@ -70,6 +71,7 @@ export async function addWish(userId: string, shop: string, objectId: string, bo
   } catch (error) {
     logError("Prices", error);
   }
+  await checkReleases(objectId).catch((error) => logError("Releases", error));
   return {};
 }
 

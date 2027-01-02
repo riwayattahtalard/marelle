@@ -7,12 +7,12 @@ import { createCipheriv, createECDH, createHmac, createPrivateKey, generateKeyPa
 import { db, type Row } from "./db.ts";
 import { freeGames } from "./free-games.ts";
 import { ApiError } from "./http.ts";
-import { findRow, gameAssets } from "./library.ts";
+import { achievementsOf, findRow, gameAssets } from "./library.ts";
 import { portOf, readyFor } from "./ports.ts";
 import { logError, nowIso, parseJson } from "./util.ts";
 
 /** What a phone can be told; each one is its player's choice. */
-export const KINDS = ["ready", "prices", "free", "messages"] as const;
+export const KINDS = ["ready", "achievements", "prices", "free", "releases", "messages", "voice", "battery", "saves", "server"] as const;
 export type Kind = (typeof KINDS)[number];
 export interface Note { title: string; body: string; /** The page it opens. */ to: string; /** A newer one takes the place of the one with the same tag. */ tag: string }
 type Words = Record<"fr" | "en", Note>;
@@ -131,18 +131,38 @@ export const tell = (userId: string, kind: Kind, words: Words) => void push(user
 
 // ---- what is told
 
-/** A game that a PC has and hadn't. Many at once: a new disk, or a first look. */
-async function nameOf(userId: string, shop: string, objectId: string): Promise<string> {
+export async function nameOf(userId: string, shop: string, objectId: string): Promise<string> {
   await readyFor([objectId]);
   return portOf(objectId)?.name ?? gameAssets(shop, objectId, findRow(userId, shop, objectId)?.title ?? null).title;
 }
+const pageOf = (shop: string, objectId: string) => `/phone/game/${encodeURIComponent(shop)}/${encodeURIComponent(objectId)}`;
+
+const JUST_NOW = 10 * 60_000;
+/** Those of `names` unlocked a moment ago: what an account brings in is old. */
+export async function tellAchievements(userId: string, shop: string, objectId: string, fresh: { name: string; at: number }[]) {
+  const names = fresh.filter((one) => Math.abs(Date.now() - one.at) < JUST_NOW).map((one) => one.name.toUpperCase());
+  if (!names.length || !db.get("SELECT 1 FROM push_phones WHERE user_id = ? AND kinds LIKE '%\"achievements\"%'", userId)) return;
+  const title = await nameOf(userId, shop, objectId);
+  const words = async (locale: string) => {
+    const known = new Map((await achievementsOf(shop, objectId, locale).catch(() => [])).map((one) => [one.name.toUpperCase(), one.displayName]));
+    return names.slice(0, 3).map((name) => known.get(name) ?? name).join(", ") + (names.length > 3 ? "…" : "");
+  };
+  const note = { title, to: `${pageOf(shop, objectId)}/achievements`, tag: `achievement:${shop}:${objectId}:${names[0]}` };
+  const many = names.length > 1;
+  tell(userId, "achievements", {
+    fr: { ...note, body: `${many ? `${names.length} succès obtenus` : "Succès obtenu"} : ${await words("fr")}` },
+    en: { ...note, body: `${many ? `${names.length} achievements unlocked` : "Achievement unlocked"}: ${await words("en")}` },
+  });
+}
+
+/** A game that a PC has and hadn't. Many at once: a new disk, or a first look. */
 export async function tellReady(pc: Row, before: Record<string, number>, after: Record<string, number>) {
   const fresh = Object.keys(after).filter((game) => !Object.hasOwn(before, game));
   if (!Object.keys(before).length || !fresh.length || fresh.length > 3) return;
   for (const game of fresh) {
     const [shop, ...rest] = game.split(":");
     const title = await nameOf(pc.user_id, shop!, rest.join(":"));
-    const note = { title, to: `/phone/game/${encodeURIComponent(shop!)}/${encodeURIComponent(rest.join(":"))}`, tag: `ready:${game}` };
+    const note = { title, to: pageOf(shop!, rest.join(":")), tag: `ready:${game}` };
     tell(pc.user_id, "ready", { fr: { ...note, body: `Prêt à jouer sur ${pc.name}.` }, en: { ...note, body: `Ready to play on ${pc.name}.` } });
   }
 }

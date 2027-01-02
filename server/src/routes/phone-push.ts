@@ -11,7 +11,7 @@ import { acting, mine, show } from "./phone.ts";
 const TEXTS = {
   fr: {
     title: "Notifications", what: "Me prévenir quand",
-    ready: "un jeu est prêt sur un de mes PC", prices: "le prix d'un jeu suivi baisse", free: "un jeu devient gratuit", messages: "un ami m'écrit",
+    ready: "un jeu est prêt sur un de mes PC", prices: "le prix d'un jeu suivi baisse", achievements: "j'obtiens un succès", free: "un jeu devient gratuit", releases: "un jeu que j'attends sort", messages: "un ami m'écrit", voice: "un ami m'appelle en vocal", battery: "la batterie d'un PC est presque vide", saves: "une sauvegarde n'a pas pu être copiée", server: "le serveur s'est arrêté, ou a un souci",
     on: "Activer", save: "Enregistrer", off: "Désactiver", test: "Envoyer un essai", active: "Activées sur ce téléphone.", saved: "Enregistré.", sent: "Envoyé : il arrive dans quelques secondes.", unsent: "L'essai n'est pas parti. Désactivez puis activez les notifications.",
     failed: "Le téléphone n'a pas accepté. Vérifiez les notifications de Marelle dans ses réglages.", refused: "Les notifications de Marelle sont refusées dans les réglages du téléphone.",
     https: "Le téléphone n'accepte les notifications que par une adresse sécurisée (https). Sur le Raspberry Pi, lancez une fois : sudo bash /opt/marelle-server/deploy/https.sh, puis ouvrez ici l'adresse qu'il affiche.",
@@ -21,7 +21,7 @@ const TEXTS = {
   },
   en: {
     title: "Notifications", what: "Tell me when",
-    ready: "a game is ready on one of my PCs", prices: "a game I follow gets cheaper", free: "a game is given away", messages: "a friend writes to me",
+    ready: "a game is ready on one of my PCs", prices: "a game I follow gets cheaper", achievements: "I unlock an achievement", free: "a game is given away", releases: "a game I wait for is out", messages: "a friend writes to me", voice: "a friend calls me to talk", battery: "a PC's battery is nearly empty", saves: "a save couldn't be copied", server: "the server stopped, or has a problem",
     on: "Turn on", save: "Save", off: "Turn off", test: "Send a test", active: "On for this phone.", saved: "Saved.", sent: "Sent: it comes in a few seconds.", unsent: "The test didn't go. Turn notifications off, then on again.",
     failed: "The phone didn't accept. Check Marelle's notifications in its settings.", refused: "Marelle's notifications are refused in the phone's settings.",
     https: "The phone takes notifications only from a secure address (https). On the Raspberry Pi, run once: sudo bash /opt/marelle-server/deploy/https.sh, then open the address it shows here.",

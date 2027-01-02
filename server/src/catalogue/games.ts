@@ -235,6 +235,11 @@ export function search(query: Search): { games: Row[]; count: number } {
     releaseDate: `g.released ${direction} NULLS LAST`,
     hydraScore: `g.rating ${direction} NULLS LAST`,
   };
+  // What is announced is in the calendar, not among the latest games
+  if (query.sortBy === "releaseDate" && direction === "DESC") {
+    where.push("(g.released IS NULL OR g.released <= ?)");
+    args.push(Math.floor(Date.now() / 1000));
+  }
   const order: string[] = [];
   const orderArgs: any[] = [];
   const sort = sorts[query.sortBy ?? ""];

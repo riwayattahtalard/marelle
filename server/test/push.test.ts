@@ -3,7 +3,10 @@ import assert from "node:assert/strict";
 import { createDecipheriv, createECDH, createHmac, createPublicKey, verify } from "node:crypto";
 import { test } from "node:test";
 import { config } from "../src/config.ts";
+import { checkPorts } from "../src/calendar.ts";
+import { keep } from "../src/catalogue/games.ts";
 import { encrypt, post, publicKey, tellFreeGames } from "../src/push.ts";
+import { tellAbsence, tellTroubles } from "../src/watch.ts";
 
 const from = (text: string) => Buffer.from(text, "base64url");
 const settle = () => new Promise((done) => setTimeout(done, 60));
@@ -105,6 +108,44 @@ test("a friend's message is told, and what wasn't chosen isn't", async () => {
   await tellFreeGames(async () => [{ ...game, id: "c" }]);
   await settle();
   assert.equal(sent.length, before + 1);
+});
+
+test("what the PC and the server have to say, each once", async () => {
+  await iphone.send("", { endpoint: iphone.endpoint, keys: iphone.keys, kinds: ["achievements", "battery", "saves", "server", "releases"] });
+  const pc = { ...ana, token: (await ok(ana, "POST", "/auth/device", { refreshToken: ana.refresh, kind: "pc", name: "ROG", version: "1" })).accessToken };
+  const alert = (body: object, who = pc) => call(who, "POST", "/profile/devices/mine/alerts", body);
+  const told = async (work: () => unknown) => {
+    const before = sent.length;
+    await work();
+    await settle();
+    return sent.slice(before).map((one) => iphone.open(Buffer.from(one.init.body as Uint8Array)).body);
+  };
+  assert.deepEqual(await told(() => alert({ kind: "battery", percent: 14 })), ["Plus que 14 % de batterie."]);
+  assert.deepEqual(await told(() => alert({ kind: "save", shop: "steam", objectId: "400" })), ["Sa sauvegarde n'a pas pu être copiée depuis ROG."]);
+  for (const body of [{ kind: "text", body: "x" }, { kind: "battery", percent: 400 }, {}]) assert.equal((await alert(body)).status, 400);
+  assert.equal((await alert({ kind: "battery", percent: 5 }, ana)).status, 403, "no device");
+
+  await ok(ana, "POST", "/profile/games", { shop: "steam", objectId: "400" });
+  const { id } = await ok(ana, "GET", "/profile/games/steam/400");
+  const put = (achievements: object[]) => ok(ana, "PUT", "/profile/games/achievements", { id, achievements });
+  keep("achievements:400:fr", [{ name: "FIRST", displayName: "Premier", points: 1 }]);
+  assert.deepEqual(await told(() => put([{ name: "RARE", unlockTime: 1_700_000_000_000 }])), [], "an old one");
+  assert.deepEqual(await told(() => put([{ name: "first", unlockTime: Date.now() }])), ["Succès obtenu : Premier"]);
+  assert.deepEqual(await told(() => put([{ name: "FIRST", unlockTime: Date.now() }])), [], "had already");
+
+  const hour = 60 * 60_000;
+  const start = Date.now();
+  assert.deepEqual(await told(() => tellAbsence(start)), [], "the first start");
+  assert.deepEqual(await told(() => tellAbsence(start + hour / 10)), [], "an update");
+  assert.match((await told(() => tellAbsence(start + 3 * hour)))[0]!, /^Il était arrêté du /);
+  assert.deepEqual(await told(() => tellTroubles(start, 0.01)), ["Sa carte est presque pleine."]);
+  assert.deepEqual(await told(() => tellTroubles(start, 0.01)), []);
+
+  const port = { name: "Dusk", cover: null, game: "Twilight", origin: "GameCube", short: "", blurb: "", version: "", size: "", needs: "", released: "", pc: false };
+  const ports = { dusk: { ...port, soon: true }, dawn: { ...port, name: "Dawn", soon: true } } as Record<string, object>;
+  keep("ports", ports);
+  assert.deepEqual(await told(checkPorts), []);
+  assert.deepEqual((await ok(ana, "GET", "/profile/calendar")).ports.map((one: any) => one.title), ["Dusk", "Dawn"]);
 });
 
 test("it stops: turned off, gone from the phone, signed out", async () => {

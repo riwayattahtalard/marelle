@@ -92,7 +92,7 @@ export async function readBody(req: IncomingMessage, limit = MAX_BODY): Promise<
 const fromProxy = (req: IncomingMessage) =>
   config.trustProxy === "local" ? /^(::ffff:)?127\.0\.0\.1$|^::1$/.test(req.socket.remoteAddress ?? "") : config.trustProxy;
 
-function baseUrl(req: IncomingMessage): string {
+export function baseUrl(req: IncomingMessage): string {
   if (config.publicUrl) return config.publicUrl;
   const forwarded = fromProxy(req) ? String(req.headers["x-forwarded-proto"] ?? "") : "";
   const host = String(req.headers.host ?? `localhost:${config.port}`);

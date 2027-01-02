@@ -116,6 +116,24 @@ test("a game started from the phone page", async () => {
   await ok(pc, "PUT", `/profile/commands/${order.id}`, { state: "done" });
   assert.equal((await (await phone.go(`/phone/order/${order.id}`)).json()).state, "done");
 
+  // The game's pause, and what has no game: a screenshot, a clip
+  for (const [n, action] of ["hold", "screenshot", "clip", "unhold"].entries()) {
+    const id = String(n).repeat(32);
+    assert.equal((await phone.send(`/phone/pc/${named.id}/ask`, { ...order, id, action })).status, 200);
+    const given = await ok(pc, "POST", `/profile/commands/${id}/take`);
+    assert.deepEqual([given.action, given.objectId], [action, action.endsWith("hold") ? "400" : null]);
+    await ok(pc, "PUT", `/profile/commands/${id}`, { state: "refused", reason: "online" });
+  }
+  assert.match(await phone.text("/phone/now"), /id="idle"/);
+  const followed = await phone.text("/phone/now?game=steam:400");
+  assert.match(followed, /id="note"/);
+  assert.match(followed, /Les plus proches/);
+  for (const text of [followed, await phone.text("/phone/pc")]) assert.doesNotThrow(() => new Function(/<script nonce="[^"]+">([\s\S]*)<\/script>/.exec(text)![1]!));
+  assert.deepEqual(await (await phone.go("/phone/now/unlocked?game=steam:400")).json(), { count: 0 });
+  assert.deepEqual(await (await phone.send("/phone/now/note", { game: "steam:400", text: "Au pont" })).json(), { saved: true });
+  assert.match(await phone.text("/phone/now?game=steam:400"), /Au pont/);
+  assert.equal((await phone.send("/phone/now/note", { game: "steam:999999", text: "x" })).status, 404);
+
   // Turned off and on from the page, once the PC said yes to that too
   assert.doesNotMatch(page, /power-off/);
   await ok(pc, "PUT", "/profile/devices/mine", { power: true, macs: ["02:00:00:00:00:01"] });

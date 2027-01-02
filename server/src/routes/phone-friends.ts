@@ -16,13 +16,13 @@ const TEXTS = {
     asked: "Demandes reçues", sent: "Demandes envoyées", accept: "Accepter", refuse: "Refuser", all: "Vos amis", none: "Pas encore d'ami sur ce serveur.", online: "En ligne", offline: "Hors ligne", plays: "Joue à", former: "Autres conversations",
     add: "Ajouter un ami", code: "Son code d'ami ou son pseudo", ask: "Envoyer la demande", mine: "Votre code d'ami", done: "Demande envoyée.",
     "user/not-found": "Personne n'a ce code sur ce serveur.", "friend-request/already-friends": "Vous êtes déjà amis.", "friend-request/already-sent": "La demande est déjà partie.", other: "La demande n'est pas partie. Réessayez plus tard.",
-    write: "Votre message", send: "Envoyer", older: "Messages précédents", empty: "Aucun message pour l'instant.", closed: "Vous ne pouvez plus écrire à cette personne.", failed: "Le message n'est pas parti. Réessayez.", slow: "Trop de messages d'un coup. Attendez un peu.", offlineServer: "Pas de réponse du serveur.", picture: "Image", you: "Vous", back: "Tous vos amis",
+    write: "Votre message", send: "Envoyer", quick: ["J'arrive", "Dans 10 min", "Pas ce soir", "On joue ?"], older: "Messages précédents", empty: "Aucun message pour l'instant.", closed: "Vous ne pouvez plus écrire à cette personne.", failed: "Le message n'est pas parti. Réessayez.", slow: "Trop de messages d'un coup. Attendez un peu.", offlineServer: "Pas de réponse du serveur.", picture: "Image", you: "Vous", back: "Tous vos amis",
   },
   en: {
     asked: "Requests received", sent: "Requests sent", accept: "Accept", refuse: "Refuse", all: "Your friends", none: "No friend on this server yet.", online: "Online", offline: "Offline", plays: "Playing", former: "Other conversations",
     add: "Add a friend", code: "Their friend code or username", ask: "Send the request", mine: "Your friend code", done: "Request sent.",
     "user/not-found": "Nobody has this code on this server.", "friend-request/already-friends": "You are friends already.", "friend-request/already-sent": "The request is sent already.", other: "The request wasn't sent. Try again later.",
-    write: "Your message", send: "Send", older: "Earlier messages", empty: "No message yet.", closed: "You can no longer write to this person.", failed: "The message wasn't sent. Try again.", slow: "Too many messages at once. Wait a little.", offlineServer: "No answer from the server.", picture: "Picture", you: "You", back: "All your friends",
+    write: "Your message", send: "Send", quick: ["On my way", "In 10 min", "Not tonight", "Shall we play?"], older: "Earlier messages", empty: "No message yet.", closed: "You can no longer write to this person.", failed: "The message wasn't sent. Try again.", slow: "Too many messages at once. Wait a little.", offlineServer: "No answer from the server.", picture: "Picture", you: "You", back: "All your friends",
   },
 };
 const chatPage = (id: string) => `/phone/friends/${encodeURIComponent(id)}`;
@@ -97,8 +97,9 @@ box.append(...fresh.map(bubble));if(fresh.length){last=fresh.at(-1).seq;if(down)
 if(said.textContent===C.offlineServer)said.textContent=""}catch{said.textContent=C.offlineServer}finally{looking=false}}
 older.addEventListener("click",async()=>{older.disabled=true;try{const a=await call("/messages?before="+first),was=document.body.scrollHeight;box.prepend(...a.messages.map(bubble));if(a.messages.length)first=a.messages[0].seq;older.hidden=!a.hasMore;scrollBy(0,document.body.scrollHeight-was)}catch{said.textContent=C.offlineServer}older.disabled=false});
 if(form){const text=form.elements.text;text.addEventListener("input",()=>{nonce=""});
-form.addEventListener("submit",async e=>{e.preventDefault();const body=text.value.trim();if(!body||busy)return;busy=true;nonce||=newId();
-try{await call("/messages",{body,clientNonce:nonce});text.value="";nonce="";said.textContent="";scrollTo(0,document.body.scrollHeight)}catch(error){said.textContent=error.status===429?C.slow:error.status===403?C.closed:C.failed}busy=false;await look()})}
+let quick="";const send=async(body,typed)=>{if(!body||busy)return;busy=true;if(typed!==!quick)nonce="";quick=typed?"":body;nonce||=newId();
+try{await call("/messages",{body,clientNonce:nonce});if(typed)text.value="";nonce="";said.textContent="";scrollTo(0,document.body.scrollHeight)}catch(error){said.textContent=error.status===429?C.slow:error.status===403?C.closed:C.failed}busy=false;await look()};
+form.addEventListener("submit",e=>{e.preventDefault();send(text.value.trim(),true)});for(const b of document.querySelectorAll("[data-quick]"))b.addEventListener("click",()=>{nonce="";send(b.textContent,false)})}
 (async()=>{for(;;){await look();await new Promise(d=>setTimeout(d,3000))}})();`;
 
 mine("/phone/friends/:friend", (ctx, userId) => {
@@ -114,7 +115,7 @@ mine("/phone/friends/:friend", (ctx, userId) => {
   const { friend } = partner;
   const { canSend } = messagesOf(ctx, partner);
   const known = { at: chatPage(friend.id), me: userId, picture: words.picture, empty: words.empty, closed: words.closed, failed: words.failed, slow: words.slow, offlineServer: words.offlineServer };
-  const form = canSend ? `<form id="write"><label>${words.write}<textarea name="text" class="short" maxlength="4000" required></textarea></label><button>${words.send}</button></form>` : `<p>${words.closed}</p>`;
+  const form = canSend ? `<div class="acts">${words.quick.map((one) => `<button type="button" class="soft" data-quick>${escape(one)}</button>`).join("")}</div><form id="write"><label>${words.write}<textarea name="text" class="short" maxlength="4000" required></textarea></label><button>${words.send}</button></form>` : `<p>${words.closed}</p>`;
   const body = `<p><a href="/phone/friends">${words.back}</a>${friendIds(userId).includes(friend.id) ? ` · ${isOnline(friend.id) ? words.online : words.offline}` : ""}</p><button type="button" id="older" class="soft" hidden>${words.older}</button><div id="chat" aria-live="polite"></div><p id="said" class="said error" role="status"></p>${form}`;
   return show(ctx, "friends", findUser(friend.id)!.display_name, body, `const C=${JSON.stringify(known).replace(/</g, "\\u003c")};\n${CHAT}`);
 });
