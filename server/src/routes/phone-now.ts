@@ -3,6 +3,7 @@
 // battery, and the buttons that can wait for no menu. What the PC does comes
 // from its state, as on "My PC"; the page asks again every three seconds.
 
+import { config } from "../config.ts";
 import { allows, stateFor } from "../devices.ts";
 import { ApiError, route } from "../http.ts";
 import { achievementsOf, findRow, gameAssets } from "../library.ts";
@@ -11,21 +12,32 @@ import { escape, localeOf } from "../page.ts";
 import { phoneOf } from "../phone-device.ts";
 import { portOf, readyFor } from "../ports.ts";
 import { currentSession, isDeviceOnline } from "../realtime.ts";
-import { acting, cover, mine, pageOf, show, titleOf, user } from "./phone.ts";
+import { acting, cover, mine, moreLink, pageOf, show, titleOf, user } from "./phone.ts";
 import { WORDS, askScript, pcsOf } from "./phone-remote.ts";
 import { unlocks } from "./profile.ts";
 
 const TEXTS = {
   fr: {
     title: "En ce moment", none: "Aucun jeu ne tourne sur vos PC.", looking: "Regarde ce qui tourne…", toAllow: "Pour suivre une partie d'ici, commencez par « Mon PC ».", since: "Depuis", achievements: "Succès", next: "Les plus proches", secret: "Succès caché", players: "% des joueurs", all: "Voir tous les succès", allGot: "Tous les succès sont obtenus.",
-    note: "Note", hint: "Où j'en suis, un code, une idée…", save: "Enregistrer la note", saved: "Note enregistrée.", lost: "Pas de réponse du serveur.", page: "Page du jeu",
+    note: "Note", hint: "Où j'en suis, un code, une idée…", save: "Enregistrer la note", saved: "Note enregistrée.", lost: "Pas de réponse du serveur.", page: "Page du jeu", open: "Ouvrir sa page",
   },
   en: {
     title: "Right now", none: "No game is running on your PCs.", looking: "Looking at what is running…", toAllow: "To follow a game from here, begin with \"My PC\".", since: "For", achievements: "Achievements", next: "The closest ones", secret: "Hidden achievement", players: "% of players", all: "See all the achievements", allGot: "Every achievement is unlocked.",
-    note: "Note", hint: "Where I stopped, a code, an idea…", save: "Save the note", saved: "Note saved.", lost: "No answer from the server.", page: "Page of the game",
+    note: "Note", hint: "Where I stopped, a code, an idea…", save: "Save the note", saved: "Note saved.", lost: "No answer from the server.", page: "Page of the game", open: "Open its page",
   },
 };
 const NEXT = 5;
+const PATIENCE = 20_000;
+
+/** The page beside ours on this machine (`PHONE_LINK`) may see a game run too,
+ *  on a console for example: its name and where to ask. */
+export function besideAt(setting: string): { name: string; at: string } | null {
+  const [name, where] = setting.split("|").map((part) => part.trim());
+  return name && /^:\d{1,5}\/phone\/[\w/-]+$/.test(where ?? "") ? { name, at: `http://127.0.0.1${where}/now` } : null;
+}
+const BESIDE = `const beside=document.getElementById("beside");
+(async()=>{for(;;){if(document.visibilityState==="visible")try{const a=await(await fetch("/phone/now/beside")).json();beside.hidden=!a.title;if(a.title){beside.querySelector("b").textContent=a.title;beside.querySelector("span").textContent=[beside.dataset.name,a.facts].filter(Boolean).join(" · ")}}catch{}
+await new Promise(done=>setTimeout(done,20000))}})();`;
 
 /** `N`: the words, the game shown (`key`) and how many achievements it had. */
 const SCRIPT = `const $=id=>document.getElementById(id);
@@ -66,8 +78,11 @@ mine("/phone/now", async (ctx, userId) => {
   const row = asked.includes(":") ? findRow(userId, shop, objectId) : undefined;
   const known = { pcs: pcs.map((pc) => ({ id: pc.id, name: pc.name })), key: row ? asked : "", count: 0, none: words.none, saved: words.saved, lost: words.lost };
   const script = () => `${askScript(locale)}\nconst N=${JSON.stringify(known).replace(/</g, "\\u003c")};\n${SCRIPT}`;
+  const more = besideAt(config.phoneLink) ? moreLink(config.phoneLink, ctx.base) : null;
+  const beside = more ? `<div id="beside" class="panel" data-name="${escape(more.name)}" hidden><b></b><br><span class="meta"></span><p class="meta"><a href="${escape(more.to)}">${escape(words.open)}</a></p></div>` : "";
+  const then = more ? `\n${BESIDE}` : "";
   const allow = pcs.length ? "" : `<p class="meta"><a href="/phone/pc">${escape(words.toAllow)}</a></p>`;
-  if (!row) return show(ctx, "pc", words.title, `<p id="idle">${pcs.length ? words.looking : words.none}</p>${allow}<p id="said" class="said" role="status"></p>`, pcs.length ? script() : "");
+  if (!row) return show(ctx, "pc", words.title, `${beside}<p id="idle">${pcs.length ? words.looking : words.none}</p>${allow}<p id="said" class="said" role="status"></p>`, (pcs.length ? script() : "") + then);
 
   await readyFor([objectId]);
   const unlocked = unlocks(userId, shop, objectId);
@@ -86,9 +101,9 @@ mine("/phone/now", async (ctx, userId) => {
   const title = titleOf(userId, shop, objectId);
   const picture = gameAssets(shop, objectId, row.title).coverImageUrl ?? portOf(objectId)?.cover ?? null;
   const since = now && `${now.shop}:${now.objectId}` === asked ? `${words.since} ${Math.round(now.seconds / 60)} min` : "";
-  const body = `<div class="pick"><div class="game">${cover(picture, title)}</div><div><b>${escape(words.title)}</b><span id="facts" class="meta">${since}</span><span class="meta"><a href="${pageOf(shop, objectId)}">${words.page}</a></span></div></div><div id="acts" class="acts"></div><p id="said" class="said stays" role="status"></p>${allow}
+  const body = `${beside}<div class="pick"><div class="game">${cover(picture, title)}</div><div><b>${escape(words.title)}</b><span id="facts" class="meta">${since}</span><span class="meta"><a href="${pageOf(shop, objectId)}">${words.page}</a></span></div></div><div id="acts" class="acts"></div><p id="said" class="said stays" role="status"></p>${allow}
 <label>${words.note}<textarea id="note" class="short" placeholder="${escape(words.hint)}">${escape(noteOf(userId, shop, objectId).text)}</textarea></label><div class="acts"><button type="button" id="keep" class="soft">${words.save}</button></div>${achievements}`;
-  return show(ctx, "pc", title, body, script());
+  return show(ctx, "pc", title, body, script() + then);
 });
 
 const reader = (key: unknown, userId: string | null) => {
@@ -97,6 +112,22 @@ const reader = (key: unknown, userId: string | null) => {
   if (!findRow(userId, shop, objectId)) throw new ApiError(404, "game/not-found");
   return { userId, shop, objectId };
 };
+/** Asked from here: the browser can't read a page of another port. It is given
+ *  the phone's cookie of this page, and says itself whom it answers. */
+route("GET", "/phone/now/beside", async (ctx) => {
+  if (!user(ctx)) throw new ApiError(401, "phone/signed-out");
+  const beside = besideAt(config.phoneLink);
+  const cookie = /(?:^|; )(marelle_phone=[^;]+)/.exec(String(ctx.req.headers.cookie ?? ""))?.[1];
+  if (!beside || !cookie) return {};
+  try {
+    const answer = await fetch(beside.at, { headers: { cookie }, redirect: "error", signal: AbortSignal.timeout(PATIENCE) });
+    const said = answer.ok ? ((await answer.json()) as Record<string, unknown>) : {};
+    const line = (value: unknown) => (typeof value === "string" ? value.slice(0, 200) : "");
+    return line(said.title) ? { title: line(said.title), facts: line(said.facts) } : {};
+  } catch {
+    return {};
+  }
+});
 route("GET", "/phone/now/unlocked", (ctx) => {
   const { userId, shop, objectId } = reader(ctx.query.get("game"), user(ctx));
   return { count: unlocks(userId, shop, objectId).size };

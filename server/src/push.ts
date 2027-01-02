@@ -12,7 +12,7 @@ import { portOf, readyFor } from "./ports.ts";
 import { logError, nowIso, parseJson } from "./util.ts";
 
 /** What a phone can be told; each one is its player's choice. */
-export const KINDS = ["ready", "achievements", "prices", "free", "releases", "messages", "voice", "battery", "saves", "server"] as const;
+export const KINDS = ["ready", "achievements", "prices", "free", "releases", "messages", "voice", "battery", "saves", "console", "server"] as const;
 export type Kind = (typeof KINDS)[number];
 export interface Note { title: string; body: string; /** The page it opens. */ to: string; /** A newer one takes the place of the one with the same tag. */ tag: string }
 type Words = Record<"fr" | "en", Note>;

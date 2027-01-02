@@ -2,16 +2,17 @@
 // notifications over https only, and an iPhone only to a page that was added
 // to its home screen: the page says which of the two is missing.
 
+import { config } from "../config.ts";
 import { phoneOf, bePhone } from "../phone-device.ts";
 import { HANDLED, rateLimit, route } from "../http.ts";
 import { escape, localeOf } from "../page.ts";
 import { KINDS, publicKey, push, subscribe, subscriptionOf, unsubscribe } from "../push.ts";
-import { acting, mine, show } from "./phone.ts";
+import { acting, mine, moreLink, show } from "./phone.ts";
 
 const TEXTS = {
   fr: {
     title: "Notifications", what: "Me prévenir quand",
-    ready: "un jeu est prêt sur un de mes PC", prices: "le prix d'un jeu suivi baisse", achievements: "j'obtiens un succès", free: "un jeu devient gratuit", releases: "un jeu que j'attends sort", messages: "un ami m'écrit", voice: "un ami m'appelle en vocal", battery: "la batterie d'un PC est presque vide", saves: "une sauvegarde n'a pas pu être copiée", server: "le serveur s'est arrêté, ou a un souci",
+    ready: "un jeu est prêt sur un de mes PC", prices: "le prix d'un jeu suivi baisse", achievements: "j'obtiens un succès", free: "un jeu devient gratuit", releases: "un jeu que j'attends sort", messages: "un ami m'écrit", voice: "un ami m'appelle en vocal", battery: "la batterie d'un PC est presque vide", saves: "une sauvegarde n'a pas pu être copiée", console: "ma console a gagné des trophées, chauffe ou est presque pleine", server: "le serveur s'est arrêté, ou a un souci",
     on: "Activer", save: "Enregistrer", off: "Désactiver", test: "Envoyer un essai", active: "Activées sur ce téléphone.", saved: "Enregistré.", sent: "Envoyé : il arrive dans quelques secondes.", unsent: "L'essai n'est pas parti. Désactivez puis activez les notifications.",
     failed: "Le téléphone n'a pas accepté. Vérifiez les notifications de Marelle dans ses réglages.", refused: "Les notifications de Marelle sont refusées dans les réglages du téléphone.",
     https: "Le téléphone n'accepte les notifications que par une adresse sécurisée (https). Sur le Raspberry Pi, lancez une fois : sudo bash /opt/marelle-server/deploy/https.sh, puis ouvrez ici l'adresse qu'il affiche.",
@@ -21,7 +22,7 @@ const TEXTS = {
   },
   en: {
     title: "Notifications", what: "Tell me when",
-    ready: "a game is ready on one of my PCs", prices: "a game I follow gets cheaper", achievements: "I unlock an achievement", free: "a game is given away", releases: "a game I wait for is out", messages: "a friend writes to me", voice: "a friend calls me to talk", battery: "a PC's battery is nearly empty", saves: "a save couldn't be copied", server: "the server stopped, or has a problem",
+    ready: "a game is ready on one of my PCs", prices: "a game I follow gets cheaper", achievements: "I unlock an achievement", free: "a game is given away", releases: "a game I wait for is out", messages: "a friend writes to me", voice: "a friend calls me to talk", battery: "a PC's battery is nearly empty", saves: "a save couldn't be copied", console: "my console won trophies, is hot or is nearly full", server: "the server stopped, or has a problem",
     on: "Turn on", save: "Save", off: "Turn off", test: "Send a test", active: "On for this phone.", saved: "Saved.", sent: "Sent: it comes in a few seconds.", unsent: "The test didn't go. Turn notifications off, then on again.",
     failed: "The phone didn't accept. Check Marelle's notifications in its settings.", refused: "Marelle's notifications are refused in the phone's settings.",
     https: "The phone takes notifications only from a secure address (https). On the Raspberry Pi, run once: sudo bash /opt/marelle-server/deploy/https.sh, then open the address it shows here.",
@@ -56,7 +57,7 @@ mine("/phone/notifications", (ctx, userId) => {
   const words = TEXTS[localeOf(ctx)];
   const now = subscriptionOf(phoneOf(ctx, userId));
   const box = (kind: (typeof KINDS)[number]) => `<label class="tick"><input type="checkbox" name="kind" value="${kind}"${!now || now.includes(kind) ? " checked" : ""}>${escape(words[kind])}</label>`;
-  const body = `<p id="lacking" class="panel" hidden></p><form id="form" hidden><h2>${escape(words.what)}</h2><div class="panel">${KINDS.map(box).join("")}</div><button id="go">${now ? words.save : words.on}</button></form>
+  const body = `<p id="lacking" class="panel" hidden></p><form id="form" hidden><h2>${escape(words.what)}</h2><div class="panel">${KINDS.filter((kind) => kind !== "console" || moreLink(config.phoneLink, ctx.base)).map(box).join("")}</div><button id="go">${now ? words.save : words.on}</button></form>
 <div id="more"${now ? "" : " hidden"}><div class="acts"><button type="button" id="test" class="soft">${words.test}</button><button type="button" id="off" class="soft">${words.off}</button></div></div><p id="said" class="said" role="status"></p><p>${escape(words.privacy)}</p>`;
   const given = JSON.stringify({ ...words, key: publicKey() }).replace(/</g, "\\u003c");
   return show(ctx, "library", words.title, body, `const W=${given};${SCRIPT}`);

@@ -1,9 +1,13 @@
 import { account, base, ok } from "./setup.ts";
 import assert from "node:assert/strict";
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
 import { test } from "node:test";
 import { WebSocket } from "ws";
 import { startSession } from "../src/auth.ts";
 import { keep, saveGames } from "../src/catalogue/games.ts";
+import { config } from "../src/config.ts";
+import { besideAt } from "../src/routes/phone-now.ts";
 
 const ana = await account("ana");
 const bob = await account("bob");
@@ -160,4 +164,29 @@ test("the scripts of the page can be read by a browser", async () => {
     const script = /<script nonce="[^"]+">([\s\S]*)<\/script>/.exec(await again.text(path))![1]!;
     assert.doesNotThrow(() => new Function(script), path);
   }
+});
+
+test("a game that runs beside the PCs is told by the page of this machine", async () => {
+  assert.equal(besideAt("Salon|:47633/phone/console")?.at, "http://127.0.0.1:47633/phone/console/now");
+  for (const bad of ["", "Salon", "Salon|https://example.com/phone/x", "Salon|:1@example.com/phone/x", "Salon|:47633/other"]) assert.equal(besideAt(bad), null, bad);
+  const phone = await browser("ana");
+  const heard: string[] = [];
+  const beside = createServer((request, answer) => {
+    heard.push(`${request.url} ${request.headers.cookie}`);
+    answer.end(JSON.stringify({ title: "Astro", facts: "60 FPS", more: "no" }));
+  });
+  await new Promise<void>((done) => beside.listen(0, "127.0.0.1", done));
+  const before = config.phoneLink;
+  try {
+    assert.deepEqual(await (await phone.go("/phone/now/beside")).json(), {});
+    config.phoneLink = `Salon|:${(beside.address() as AddressInfo).port}/phone/console`;
+    assert.match(await phone.text("/phone/now"), /id="beside"[^>]*data-name="Salon"/);
+    assert.deepEqual(await (await phone.go("/phone/now/beside")).json(), { title: "Astro", facts: "60 FPS" });
+    assert.deepEqual(heard, [`/phone/console/now marelle_phone=${phone.jar.get("marelle_phone")}`]);
+    assert.equal((await fetch(`${base}/phone/now/beside`)).status, 401);
+  } finally {
+    config.phoneLink = before;
+    await new Promise((done) => beside.close(done));
+  }
+  assert.deepEqual(await (await phone.go("/phone/now/beside")).json(), {});
 });

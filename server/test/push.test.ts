@@ -122,6 +122,12 @@ test("what the PC and the server have to say, each once", async () => {
   };
   assert.deepEqual(await told(() => alert({ kind: "battery", percent: 14 })), ["Plus que 14 % de batterie."]);
   assert.deepEqual(await told(() => alert({ kind: "save", shop: "steam", objectId: "400" })), ["Sa sauvegarde n'a pas pu être copiée depuis ROG."]);
+  const cup = { kind: "console", name: "Console", what: "trophies", title: "Astro", won: 2, earned: 5, total: 63 };
+  await iphone.send("", { endpoint: iphone.endpoint, keys: iphone.keys, kinds: ["achievements", "battery", "saves", "console", "server", "releases"] });
+  assert.deepEqual(await told(() => alert(cup)), ["2 trophées gagnés, 5 sur 63."]);
+  assert.deepEqual(await told(() => alert(cup)), [], "another PC saw it too");
+  assert.deepEqual(await told(() => alert({ kind: "console", name: "Console", what: "room", free: 41 })), ["Presque pleine : il reste 41 Go."]);
+  for (const body of [{ ...cup, won: "2" }, { ...cup, what: "text" }, { kind: "console", what: "heat", degrees: 80 }]) assert.equal((await alert(body)).status, 400);
   for (const body of [{ kind: "text", body: "x" }, { kind: "battery", percent: 400 }, {}]) assert.equal((await alert(body)).status, 400);
   assert.equal((await alert({ kind: "battery", percent: 5 }, ana)).status, 403, "no device");
 
